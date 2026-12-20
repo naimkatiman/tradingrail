@@ -290,6 +290,15 @@ test('the cost axis name sits below the tick numbers, and the caret above them l
   }
 })
 
+// The defect: a hover dot showed with no reading beside it; the side tags had taken its places.
+test('the hover reading comes before the side tags, so it is the one that keeps its place',()=>{
+  const spec=mapSpec({...specText,hover:{text:'+0.10R · 9.5 bps · 75 min',tone:'gain',u:5,v:4}},flatAt,{width:1440,height:960})
+  const keys=spec.labels.map(l=>l.key),h=keys.indexOf('hover')
+  assert.ok(h>=0)
+  for(const k of ['gain','loss','line'])if(keys.includes(k))assert.ok(h<keys.indexOf(k),k)
+  assert.ok(spec.labels[h].tries.length>=8)
+})
+
 // Critics: the highlighted delay tick sat below the row line it names, with nothing between them.
 test('the marker row is joined to its delay tick as the column is to its caret',()=>{
   const spec=mapSpec(specText,flatAt,{width:1440,height:960})

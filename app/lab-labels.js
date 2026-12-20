@@ -247,6 +247,9 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
     else labels.push({key,kind:'span',text:s.text,tone:s.tone,at:nudge(mid,8,0),align:'left',clear:true,
       tries:[...ts.map(t=>off(t)),...ts.map(t=>{const [x,y]=off(t);return [x-16,y,'right']})]})
   }
+  // The point under the pointer is read beside it, before the side tags take the room.
+  if(d.hover)labels.push({key:'hover',kind:'hover',text:d.hover.text,tone:d.hover.tone,at:nudge(at(d.hover.u,d.hover.v,'top'),0,-14),valign:'bottom',clear:true,
+    tries:[[0,48,null,'top'],[16,0,'left','middle'],[-16,0,'right','middle'],[0,-30],[16,-24,'left'],[-16,-24,'right'],[16,24,'left','top'],[-16,24,'right','top'],[0,-50],[0,70,null,'top']]})
   // The break-even line is named where it leaves the map; each side of it is
   // named on its own ground.
   const gainTag={key:'gain',kind:'side',text:'makes money',tone:'gain',clear:true},lossTag={key:'loss',kind:'side',text:'loses money',tone:'loss',clear:true}
@@ -272,7 +275,6 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
     const tag=d.everywhere==='gain'?gainTag:lossTag
     labels.push({...tag,text:tag.text+' everywhere',at:nudge(at((d.cols-1)/2,d.rows-1,'back'),0,-8),valign:'bottom'})
   }
-  if(d.hover)labels.push({key:'hover',kind:'hover',text:d.hover.text,tone:d.hover.tone,at:nudge(at(d.hover.u,d.hover.v,'top'),0,-14),valign:'bottom',clear:true,tries:[[0,48,null,'top'],[16,0,'left','middle'],[-16,0,'right','middle'],[0,-30]]})
   if(d.ghost)labels.push({key:'ghost',kind:'ghost',text:'in use',at:nudge(at(d.ghost.u,d.ghost.v,'top'),12,-8),align:'left',clear:true,tries:[[-24,-8],[0,22],[-24,22],[12,-34],[-24,-34]]})
   return {labels,width,height,avoid,marks,spans,lines,pin}
 }
