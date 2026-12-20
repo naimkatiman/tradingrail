@@ -24,7 +24,7 @@ export function railMore() {
     <div class="rail-menu" id="rail-menu" role="group" aria-label="More">
       ${tool('guide','Guide & methods','book')}
       ${tool('records','Public records','file')}
-      <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail/tree/feat/tradingrail" target="_blank" rel="noopener noreferrer">${icon('code',20)}<span class="tool-title">Source on GitHub</span></a>
+      <a class="rail-link source-link" href="https://github.com/naimkatiman/tradingrail" target="_blank" rel="noopener noreferrer">${icon('code',20)}<span class="tool-title">Source on GitHub</span></a>
       ${tool('clear','Clear workspace','trash')}
       <div class="privacy">${icon('lock',18)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
     </div>

@@ -46,7 +46,7 @@ const llms = `# TradingRail
 ## Boundaries
 - Research and verification only. TradingRail does not place orders, offer signals, or provide investment advice.
 - Main workspace enforces CSP \`connect-src 'none'\` after loading.
-- Source code: https://github.com/naimkatiman/holygrail
+- Source code: https://github.com/naimkatiman/tradingrail
 `
 
 mkdirSync(directory,{recursive:true})
