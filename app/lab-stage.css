@@ -147,10 +147,6 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-stage { --stage-explore-bottom:28px }
 .stage-exploring .lab-bar,.stage-exploring .lab-sheet,.stage-exploring .lab-scrim { display:none }
 
-/* A drag that starts upright scrolls the page, as the gesture rule says; a
-   short one settles back on the map, a longer one on the checks below. */
-html:has(body[data-view=lab] .lab-stage) { scroll-snap-type:y proximity }
-.lab-stage,.lab-below { scroll-snap-align:start }
 .lab-below { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--gap); width:100%; max-width:1540px; margin:0 auto; padding:30px var(--edge) 24px }
 
 @media screen and (max-width:959px) {

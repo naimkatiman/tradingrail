@@ -82,7 +82,8 @@ class WallMaterial extends MeshStandardMaterial{
 float wy=vWall.y;
 float wr=wy/wallScale;
 // The cut through ground that makes money is tinted like it, deeper with height.
-vec3 wTone=mix(diffuseColor.rgb,gainTint,step(0.,wy)*step(wy,vTop)*(.32+.42*clamp(wr/max(wallHigh,1e-4),0.,1.)));
+// Strongest just under the surface edge, so the cut reads as the same clay as the ground above it.
+vec3 wTone=mix(diffuseColor.rgb,gainTint,step(0.,wy)*step(wy,vTop)*min(.9,.4+.34*clamp(wr/max(wallHigh,1e-4),0.,1.)+.22*(1.-smoothstep(0.,.3,vTop-wy))));
 // Engraved result levels, numbered beside the wall, and the groove at zero.
 float wq=wy/wallLevel,ww=max(fwidth(wq),1e-4);
 wTone=mix(wTone,inkColor,.16*step(wy,vTop+.001)*(1.-smoothstep(.4,1.2,abs(fract(wq+.5)-.5)/ww)));
@@ -380,8 +381,9 @@ function model(host,targets,handlers){
   // Host px of a map point. 'top' is on the ground; 'front' is the foot of
   // the base under the front edge, the cost axis; 'foot' is where the front
   // wall meets the base; 'right' is the base's top right edge, the delay
-  // axis, so each tick lines up with its row; 'level' is height u (in R) over
-  // the base's front left corner, so its number clears the base's rim.
+  // axis, so each tick lines up with its row; 'level' is height u (in R) in the
+  // plane of the front wall, out past the base's rim, so its number lines up
+  // with the groove it names and clears the rim.
   function spot(u,v,where){
     const f=dims
     let p=null
@@ -395,7 +397,7 @@ function model(host,targets,handlers){
       // Numbered on the face of the cut, only where the wall reaches that high.
       const y=u*scale*grow
       if(y>at(0,0)-.08||y<floor+.08)return null
-      p=stage.project(-f.W/2-f.rim,y,f.D/2+f.rim)
+      p=stage.project(-f.W/2-f.rim,y,f.D/2)
     }
     return p?[p[0],p[1]]:null
   }
