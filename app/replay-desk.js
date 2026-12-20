@@ -8,7 +8,7 @@ import { exact, multiple, escape } from './ui.js'
 // Attributes the running desk owns. Everything else follows the markup. The
 // stage itself also carries the explore mode's class and dialog attributes.
 const OWN=new Set(['style','aria-expanded','data-drag'])
-const ROOT=new Set(['style','aria-expanded','data-drag','data-scrub','data-sheet','class','role','aria-modal','aria-label','tabindex','inert'])
+const ROOT=new Set(['style','aria-expanded','data-drag','data-scrub','data-hover','data-trial','data-sheet','class','role','aria-modal','aria-label','tabindex','inert'])
 // Swap the tagged parts of the desk in place. The stage, the open sheet and
 // the focused control stay mounted.
 function sync(root,html){
@@ -36,7 +36,7 @@ export function mountDesk(el,ctx,first){
   const host=q('.rp-scene'),say=q('.rp-say')
   const targets={
     ticks:Array.from(board.querySelectorAll('.rp-tick')),times:Array.from(board.querySelectorAll('.rp-time')),
-    tag:q('.rp-tag'),now:q('.rp-now'),entry:q('.rp-entry'),exit:q('.rp-exit'),reward:q('.rp-reward'),risk:q('.rp-risk'),hidden:q('.rp-hidden'),
+    tag:q('.rp-tag'),now:q('.rp-now'),entry:q('.rp-entry'),exit:q('.rp-exit'),wasTarget:q('.rp-was-target'),wasStop:q('.rp-was-stop'),tryTarget:q('.rp-try-target'),tryStop:q('.rp-try-stop'),hidden:q('.rp-hidden'),
     stop:q('.rp-stop'),target:q('.rp-target'),result:q('.rp-result'),bar:q('.rp-bar'),corner:q('.rp-corner'),ring:q('.rp-ring'),host
   }
   // An upright phone draws fewest and widest candles; a phone on its side,
@@ -45,7 +45,7 @@ export function mountDesk(el,ctx,first){
   const narrow={get matches(){return upright.matches?true:side.matches?'short':false}}
   const clock=t=>exact(t).replace('.000','').slice(11,-4).replace(/:00$/,'')
   const chip=readout()
-  let r=first,model=null,hold=null,pinned=null,hovered=-1,quiet=false,tried=null,seen={count:first.history.length,open:Boolean(first.position)}
+  let r=first,model=null,hold=null,pinned=null,hovered=-1,quiet=false,tried=null,trying=false,seen={count:first.history.length,open:Boolean(first.position)}
   const current=()=>pinned==null?-1:model.points.findIndex(p=>p.t===pinned)
   const handlers={
     // The scrub, the keys and a tap all select a candle. Selecting from them
@@ -54,12 +54,13 @@ export function mountDesk(el,ctx,first){
       const p=model.points[i]
       pinned=p?p.t:null
       hovered=-1
+      board.removeAttribute('data-hover')
       scene.pick(p?i:-1)
       tag()
     },
     current,
-    hover(i){hovered=i;tag()},
-    quiet(on){quiet=on;board.toggleAttribute('data-scrub',on);if(on)say.textContent=''},
+    hover(i){hovered=i;board.toggleAttribute('data-hover',i>=0);tag()},
+    quiet(on){quiet=on;board.toggleAttribute('data-scrub',on);if(on)say.textContent='';tag()},
     read(){
       const p=model?.points[current()]
       if(!p)return null
@@ -78,22 +79,45 @@ export function mountDesk(el,ctx,first){
     const i=hovered>=0?hovered:current(),p=model?.points[i]
     const node=targets.tag
     const t=p?trial(ctx,r,model,i):null
-    if(t!==tried&&JSON.stringify(t)!==JSON.stringify(tried)){tried=t;scene.trial(t)}
+    const live=Boolean(t)&&(quiet||hovered>=0)
+    if(live!==trying||t!==tried&&JSON.stringify(t)!==JSON.stringify(tried)){tried=t;trying=live;tryLevels(t);scene.trial(t,live);scene.measure();board.toggleAttribute('data-trial',Boolean(t))}
     if(!p){if(node.dataset.on){delete node.dataset.on;node.textContent=''}return}
     const text=t?'<span>'+(t.dir===1?'If bought at ':'If sold at ')+clock(p.t)+'</span><b class="tone" data-tone="'+polar(t.net??0)+'">'+escape(outcome(t))+'</b>':
       '<span>'+clock(p.t)+' · now</span><b class="tone" data-tone="'+polar(p.c-p.o)+'">'+model.show(p.c)+'</b>'
     if(node.innerHTML!==text){node.innerHTML=text;node.dataset.on='1';scene.measure()}
   }
+  // The tried plan's own stop and target, named on the rail at their levels
+  // while it is on the board; its R is measured from its fill.
+  function tryLevels(t){
+    const base=t?.entry??t?.plan,risk=t?Math.abs(base-t.stop):NaN
+    for(const [kind,name] of [['target','Target'],['stop','Stop']]){
+      const node=targets['try'+kind[0].toUpperCase()+kind.slice(1)]
+      if(!node)continue
+      // A level past the scale stands at its edge, pointing the way it lies.
+      const value=t?.[kind],on=Number.isFinite(value),off=!on?'':value>model.max?'up':value<model.min?'down':''
+      node.hidden=!on
+      if(off)node.dataset.off=off;else delete node.dataset.off
+      if(!on){node.innerHTML='';continue}
+      const r=kind==='stop'?-1:Math.abs(value-base)/(risk||1),hit=!t.open&&t.state===kind
+      node.innerHTML='<i></i><span>'+name+(hit?' hit':'')+'</span><b>'+model.show(value)+'</b><em class="tone" data-tone="'+polar(r)+'">'+multiple(r)+'</em>'
+    }
+  }
   // The words on the board: the levels, the latest price or the running
   // result, the zones and the last closed trade.
   function label(){
-    const {plan,open,last,show,closed}=model,free=Boolean(plan)&&!plan.locked
+    const {plan,open,last,show,closed,rest}=model,free=Boolean(plan)&&!plan.locked
     const base=model.entry??last.c
+    const risk=plan?Math.abs(base-plan.stop):NaN,reward=plan?Math.abs(plan.target-base):NaN
     for(const [kind,value,detail] of [['stop',ctx.practiceStop,ctx.practiceStop+' bps'],['target',ctx.practiceReward,ctx.practiceReward+'R']]){
       const node=targets[kind]
-      node.hidden=!plan
+      node.hidden=!plan||rest
       if(!plan)continue
       node.querySelector('b').textContent=show(plan[kind])
+      // Each level's distance in units of the risk: the stop is one R.
+      const r=kind==='stop'?-1:reward/(risk||1),em=node.querySelector('em')
+      em.textContent=multiple(r)
+      em.className='tone'
+      em.dataset.tone=polar(r)
       node.dataset.off=plan[kind]>model.max?'up':plan[kind]<model.min?'down':''
       node.setAttribute('aria-valuenow',String(value))
       node.setAttribute('aria-valuetext',show(plan[kind])+(free?', '+detail:', fixed for this position'))
@@ -106,12 +130,11 @@ export function mountDesk(el,ctx,first){
     now.dataset.tone=open?polar(open.net):polar(model.change)
     targets.entry.hidden=model.entry==null
     targets.entry.querySelector('b').textContent=show(model.entry)
-    const risk=plan?Math.abs(base-plan.stop):NaN,reward=plan?Math.abs(plan.target-base):NaN
-    targets.reward.hidden=targets.risk.hidden=!plan
-    targets.reward.querySelector('b').textContent=plan?'+'+(reward/(risk||1)).toFixed(1).replace(/\.0$/,'')+'R':''
-    targets.exit.hidden=!closed
-    // The headline carries the number; the board names the event where it happened.
-    targets.exit.innerHTML=closed?'<b class="tone" data-tone="'+polar(closed.net??0)+'">'+ending(closed)+'</b>':''
+    // The headline carries the number; the board names the event where it
+    // happened. A stop or target hit is named on that level's own tag.
+    const named=Boolean(closed)&&rest&&(closed.state==='target'||closed.state==='stop')
+    targets.exit.hidden=!closed||named
+    targets.exit.innerHTML=closed&&!named?'<b class="tone" data-tone="'+polar(closed.net??0)+'">'+ending(closed)+'</b>':''
     targets.ticks.forEach((node,k)=>{node.textContent=model.ticks[k]?.label??''})
     targets.times.forEach((node,k)=>{node.textContent=model.times[k]?.label??''})
   }
@@ -225,6 +248,8 @@ export function mountDesk(el,ctx,first){
     const input=event.target
     if(!(input instanceof HTMLInputElement)||!input.dataset.field?.startsWith('practice'))return
     ctx[input.dataset.field]=+input.value
+    // A plan being set is shown at once, even beside a trade that just closed.
+    ctx.practicePlan=ctx.practice
     sync(board,replay(ctx,r,narrow.matches))
     draw(true)
   }
@@ -291,7 +316,7 @@ export function mountDesk(el,ctx,first){
       window.removeEventListener('afterprint',paper)
       chip.hide()
       scene.destroy()
-      for(const key of ['--rp-safe-bottom','--rp-safe-right'])document.documentElement.style.removeProperty(key)
+      for(const key of ['--rp-safe-top','--rp-safe-right','--rp-safe-left'])document.documentElement.style.removeProperty(key)
     }
   }
 }

@@ -32,7 +32,7 @@ export function replay(ctx,r,narrow=false) {
   const figure=open?`<p class="rp-figure"><strong class="tone" data-tone="${shape(open.net)}">${multiple(open.net)}</strong><span class="rp-side-tag">${signal.dir===1?'Buy':'Sell'} open</span></p>
       <p class="rp-line">Step to see how it ends.</p>`:
     closed?`<p class="rp-figure"><strong class="tone" data-tone="${shape(closed.net)}">${multiple(closed.net)}</strong><span class="rp-side-tag">${closed.sample?(closed.dir===1?'Sample buy':'Sample sell'):escape(ending(closed))}</span></p>
-      <p class="rp-line">${closed.sample?'<b>Your turn.</b>':(closed.dir===1?'Buy ':'Sell ')+'<b>'+show(closed.entry)+'</b> → <b>'+show(closed.exit)+'</b>'}</p>`:
+      <p class="rp-line">${closed.sample?'<span class="rp-wide">After costs. </span>Your turn: Buy or Sell.':(closed.dir===1?'Buy ':'Sell ')+'<b>'+show(closed.entry)+'</b> → <b>'+show(closed.exit)+'</b>'}</p>`:
     `<p class="rp-figure"><strong class="rp-price">${show(last.c)}</strong><span class="tone" data-tone="${shape(model.change)}">${signed(model.change)}</span></p>
       <p class="rp-line">${done?'Session complete. Every candle is revealed.':'<b>No position.</b> Buy or Sell, then Step.'}</p>`
   const orders=done?`<button type="button" class="rp-go" data-action="restart" id="desk-restart">${icon('reset')}Start again</button>`:
@@ -50,14 +50,19 @@ export function replay(ctx,r,narrow=false) {
   const net=r.summary.n?multiple(r.summary.net):'Unscored'
   const pin=(name,inner='')=>`<span class="rp-pin ${name}">${inner}</span>`
   const handle=(key,label,range)=>`<div class="rp-pin rp-level rp-handle rp-${key}" data-level="${key}" role="slider" tabindex="0" aria-orientation="vertical" aria-label="${label}, drag up or down"
-      aria-valuemin="${range.min}" aria-valuemax="${range.max}" aria-valuenow="${key==='stop'?ctx.practiceStop:ctx.practiceReward}"><i></i><span>${label}</span><b></b></div>`
+      aria-valuemin="${range.min}" aria-valuemax="${range.max}" aria-valuenow="${key==='stop'?ctx.practiceStop:ctx.practiceReward}"${model.rest?' hidden':''}><i></i><span>${label}</span><b></b><em></em></div>`
+  // The trade that closed this step names its own stop and target where its
+  // box ends; the R beside each is its distance in units of the risk.
+  const was=model.rest?model.closed:null,risk=was?Math.abs(was.entry-was.stop):NaN
+  const level=(key,label,value,r)=>`<span class="rp-pin rp-level rp-was rp-was-${key}" data-rp="was-${key}"${was?'':' hidden'}>${was?`<i></i><span>${label}</span><b>${show(value)}</b><em class="tone" data-tone="${shape(r)}">${multiple(r)}</em>`:''}</span>`
+  const wasLevels=level('target',was?.state==='target'?'Target hit':'Target',was?.target,was?Math.abs(was.target-was.entry)/(risk||1):NaN)+
+    level('stop',was?.state==='stop'?'Stop hit':'Stop',was?.stop,was?-1:NaN)
   return `<section class="rp-stage practice-desk${ctx.lite?' rp-plain':''}" data-rpa="stage" data-state="${state}" data-tone="${tone(open?open.net:closed?closed.net:model.change)}">
     <div class="rp-scene" id="desk-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
     <div class="rp-result" data-rp="result">${figure}</div>
     <div class="rp-labels" aria-hidden="true">${pin('rp-tick').repeat(TICKS)}${pin('rp-time').repeat(TIMES)}${pin('rp-tag')}
       ${pin('rp-level rp-now','<i></i><b></b><small></small>')}${pin('rp-level rp-entry','<i></i><span>Entry</span><b></b>')}
-      ${pin('rp-word rp-reward','<b class="tone" data-tone="gain"></b><span> at target</span>')}${pin('rp-word rp-risk','<b class="tone" data-tone="loss">−1R</b><span> at stop</span>')}
-      ${pin('rp-hidden','<b>Hidden</b>')}${pin('rp-exit')}<span class="rp-ring"></span></div>
+      ${wasLevels}${pin('rp-level rp-was rp-try rp-try-target')}${pin('rp-level rp-was rp-try rp-try-stop')}${pin('rp-hidden','<b>Hidden</b>')}${pin('rp-exit')}<span class="rp-ring"></span></div>
     ${handle('target','Target',REWARD)}${handle('stop','Stop',STOP)}
     <p class="rp-say" aria-live="polite"></p>
     <div class="rp-bar" role="group" aria-label="Practice controls">

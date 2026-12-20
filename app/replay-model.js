@@ -6,7 +6,7 @@ import { time, day } from './ui.js'
 export const STOP={min:5,max:150,step:1},REWARD={min:.5,max:5,step:.1}
 // Candles on the desk unless the reader chooses a window. A phone shows
 // fewer, wider candles across its width.
-export const SHOWN={wide:40,narrow:14,short:24}
+export const SHOWN={wide:40,narrow:18,short:24}
 export const WINDOWS=[12,14,18,24,40,55]
 
 // The bundled synthetic example opens on a finished sample trade, so the
@@ -182,12 +182,17 @@ export function deskModel(ctx,r,narrow=false) {
     return {i,label:oneDay?time(points[i].t):day(points[i].t)}
   })
   const show=formatter(precision(data.points))
-  const range=scale(low,high,[plan?.stop,plan?.target,entry],closed?.fresh?[closed.stop,closed.target]:[])
+  // One trade on the desk at a time: on the step a trade closes, the board
+  // shows that trade with its own stop and target, and the next order rests
+  // until the next step or until its settings are touched on this one.
+  const rest=Boolean(closed?.fresh)&&!position&&Boolean(plan)&&ctx.practicePlan!==ctx.practice
+  const range=rest?scale(low,high,[closed.stop,closed.target,closed.entry]):
+    scale(low,high,[plan?.stop,plan?.target,entry],closed?.fresh?[closed.stop,closed.target]:[])
   // Axis ticks are round numbers: they carry only the decimals that tell
   // them apart, so the gutter stays narrow. Prices keep the full format.
   const places=Math.max(0,...range.ticks.map(t=>{const text=String(t.v),dot=text.indexOf('.');return dot<0?0:text.length-dot-1}))
   const axis=formatter(Math.min(places,precision(data.points)))
   for(const tick of range.ticks)tick.label=axis(tick.v)
-  return {symbol:market.symbol,step:data.step,points,last,change:before?last.c-before.c:0,done,plan,entry,filled,since,open,closed,
+  return {symbol:market.symbol,step:data.step,points,last,change:before?last.c-before.c:0,done,plan,entry,filled,since,open,closed,rest,
     ...range,times,narrow,show}
 }
