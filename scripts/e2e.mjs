@@ -35,12 +35,15 @@ const importTrades = remember => `(async () => {
 for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
   const b = await launch({ chrome, width, height, port: 9333 + width })
   try {
+    const ready = () => b.until(`document.readyState === 'complete' && Boolean(document.querySelector('#topbar [data-action="import"]'))`, 15000)
     await b.goto(url)
+    await ready()
     const toastOn = await b.evaluate(importTrades(true))
     check(`${tag}: import with remember`, /Remembered on this device/.test(toastOn), toastOn)
     const firstBar = await b.evaluate(heading)
     await b.reload()
-    await b.until(`!/Synthetic/.test(${heading})`)
+    await ready()
+    await b.until(`/Local files/.test(${heading})`)
     const afterReload = await b.evaluate(heading)
     const reopened = await b.evaluate(`document.getElementById('toast').textContent`)
     check(`${tag}: reload reopens the files`, /Reopened your files/.test(reopened), reopened + ' · ' + afterReload.replace(/\s+/g, ' ').slice(0, 80))
@@ -49,11 +52,13 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     // Clear data forgets the files.
     await b.evaluate(`(async()=>{document.querySelector('button[data-action="clear"]').click();await new Promise(r=>setTimeout(r,400));document.querySelector('[data-action="confirm-clear"]').click();await new Promise(r=>setTimeout(r,800))})()`)
     await b.reload()
+    await ready()
     await b.wait(1200)
     check(`${tag}: clear data forgets the files`, /Synthetic/.test(await b.evaluate(heading)))
     // Importing without remember stores nothing.
     await b.evaluate(importTrades(false))
     await b.reload()
+    await ready()
     await b.wait(1200)
     check(`${tag}: unticked import is not kept`, /Synthetic/.test(await b.evaluate(heading)))
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
