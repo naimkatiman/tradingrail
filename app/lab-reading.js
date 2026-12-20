@@ -74,6 +74,7 @@ export const costText=n=>(Math.round(n*10)/10).toFixed(1)+' bps'
 // the point, so one point always reads the same, held, dragged or released.
 export function answer(value,cost,delay,{noun='spread',at={cost:0,delay:0}}={}){
   if(value==null)return 'No scored signals at these costs.'
+  if(rounded(value)===0)return 'Break-even here: the result rounds to 0.00R.'
   if(value>0){
     const when=at.delay>0?' at '+delayText(at.delay)+' delay':''
     const c=cost.state==='cross'&&!cost.rising?'up to '+costText(cost.last)+' '+noun+when:cost.state==='gain'?'at every '+noun+' tested'+when:null
@@ -112,7 +113,7 @@ export function verdict(read,grid,mark,use,{noun='spread'}={}){
   const p=read.at(mark.cost,mark.delay),base=read.at(use.cost,use.delay)
   const cost=costLimit(read,grid.columns,mark.delay),delay=delayLimit(read,grid.rows,mark.cost)
   const here=Math.abs(mark.cost-use.cost)<1e-9&&mark.delay===use.delay
-  const tone=p.avg==null?'flat':p.avg>0?'gain':'loss'
+  const tone=toneOf(p.avg)
   return {avg:p.avg,n:p.n,tone,here,cost,delay,
     base:base.avg,diff:p.avg!=null&&base.avg!=null&&!here?(printed(p.avg)-printed(base.avg))/100:null,
     say:answer(p.avg,cost,delay,{noun,at:mark}),spans:p.avg==null?{cost:null,delay:null}:spare(mark,cost,delay)}
@@ -122,3 +123,7 @@ export function verdict(read,grid,mark,use,{noun='spread'}={}){
 // so -0.44-0.5 stays -0.94 and not -0.9400000000000001.
 // Halves round away from zero, as the printed numbers do.
 const printed=n=>Math.sign(n)*Math.round(Math.abs(n)*100)
+// A result as printed, as a number: never -0, so a printed zero has no sign.
+export const rounded=n=>printed(n)/100||0
+// The tone of a result as printed: one that rounds to 0.00R is neither gain nor loss.
+export const toneOf=n=>n==null?'flat':rounded(n)>0?'gain':rounded(n)<0?'loss':'zero'

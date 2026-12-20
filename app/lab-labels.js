@@ -164,6 +164,13 @@ function crosses(b,[x0,y0,x1,y1]){
 //    hover:{u,v,text,tone}|null, ghost:{u,v}|null}
 // The scale is placed first, so every tag steps around the numbers; the tags
 // that name things on the map keep off its drawn lines.
+// The box around two boxes, either of which may be missing.
+export function join(a,b){
+  if(!a||!b)return a||b||null
+  const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y)
+  return {x,y,w:Math.max(a.x+a.w,b.x+b.w)-x,h:Math.max(a.y+a.h,b.y+b.h)-y}
+}
+
 export function mapSpec(d,at,{width,height,avoid=[]}){
   // A phone, upright or on its side, gets the compact set.
   const labels=[],compact=width<700||height<500
@@ -176,6 +183,9 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   const along=f=>{let prev=null;for(let k=0;k<=8;k++){const p=f(k/8);seg(prev,p);prev=p}}
   along(t=>at(t*(d.cols-1),d.mark.v,'top'))
   along(t=>at(d.mark.u,t*(d.rows-1),'top'))
+  // The front wall's foot and the cost axis: a tag never stands on the base.
+  seg(at(0,0,'foot'),at(d.cols-1,0,'foot'))
+  seg(at(0,0,'front'),at(d.cols-1,0,'front'))
   // The marker on the cost axis is a caret, joined to its line down the front
   // wall; its exact value is in the bar's stepper, so no tick is ever covered.
   const foot=at(d.mark.u,0,'foot'),axis=at(d.mark.u,0,'front')

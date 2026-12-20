@@ -1,9 +1,10 @@
 import { landscape } from '../lib/landscape.js'
 import { terrainScene } from './terrain.js'
 import { relief, shore, exitOf, bandStep, delayUnit } from './lab-relief.js'
-import { reader, verdict, costText, delayText, quantize } from './lab-reading.js'
+import { reader, verdict, costText, delayText, quantize, rounded, toneOf } from './lab-reading.js'
 import { levelsOf } from './lab-labels.js'
 import { KEY_STEP } from './lab-gesture.js'
+import { readout } from './readout.js'
 import { strategyControls } from './proof-view.js'
 import { multiple, amount, escape, icon, date } from './ui.js'
 
@@ -124,7 +125,7 @@ export function mountLandscape(ctx,r,apply){
     const s=verdict(read,grid,mark,use,{noun})
     said=s
     const avg=q('#lab-avg'),scored=s.avg!=null
-    avg.textContent=scored?multiple(s.avg).slice(0,-1):'No result'
+    avg.textContent=scored?multiple(rounded(s.avg)).slice(0,-1):'No result'
     avg.dataset.tone=s.tone
     result.dataset.tone=s.tone
     limit=s.cost
@@ -137,8 +138,8 @@ export function mountLandscape(ctx,r,apply){
     const sign=s.diff==null?'flat':s.diff>0?'gain':s.diff<0?'loss':'flat'
     diff.textContent=s.diff==null?'':s.diff===0?amount(0)+'R':multiple(s.diff)
     diff.dataset.tone=sign
-    q('#lab-base').textContent=s.base==null?'':multiple(s.base)
-    q('#lab-spoken').textContent=on&&s.diff!=null?'What if: '+(s.diff===0?'the same as':multiple(s.diff)+' against')+' '+multiple(s.base)+' in use.':''
+    q('#lab-base').textContent=s.base==null?'':multiple(rounded(s.base))
+    q('#lab-spoken').textContent=on&&s.diff!=null?'What if: '+(s.diff===0?'the same as':multiple(s.diff)+' against')+' '+multiple(rounded(s.base))+' in use.':''
     const note=q('#lab-note'),few=s.n>0&&s.n<30
     note.hidden=!few
     note.textContent=few?'Small sample: '+s.n+' scored signals':''
@@ -184,8 +185,8 @@ export function mountLandscape(ctx,r,apply){
     // short lines, so it covers as little of the map as it can.
     read(){
       const s=said||verdict(read,grid,mark,use,{noun})
-      return {what:costText(mark.cost)+' · '+delayText(mark.delay),value:s.avg==null?'No scored signals':multiple(s.avg),
-        money:'',sign:s.avg==null?0:s.avg}
+      return {what:costText(mark.cost)+' · '+delayText(mark.delay),value:s.avg==null?'No scored signals':multiple(rounded(s.avg)),
+        money:'',sign:s.avg==null?0:rounded(s.avg)}
     },
     preview
   }
@@ -193,7 +194,7 @@ export function mountLandscape(ctx,r,apply){
   function preview(at){
     if(!at){if(hover){hover=null;scene?.show({hover:null,text:words()})}return}
     const cost=quantize(at.u*colStep),delay=grid.rows[Math.round(at.v)],p=read.at(cost,delay)
-    hover={u:u(cost),v:v(delay),text:(p.avg==null?'No result':multiple(p.avg))+' · '+costText(cost)+' · '+delayText(delay),tone:p.avg==null?'flat':p.avg>0?'gain':'loss'}
+    hover={u:u(cost),v:v(delay),text:(p.avg==null?'No result':multiple(rounded(p.avg)))+' · '+costText(cost)+' · '+delayText(delay),tone:toneOf(p.avg)}
     scene?.show({hover:{u:hover.u,v:hover.v},text:words()})
   }
   // The headline is written before the stage measures it, so the map is fitted
@@ -203,13 +204,17 @@ export function mountLandscape(ctx,r,apply){
   scene.set({field,levels,step:bandStep(Math.max(0,field.high)-Math.min(0,field.low))})
   refresh(true)
 
-  // Delay steps through the measured rows; the marker keeps its cost.
+  // Delay steps through the measured rows; the marker keeps its cost. A step
+  // from a key or a stepper is not a finger's reading: the chip goes, so it
+  // never shows the costs from before the step.
   const stepDelay=d=>{
+    readout().hide()
     const j=row(),next=Math.min(rows-1,Math.max(0,(grid.rows.includes(mark.delay)?j:d>0?Math.floor(v(mark.delay)):Math.ceil(v(mark.delay)))+d))
     if(grid.rows[next]!==mark.delay){preview(null);pick(mark.cost,grid.rows[next],true)}
   }
   // Spread steps to the next half bps, as the arrow keys on the map do; the marker keeps its delay.
   const stepCost=d=>{
+    readout().hide()
     const half=Math.round(mark.cost/KEY_STEP*1e6)/1e6,next=(d>0?Math.floor(half)+1:Math.ceil(half)-1)*KEY_STEP
     preview(null);pick(next,mark.delay,true)
   }

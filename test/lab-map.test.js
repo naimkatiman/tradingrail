@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reader, costLimit, delayLimit, answer, quantize, verdict } from '../app/lab-reading.js'
+import { reader, costLimit, delayLimit, answer, quantize, verdict, rounded } from '../app/lab-reading.js'
 import { relief, shore, exitOf } from '../app/lab-relief.js'
-import { tickEvery, mapSpec, mapLabels } from '../app/lab-labels.js'
+import { tickEvery, mapSpec, mapLabels, join } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
 import { heldChip } from '../app/lab-gesture.js'
 
@@ -95,6 +95,22 @@ test('the difference from the costs in use is the difference of the two printed 
   const v=verdict(read,grid,{cost:7.9,delay:0},{cost:1.2,delay:0})
   assert.equal(v.diff,-.24)
   assert.equal(verdict(read,grid,{cost:1.2,delay:0},{cost:1.2,delay:0}).diff,null)
+})
+
+// The defect: +0.0012R was printed '+0.00' in green with a rising arrow.
+test('a result that prints as 0.00R has no sign and no colour, and is called break-even',()=>{
+  assert.equal(rounded(.0012),0)
+  assert.ok(Object.is(rounded(-.004),0),'never -0.00')
+  assert.equal(rounded(.005),.01)
+  assert.equal(rounded(-.125),-.13)
+  for(const tiny of [.0012,-.004]){
+    const run=(inputs,market,o)=>({n:40,avg:o.spread===7.9?tiny:.3551})
+    const read=reader({market:{},inputs:[],settings:{spread:1.2,delay:0},grid,current:{n:40,avg:.3551},run})
+    const v=verdict(read,grid,{cost:7.9,delay:0},{cost:1.2,delay:0})
+    assert.equal(v.tone,'zero')
+    assert.equal(v.say,'Break-even here: the result rounds to 0.00R.')
+    assert.equal(v.diff,-.36)
+  }
 })
 
 test('the room left is measured from the marker to break-even on each axis',()=>{
@@ -274,6 +290,13 @@ test('the cost axis name sits below the tick numbers, and the caret above them l
   }
 })
 
+// The defect: the break-even tag sat on the what-if line where it reaches past the headline's box.
+test('the headline and the what-if line keep labels off as one box',()=>{
+  assert.deepEqual(join({x:16,y:80,w:300,h:120},{x:16,y:170,w:350,h:36}),{x:16,y:80,w:350,h:126})
+  assert.deepEqual(join(null,{x:1,y:2,w:3,h:4}),{x:1,y:2,w:3,h:4})
+  assert.equal(join(null,null),null)
+})
+
 // The defect: 'delay (min)' sat under the reading chip at the longest cost.
 test('an axis name that must stay moves out from under the reading chip',()=>{
   const host=labelDom(),labels=mapLabels(host)
@@ -302,12 +325,13 @@ test('the tags step out of the reading chip where the kit really draws it, measu
   const held=heldChip(host)
   // A finger at host (195,400) is client (195,500): the chip sits 56 px above it, centred.
   const a={...held.at(195,400)}
-  assert.ok(Math.abs(a.x-(195-108-6))<1e-9&&Math.abs(a.y-(500-56-97.2-100-6))<1e-9,JSON.stringify(a))
+  // The kit sizes the chip once per press, so its text may grow by 24 px a side after: the box allows for it.
+  assert.ok(Math.abs(a.x-(195-108-6-24))<1e-9&&Math.abs(a.y-(500-56-97.2-100-6))<1e-9,JSON.stringify(a))
   // Hard, not soft: an axis name that stays on the map steps aside from it too.
-  assert.ok(Math.abs(a.w-228)<1e-9&&!a.soft)
+  assert.ok(Math.abs(a.w-276)<1e-9&&!a.soft)
   // Near the top it moves beside the finger, as the kit does, and nothing is read again.
   const before=reads,b=held.at(60,-60)
-  assert.ok(b.x>60,JSON.stringify(b))
+  assert.ok(b.x+24>60,JSON.stringify(b))
   assert.equal(reads,before)
   // Settled after a release or a tap it still shows, and still claims its box.
   chip.dataset.state='settled'
@@ -375,5 +399,5 @@ test('a hidden reading chip claims no room and its last size is never kept for t
   const held=heldChip(host)
   assert.equal(held.at(195,400),null)
   Object.assign(chip,{offsetWidth:200,offsetHeight:90,dataset:{state:'held'}})
-  assert.ok(Math.abs(held.at(195,400).w-228)<1e-9)
+  assert.ok(Math.abs(held.at(195,400).w-276)<1e-9)
 })

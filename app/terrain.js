@@ -3,7 +3,7 @@ import { phone, daylight, materials, ground, ClayMaterial } from './clay-world.j
 import { BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, SphereGeometry, CylinderGeometry, Color, Vector2, Raycaster, DoubleSide } from '../lib/three.js'
 import { slab } from './lab-ticks.js'
 import { flatBoard } from './lab-flat.js'
-import { mapLabels, mapSpec } from './lab-labels.js'
+import { mapLabels, mapSpec, join } from './lab-labels.js'
 import { markScrub, heldChip } from './lab-gesture.js'
 
 // The cost map as a clay relief on a porcelain base. Spread cost runs left
@@ -54,7 +54,7 @@ rTone*=1.-.16*known*(1.-smoothstep(.35,1.1,abs(fract(rq+.5)-.5)/rw));
 vec2 gq=vRelief.yz,gw=max(fwidth(gq),vec2(1e-4));
 vec2 gl=1.-smoothstep(.5,1.3,abs(fract(gq+.5)-.5)/gw);
 rTone*=1.-.08*known*max(gl.x,gl.y);
-// The shore line sits on the dry side of zero, so the water never veils half of it.
+// The break-even line is drawn just on the gain side of zero, its white core cased in ink.
 float rd=abs(rv/max(fwidth(rv),1e-6)-2.2);
 float rCase=known*(1.-smoothstep(2.2,3.,rd)),rCore=known*(1.-smoothstep(.9,1.6,rd));
 rTone=mix(rTone,inkColor,rCase);
@@ -73,12 +73,12 @@ diffuseColor.rgb=rTone*mix(1.,vShade,reliefGrow);`).replace('#include <emissivem
 class WallMaterial extends MeshStandardMaterial{
   constructor(parameters){
     super(parameters)
-    this.wall={wallScale:{value:1},wallHigh:{value:1},wallLevel:{value:1},gainTint:{value:hex("#4f9e80")},markX:{value:-99},markZ:{value:-99},inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')}}
+    this.wall={wallScale:{value:1},wallHigh:{value:1},wallLevel:{value:1},wallFloor:{value:-1},gainTint:{value:hex("#4f9e80")},markX:{value:-99},markZ:{value:-99},inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')}}
   }
   onBeforeCompile(shader){
     Object.assign(shader.uniforms,this.wall)
     shader.vertexShader='attribute float side,top;\nvarying vec3 vWall;\nvarying float vSide,vTop;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWall=(modelMatrix*vec4(transformed,1.)).xyz;vSide=side;vTop=top;')
-    shader.fragmentShader='varying vec3 vWall;\nvarying float vSide,vTop;\nuniform float markX,markZ,wallScale,wallHigh,wallLevel;\nuniform vec3 inkColor,glazeColor,gainTint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    shader.fragmentShader='varying vec3 vWall;\nvarying float vSide,vTop;\nuniform float markX,markZ,wallScale,wallHigh,wallLevel,wallFloor;\nuniform vec3 inkColor,glazeColor,gainTint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 float wy=vWall.y;
 float wr=wy/wallScale;
 // The cut through ground that makes money is tinted like it, deeper with height.
@@ -89,6 +89,11 @@ wTone=mix(wTone,inkColor,.16*step(wy,vTop+.001)*(1.-smoothstep(.4,1.2,abs(fract(
 wTone=mix(wTone,inkColor,.6*(1.-smoothstep(.6,1.4,abs(wy)/max(fwidth(wy),1e-6))));
 float wa=vSide<.5?vWall.x:vWall.z,wm=vSide<.5?markX:markZ;
 wTone=mix(wTone,glazeColor,.88*(1.-smoothstep(.55,1.35,abs(wa-wm)/max(fwidth(wa),1e-6))));
+// Depth: the cut darkens a little toward the base it stands in, and a lit lip
+// two pixels deep runs under the surface edge, so the relief reads as solid.
+wTone*=mix(.84,1.,smoothstep(0.,.55,wy-wallFloor));
+float wLip=(vTop-wy)/max(fwidth(wy),1e-6);
+wTone=mix(wTone,vec3(1.),.5*step(-.5,wLip)*(1.-smoothstep(1.2,2.6,wLip)));
 diffuseColor.rgb=wTone;`)
   }
   customProgramCacheKey(){return 'lab-wall'}
@@ -339,7 +344,9 @@ function model(host,targets,handlers){
       const r=node.getBoundingClientRect()
       return {x:r.left-rect.left,y:r.top-rect.top,w:r.width,h:r.height}
     }
-    const result=near(targets.result),node=host.parentElement.querySelector('.stage-explore')
+    // The what-if line may reach past the headline's box on a phone: the two as one box.
+    what=targets.result?.querySelector('.lab-what')||null
+    const line=near(what),result=join(near(targets.result),line),node=host.parentElement.querySelector('.stage-explore')
     let bar=near(targets.bar),button=near(node)
     // On a wide screen Explore sits at the end of the bar, the two centred as
     // one group; set here, on a resize, never per frame.
@@ -358,8 +365,6 @@ function model(host,targets,handlers){
     avoid=[result,bar,button].filter(Boolean)
     // The what-if line keeps its room in the headline. While it is empty the
     // labels may use that room, so the break-even tag sits close under the words.
-    what=targets.result?.querySelector('.lab-what')||null
-    const line=near(what)
     quiet=result&&line?{...result,h:Math.max(0,line.y-result.y)}:null
     box=null
     labels.reset()
@@ -399,7 +404,7 @@ function model(host,targets,handlers){
   // that may move step out of that box instead of hiding under the chip.
   const headAt=[0,0],pinBox={x:0,y:0,w:0,h:0,soft:true}
   const chip=heldChip(host)
-  let recheck=0
+  let recheck=0,seen=''
   function drawn(){
     if(!field||!view.text)return
     const p=meshes.head.position,r=small?16:22
@@ -412,7 +417,11 @@ function model(host,targets,handlers){
     const from=finger||(near&&[near[0],near[1]])
     const over=from&&chip.at(from[0],from[1])
     if(!over)finger=null
-    if(over){keep.push(over);clearTimeout(recheck);recheck=setTimeout(()=>stage?.invalidate(false),300)}
+    // The kit shows the chip after the move that draws this frame: look again once it can be there.
+    const now=mark.u.toFixed(3)+' '+mark.v.toFixed(3),moved=now!==seen
+    seen=now
+    if(over)keep.push(over)
+    if(over||moved){clearTimeout(recheck);recheck=setTimeout(()=>stage?.invalidate(false),300)}
     labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost,spans:view.spans},spot,{width:stage.width,height:stage.height,avoid:keep}))
   }
   function start(){
@@ -475,6 +484,7 @@ function model(host,targets,handlers){
       const span=Math.max(0,field.high)-Math.min(0,field.low)
       scale=span>0?dims.span/span:1
       floor=Math.min(0,field.low)*scale-SINK
+      walls.wall.wallFloor.value=floor
       mould()
       now=new Float32Array((nu+1)*(nv+1))
       paint()

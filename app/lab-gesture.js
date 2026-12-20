@@ -13,6 +13,8 @@ export const KEY_STEP=.5
 // of it instead of hiding under it; null when it is not on screen. Its size
 // and the safe box are read once each time it appears, then the kit's own
 // chipAt() gives the place on every frame, so no frame reads layout.
+const GROW=24
+
 export function heldChip(host){
   const box={x:0,y:0,w:0,h:0,soft:false},doc=host.ownerDocument
   let seen=null,chip=null
@@ -27,7 +29,8 @@ export function heldChip(host){
         seen={w:chip.offsetWidth*1.08,h:chip.offsetHeight*1.08,safe:safe.getBoundingClientRect(),dx:r.left,dy:r.top}
       }
       const p=chipAt(fx+seen.dx,fy+seen.dy,seen.w,seen.h,seen.safe)
-      return Object.assign(box,{x:p.x-seen.dx-6,y:p.y-seen.dy-6,w:seen.w+12,h:seen.h+12})
+      // Sized once per press, by the kit too: a longer reading later widens it past that size.
+      return Object.assign(box,{x:p.x-seen.dx-6-GROW,y:p.y-seen.dy-6,w:seen.w+12+GROW*2,h:seen.h+12+GROW/2})
     }
   }
 }

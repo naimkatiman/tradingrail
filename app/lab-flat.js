@@ -1,7 +1,7 @@
 import { scrubber } from './scrub.js'
 import { phone } from './clay-world.js'
 import { shore } from './lab-relief.js'
-import { mapLabels, mapSpec } from './lab-labels.js'
+import { mapLabels, mapSpec, join } from './lab-labels.js'
 import { markScrub, heldChip } from './lab-gesture.js'
 
 // The cost map without depth, for Lite, browsers without WebGL and after a
@@ -44,7 +44,7 @@ export function flatBoard(host,targets,handlers){
   const svg=host.querySelector('svg'),doc=host.ownerDocument,labels=mapLabels(host),chip=heldChip(host)
   let data=null,field=null,area=null,picture='',avoid=[],box=null
   const mark={u:0,v:0},view={ghost:null,bead:null,hover:null,text:null}
-  let held=false,frame=0,finger=null,recheck=0
+  let held=false,frame=0,finger=null,recheck=0,seen=''
   const px=u=>area.left+u/(field.cols-1)*(area.right-area.left)
   const py=v=>area.bottom-v/(field.rows-1)*(area.bottom-area.top)
   function room(width,height){
@@ -54,10 +54,10 @@ export function flatBoard(host,targets,handlers){
       const r=node.getBoundingClientRect()
       return {x:r.left-rect.left,y:r.top-rect.top,w:r.width,h:r.height}
     }
-    const result=near(targets.result),bar=near(targets.bar)
+    const result=join(near(targets.result),near(targets.result?.querySelector('.lab-what'))),bar=near(targets.bar)
     avoid=[result,bar].filter(Boolean)
     const top=result?result.y+result.h:80,below=bar?bar.y:height
-    if(result&&bar&&bar.x+bar.w<width*.5&&width>height*1.5)return {top:84,bottom:48,left:Math.max(result.x+result.w,bar.x+bar.w)+28,right:96}
+    if(result&&bar&&bar.x+bar.w<width*.5&&width>height*1.5)return {top:104,bottom:48,left:Math.max(result.x+result.w,bar.x+bar.w)+28,right:96}
     // Room for the 0 tick under the left edge and the delay numbers beside the right one.
     if(phone({width}))return {top:top+40,bottom:height-below+66,left:28,right:62}
     return {top:top+64,bottom:height-below+74,left:Math.max(48,width*.05),right:Math.max(120,width*.09)}
@@ -112,7 +112,11 @@ export function flatBoard(host,targets,handlers){
     const from=finger||[x,y]
     const over=chip.at(from[0],from[1])
     if(!over)finger=null
-    if(over){keep.push(over);clearTimeout(recheck);recheck=setTimeout(later,300)}
+    // The kit shows the chip after the move that draws this: look again once it can be there.
+    const now=mark.u.toFixed(3)+' '+mark.v.toFixed(3),moved=now!==seen
+    seen=now
+    if(over)keep.push(over)
+    if(over||moved){clearTimeout(recheck);recheck=setTimeout(later,300)}
     if(view.text)labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost,spans:view.spans},spot,{width:area.width,height:area.height,avoid:keep}))
   }
   const later=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;moving()})}
