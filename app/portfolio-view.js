@@ -52,12 +52,15 @@ export function trader(ctx,r) {
 // Signed at the precision shown: a figure that rounds to zero carries no sign, a gain carries a plus.
 const signedAt=show=>n=>{const s=show(Math.abs(n));return Number.isFinite(n)&&/[1-9]/.test(s)?(n<0?'-':'+')+s:s}
 const signedAmount=signedAt(amount),signedShare=signedAt(percent)
+// A figure that prints as zero carries no gain or loss colour either.
+const signedTone=(text,n)=>/[1-9]/.test(text)?tone(n):''
+const signedMetric=(label,show,n,detail)=>{const text=show(n);return metric(label,text,detail,signedTone(text,n))}
 
 export function risk(ctx,r) {
-  const m=metric('Equity change',percent(r.equityReturn),'Adjusted for cash flows',tone(r.equityReturn))+
-    metric('Equity drawdown',percent(-r.maxDD),'Largest observed decline','down')+
-    metric('Balance drawdown',percent(-r.balanceDD),'Closed balance only')+
-    metric('Largest open loss',signedAmount(-r.worstFloat),'Equity minus balance','down')
+  const m=signedMetric('Equity change',signedShare,r.equityReturn,'Adjusted for cash flows')+
+    signedMetric('Equity drawdown',signedShare,-r.maxDD,'Largest observed decline')+
+    metric('Balance drawdown',signedShare(-r.balanceDD),'Closed balance only')+
+    signedMetric('Largest open loss',signedAmount,-r.worstFloat,'Equity minus balance')
   const graph=card('Equity versus balance',legend(chartData(ctx,r))+frame)
   const flags=card('Exposure review',`<dl>
     <div><dt>Largest open loss, share of balance</dt><dd>${signedShare(-r.floatRate)}</dd></div>

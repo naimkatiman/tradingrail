@@ -45,20 +45,18 @@ body[data-view=risk] #heading .phone-brand,body[data-view=risk] #heading .period
 .vault-marks button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#c3cbe0; box-shadow:0 8px 22px #131f3840 }
 .vault-marks button[aria-pressed=true] b { color:#fff }
 .vault-marks button[hidden] { display:none }
-.vault-name { pointer-events:none }
-/* The cursor's handle: its date, always on the rim above the selected snapshot. A sideways drag on it scrubs.
-   Fixed width, so it is measured once. */
-.vault-cursor-tag { z-index:5; display:flex; align-items:center; justify-content:space-between; gap:4px; width:170px; height:44px; padding:0 9px; border:6px solid transparent; background-clip:padding-box; cursor:ew-resize; border-radius:14px; background-color:#2348d0; color:#fff; font-size:13px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; filter:drop-shadow(0 5px 7px #2348d038) }
+/* The two lines are named in their own ink beside them: words, not stickers. */
+.vault-stage .vault-name { pointer-events:none; height:22px; padding:0 2px; background:none; border:0; box-shadow:none; font-size:13px; font-weight:680; letter-spacing:.01em; text-shadow:0 0 3px #fff,0 0 6px #fff }
+.vault-stage .vault-name.vault-balance { color:#1b2947 }
+.vault-stage .vault-name:not(.vault-balance) { color:#a83d27 }
+/* The cursor's handle: its date, on the cursor's top end. A sideways drag on it scrubs.
+   Fixed width, so it is measured once; the 6 px transparent border is its touch margin. */
+.vault-cursor-tag { z-index:5; display:flex; align-items:center; justify-content:center; width:136px; height:44px; padding:0 10px; border:6px solid transparent; background-clip:padding-box; cursor:ew-resize; border-radius:12px; background-color:#1b2947; color:#fff; font-size:13px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; filter:drop-shadow(0 4px 6px #1b294730) }
 .vault-cursor-tag:empty { visibility:hidden }
-.vault-cursor-tag::before,.vault-cursor-tag::after { content:""; width:7px; height:7px; border:solid #ffffffc0; border-width:0 0 2px 2px; rotate:45deg; flex:none }
-.vault-cursor-tag::after { rotate:-135deg }
-.vault-cursor-tag:before { margin-left:3px }
 /* The time is on the cursor's handle; the headline keeps it for the live region only. */
 .vault-when { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 /* The headline is the readout here: the kit's finger chip would cover the band it describes. */
 body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
-
-.vault-caveat { position:absolute; z-index:3; left:clamp(20px,3.2vw,48px); bottom:calc(var(--bar-low) + 18px); width:min(230px,18vw); margin:0; font-size:12px; line-height:1.45; color:var(--text-4,#5a6781); pointer-events:none }
 
 /* One control row: the measure, then the snapshot stepper whose count opens the sheet. */
 .vault-bar { position:absolute; z-index:4; left:50%; bottom:var(--bar-low); translate:-50% 0; display:flex; align-items:center; gap:10px; padding:7px; border-radius:999px;
@@ -74,6 +72,7 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
 .vault-summary { display:flex; align-items:baseline; justify-content:center; gap:6px; min-width:104px; min-height:44px; padding:0 14px; border-radius:999px; font-size:var(--fs-control,14px); color:var(--text-3,#56637c); white-space:nowrap; font-variant-numeric:tabular-nums; align-items:center }
 .vault-summary:hover,.vault-summary[aria-expanded=true] { background:#e9edf5 }
 .vault-summary span { color:var(--ink); font-weight:620 }
+.vault-summary .icon { flex:none; color:var(--text-3,#56637c) }
 
 .vault-sheet { position:absolute; z-index:7; left:50%; bottom:calc(var(--bar-low) + 70px); translate:-50% 0; width:min(392px,calc(100vw - 24px)); max-height:calc(100svh - var(--top-h) - 110px); overflow:auto; padding:18px;
   border-radius:22px; background:#fffffff5; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a }
@@ -90,33 +89,27 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
 .vault-how p { margin:0 0 10px }
 .vault-stage :focus-visible { outline:3px solid #2348d0; outline-offset:2px }
 
+/* The levels and dates are printed on the tablet: plain figures, no chips. */
+.vault-stage .stage-axis span { padding:0 2px; background:none; color:var(--text-3,#56637c); font-weight:600 }
+.vault-stage .stage-axis span.zero { color:var(--text-3,#56637c); font-weight:600 }
+
 /* Flat drawing: Lite, no WebGL, a lost context. The same set on the same scale. */
-.vault-base { fill:#fbfcfe; stroke:#d5dbe7 }
-.vault-niche { fill:#eceff5 }
-.vault-grid { stroke:#ffffff; stroke-width:1.5; fill:none }
-.vault-notch { stroke:#1b2947; stroke-opacity:.6; stroke-width:1.25; fill:none }
+.vault-base { fill:#fdfdfe; stroke:#d8dde7; filter:drop-shadow(0 10px 18px #1b2a4a1f) }
+.vault-grid { stroke:#dde2ea; stroke-width:1; fill:none }
+.vault-notch { stroke:#7d889f; stroke-width:1.25; fill:none }
 /* Adjacent quads share a hairline stroke of the same fill, so no seam shows. */
 .vault-mass { fill:url(#vault-fired); stroke:url(#vault-fired); stroke-width:.6; stroke-linejoin:round }
-.vault-edge.deep { stroke-opacity:.9 }
 .vault-mass.gain { fill:#4d9c82; stroke:#4d9c82 }
-.vault-span { fill:#dcece5 }
-.vault-span.open { fill:#e3e6ee }
-.vault-edge { stroke:#7a3222; stroke-opacity:.55; stroke-width:1.25; fill:none; stroke-linejoin:round; stroke-linecap:round }
-.vault-edge.gain { stroke:#1d6b52 }
-.vault-climb { stroke:#2f8a6e; stroke-width:3; fill:none; stroke-linejoin:round; stroke-linecap:round }
+.vault-span { fill:#e2f1ea }
+.vault-span.open { fill:#e9ecf2 }
+.vault-low { stroke:#b23f28; stroke-width:1.5; fill:none; stroke-linejoin:round; stroke-linecap:round }
+.vault-climb { stroke:#23805f; stroke-width:3; fill:none; stroke-linejoin:round; stroke-linecap:round }
 .vault-climb.open { stroke:#8f9ab0 }
 .vault-cord { stroke:#1b2947; stroke-width:2.5; fill:none; stroke-linejoin:round; stroke-linecap:round }
 .vault-bead { fill:#1b2947; stroke:#fff; stroke-width:1.5 }
 .vault-bead.now { fill:#2348d0; stroke:#fff; stroke-width:2 }
 .vault-cursor { stroke:#1b2947; stroke-width:2; fill:none }
-.vault-cursor.over { stroke:#8f9ab0; stroke-width:1.5 }
 
-@media screen and (min-width:1200px) and (min-height:611px) {
-  .vault-caveat { width:min(300px,22vw) }
-}
-@media screen and (max-width:1100px) {
-  .vault-caveat { width:min(180px,20vw) }
-}
 @media screen and (max-width:959px) {
   body[data-view=risk] #heading { left:20px; right:12px }
   body[data-view=risk] #heading .sub { display:none }
@@ -124,7 +117,8 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
   .risk-below { padding-top:14px }
 }
 @media screen and (max-width:699px) {
-  .vault-stage { min-height:600px; --stage-explore-bottom:calc(var(--bar-low) + 70px); --stage-explore-right:12px }
+  /* Explore sits on the bar's right edge, one gap above it, as part of the same dock. */
+  .vault-stage { min-height:600px; --stage-explore-bottom:calc(var(--bar-low) + 66px); --stage-explore-right:10px }
   .vault-result { left:16px; right:14px; top:calc(var(--top-h) + 8px) }
   .vault-figure { column-gap:9px }
   .vault-figure strong { font-size:clamp(44px,14vw,62px) }
@@ -134,18 +128,21 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
   .vault-switch { flex:1 1 0; min-width:0 }
   .vault-switch button { flex:1; min-width:0; min-height:44px; padding:0 6px }
   .vault-summary { min-width:76px; padding:0 10px }
-  .vault-caveat { left:16px; right:132px; width:auto; bottom:calc(var(--bar-low) + 76px) }
   .vault-marks button,.vault-name { height:30px; padding:0 11px 1px; gap:6px }
   .vault-marks button:before { inset:-8px -3px }
+  /* The recovery chip folds to two lines, so it fits beside the climb without covering it. */
+  .vault-marks button.vault-recover { height:auto; padding:5px 11px; border-radius:14px }
+  .vault-marks button.vault-recover b { white-space:normal; width:min-content; min-width:74px; line-height:17px }
   /* The sheet rises from the bottom over a dimmed stage. */
   .vault-sheet { left:0; right:0; width:auto; translate:none; bottom:0; max-height:calc(100svh - var(--top-h) - 24px); z-index:8; padding:26px 18px calc(var(--dock-h) + 16px); border-radius:28px 28px 0 0; background:#fff; box-shadow:0 -18px 60px #131f3833 }
   .vault-sheet:before { content:""; position:absolute; left:50%; top:9px; width:40px; height:5px; margin-left:-20px; border-radius:3px; background:#c9d1df }
   .vault-open::before { content:""; position:absolute; inset:0; z-index:6; background:#131f3838; pointer-events:none }
 }
 @media screen and (max-width:360px) {
-  /* The recovery chip folds to two lines so it still fits beside the climb. */
-  .vault-marks button.vault-recover { height:auto; padding:6px 12px; border-radius:14px }
-  .vault-marks button.vault-recover b { white-space:normal; width:min-content; min-width:76px; line-height:17px }
+  /* Every mark folds to two lines (name over figure), so each still finds a place beside its point. */
+  .vault-marks button { flex-direction:column; align-items:flex-start; gap:0; height:auto; padding:4px 10px 5px; border-radius:14px; line-height:17px }
+  /* In Drawdown the deposit sits on the peak line under a low roof, so it stays on one line. */
+  .vault-peak .vault-marks button.vault-flow { flex-direction:row; align-items:center; gap:6px; height:30px; padding:0 10px 1px; border-radius:999px }
   /* Two rows: the measure, then the stepper with the explore button at its end. */
   .vault-bar { flex-wrap:wrap; border-radius:26px }
   .vault-switch,.vault-step { flex:1 1 100% }
@@ -154,7 +151,6 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
   .vault-stage { --stage-explore-bottom:calc(var(--bar-low) + 6px); --stage-explore-right:16px }
   .vault-stage .stage-explore { width:44px; padding:0; justify-content:center; background:#e9edf5; border-color:#e9edf5; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; z-index:5 }
   .vault-stage .stage-explore span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-  .vault-caveat { right:16px; bottom:calc(var(--bar-low) + 112px) }
 }
 /* A landscape phone: no dock at the bottom, so the bar sits on the first screen;
    the headline keeps the left column and the model takes the rest. */
@@ -167,11 +163,10 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
   .vault-line { font-size:13px; margin-top:4px }
   .vault-bar { left:16px; translate:none; padding:5px; gap:6px }
   .vault-switch button { min-height:40px; padding:0 12px }
-  .vault-caveat { left:16px; bottom:72px; width:min(220px,34%) }
   .vault-sheet { left:auto; right:12px; translate:none; bottom:68px; max-height:calc(100svh - 84px) }
 }
 /* Explore: the kit's strip replaces the bar; the chips still state every value. */
-.vault-stage.stage-exploring .vault-bar,.vault-stage.stage-exploring .vault-sheet,.vault-stage.stage-exploring .vault-caveat,.vault-stage.stage-exploring .vault-result { display:none }
+.vault-stage.stage-exploring .vault-bar,.vault-stage.stage-exploring .vault-sheet,.vault-stage.stage-exploring .vault-result { display:none }
 @media (prefers-reduced-motion:no-preference) {
   .vault-marks button,.vault-switch button { transition:background-color .16s,color .16s }
 }
