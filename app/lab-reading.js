@@ -51,15 +51,20 @@ export function costLimit(read,columns,delay){
   return up?{state:'cross',last:left,first:right,rising:false}:{state:'cross',last:right,first:left,rising:true}
 }
 
-// The first measured delay at which one cost stops making money, scanning
-// from no delay: {state:'cross', last, first} in seconds, or 'gain', 'loss', 'gap'.
-export function delayLimit(read,rows,cost){
-  const column=rows.map(delay=>read.at(cost,delay))
-  if(column.some(p=>p.avg==null))return {state:'gap'}
-  if(!(column[0].avg>0))return {state:'loss'}
-  const k=column.findIndex(p=>!(p.avg>0))
+// The first measured delay after the marked one at which one cost stops
+// making money, scanning on from the marker: {state:'cross', last, first} in
+// seconds, where last is the marked delay itself when no measured delay lies
+// between it and the loss. 'gain': every delay tested makes money. 'loss': the
+// marker itself does not. 'earlier': the marker makes money but a shorter
+// delay loses, so no limit reads from no delay. 'gap': a delay has no scored signal.
+export function delayLimit(read,rows,cost,from=rows[0]){
+  const column=rows.map(delay=>read.at(cost,delay)),here=read.at(cost,from)
+  if(here.avg==null||column.some(p=>p.avg==null))return {state:'gap'}
+  if(!(here.avg>0))return {state:'loss'}
+  if(rows.some((delay,k)=>delay<from&&!(column[k].avg>0)))return {state:'earlier'}
+  const k=rows.findIndex((delay,i)=>delay>from&&!(column[i].avg>0))
   if(k<0)return {state:'gain'}
-  return {state:'cross',last:rows[k-1],first:rows[k]}
+  return {state:'cross',last:Math.max(from,...rows.slice(0,k).filter(delay=>delay>=from)),first:rows[k]}
 }
 
 export const delayText=n=>n===0?'0 min':n%60===0?n/60+' min':n+' s'
@@ -112,7 +117,7 @@ export function spare(mark,cost,delay){
 // two ways. read is a reader(), use the costs in use {cost, delay}.
 export function verdict(read,grid,mark,use,{noun='spread'}={}){
   const p=read.at(mark.cost,mark.delay),base=read.at(use.cost,use.delay)
-  const cost=costLimit(read,grid.columns,mark.delay),delay=delayLimit(read,grid.rows,mark.cost)
+  const cost=costLimit(read,grid.columns,mark.delay),delay=delayLimit(read,grid.rows,mark.cost,mark.delay)
   const here=Math.abs(mark.cost-use.cost)<1e-9&&mark.delay===use.delay
   const tone=toneOf(p.avg)
   return {avg:p.avg,n:p.n,tone,here,cost,delay,

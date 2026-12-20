@@ -66,6 +66,27 @@ test('each limit in the sentence names the cost it is measured at, so neither re
   }
 })
 
+// The defect: the delay limit scanned from no delay and stopped at the first
+// loss, so a marker that still made money at a later delay was told it was
+// profitable only 'up to 0 min delay'. It is measured from the marked delay.
+test('the delay limit is measured from the marked delay, so it never stops short of the marker',()=>{
+  // A result that loses at 15 min and makes money again at 30 min.
+  const wave={0:.5,900:-.2,1800:.4},cells=rows.flatMap(delay=>columns.map(cost=>({cost,delay,n:40,avg:wave[delay]})))
+  const waved={axis:'spread',columns,rows,cells}
+  const read=reader({market:{},inputs:[],settings:{spread:3,delay:1800},grid:waved,run:(i,m,o)=>({n:40,avg:wave[o.delay]})})
+  const late=verdict(read,waved,{cost:3,delay:1800},{cost:3,delay:1800})
+  assert.ok(late.avg>0)
+  assert.notEqual(late.delay.state,'cross',JSON.stringify(late.delay))
+  assert.ok(!/up to 0 min delay/.test(late.say),late.say)
+  assert.equal(late.say,'At 30 min delay, profitable at every spread tested.')
+  assert.equal(late.spans.delay,null)
+  // A marker between the measured delays counts its own delay as making money.
+  const {read:linear}=fakeReader(),between=verdict(linear,grid,{cost:2,delay:600},{cost:1.2,delay:0})
+  assert.ok(between.avg>0)
+  assert.deepEqual(between.delay,{state:'cross',last:600,first:900})
+  assert.ok(between.say.endsWith('At 2.0 bps spread, profitable up to 10 min delay.'),between.say)
+})
+
 test('the sentence states both limits and never contradicts the sign',()=>{
   const cross={state:'cross',last:5.5,first:5.6,rising:false}
   // Two limits that never cross are still two separate readings, not a claim for every pair.
