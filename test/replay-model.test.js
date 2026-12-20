@@ -242,6 +242,11 @@ test('trade tags stack without touching, keep their key tags and stay in the ban
   const crowd=stack([{y:100,h:30,keep:true},{y:100,h:40}],0,320,6,18)
   assert.equal(crowd[1],null)
   assert.equal(crowd[0],85)
+  // A loose tag close below a kept one gives way: the kept tag stays nearer
+  // its level than the loose one does.
+  const near=stack([{y:100,h:30,keep:true},{y:110,h:30}],0,320,6,30)
+  assert.ok(Math.abs(near[0]+15-100)<Math.abs(near[1]+15-110))
+  assert.ok(near[1]>=near[0]+36-1e-9)
 })
 
 test('a candle or exit tag never covers a candle and stays left of now',()=>{

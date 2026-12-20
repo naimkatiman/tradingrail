@@ -110,7 +110,7 @@ function model(host,targets,handlers){
     curtain.position.set((n+right)/2,TOP/2,SHELF-.08)
     edge.position.set(n,TOP/2,SHELF+.05)
     set?.release()
-    set=ground(stage,{boxes:[[x0,-lay.base,-BOARD,x1,TOP+LIP,0]],depth:.3})
+    set=ground(stage,{boxes:[[x0,-lay.base,-BOARD,x1,TOP+LIP,0]],depth:.5})
     if(data)aims()
   }
   function aims(){
@@ -294,7 +294,7 @@ function model(host,targets,handlers){
     stage=createStage(host,{
       // A near-frontal key: each candle's shadow hugs it, so no shadow can be
       // read as a second candle.
-      look:{...daylight,sunFrom:[-.4,.62,.8],softness:4,shadowDepth:.85,occlusionRadius:.3},
+      look:{...daylight,background:'#eceff5',sunFrom:[-.4,.62,.8],softness:4,shadowDepth:.85,occlusionRadius:.3},
       home:fit,
       // Sideways scrubs back through the revealed candles; it never reveals.
       scrub:{...scrubbing(handlers,()=>now.length,(i,event)=>hover(i!==null&&inWell(event)?i:null)),axis:()=>{

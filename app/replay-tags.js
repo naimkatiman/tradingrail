@@ -26,7 +26,8 @@ function finish(n,live,out){
   return tops
 }
 // Each item wants its centre on y. Overlapping neighbours form a group that
-// centres on the mean of its wishes; groups are kept inside the band.
+// centres on the mean of its wishes, a kept tag weighing four times a loose
+// one, so the loose one gives way; groups are kept inside the band.
 function place(items,top,bottom,gap){
   const groups=[]
   for(const item of items){
@@ -36,9 +37,9 @@ function place(items,top,bottom,gap){
       if(prev.start+prev.size+gap<=group.start)break
       groups.pop()
       const rows=[...prev.rows,...group.rows],size=prev.size+gap+group.size
-      let run=0,sum=0
-      for(const row of rows){sum+=row.y-row.h/2-run;run+=row.h+gap}
-      group={rows,start:sum/rows.length,size}
+      let run=0,sum=0,weight=0
+      for(const row of rows){const w=row.keep?4:1;sum+=w*(row.y-row.h/2-run);weight+=w;run+=row.h+gap}
+      group={rows,start:sum/weight,size}
     }
     groups.push(group)
   }
@@ -77,7 +78,7 @@ export function clear(g,x,w,h,side='above',gap=8){
 // The DOM side. targets: {ticks,times,tag,now,entry,exit,reward,risk,hidden,stop,target}.
 export function tagLayer(targets){
   const size=new Map(),seen=new Map()
-  const all=()=>[...targets.ticks,...targets.times,targets.tag,targets.now,targets.entry,targets.exit,targets.wasTarget,targets.wasStop,targets.tryTarget,targets.tryStop,targets.hidden,targets.stop,targets.target].filter(Boolean)
+  const all=()=>[...targets.ticks,...targets.times,targets.tag,targets.now,targets.entry,targets.exit,targets.wasTarget,targets.wasStop,targets.tryTarget,targets.tryStop,targets.hidden,targets.hint,targets.stop,targets.target].filter(Boolean)
   let band=''
   function measure(){
     for(const node of all())if(!node.hidden)size.set(node,[node.offsetWidth,node.offsetHeight])
@@ -154,6 +155,16 @@ export function tagLayer(targets){
       const node=targets.tag,[w,h]=dims(node),on=chosen>=0&&chosen<g.n
       const spot=on?clear(g,g.x(chosen),w,h,'above'):null
       put(node,spot?spot[0]:0,spot?spot[1]:0,Boolean(spot))
+    }
+    // Until a candle is tried, a quiet line says the past answers what-ifs,
+    // over the early candles where it covers none of them.
+    {
+      const node=targets.hint
+      if(node){
+        const [w,h]=dims(node),on=!node.hidden&&chosen<0&&g.n>5
+        const spot=on?clear(g,g.x(Math.floor(g.n*.2)),w,h,'above',12):null
+        put(node,spot?spot[0]:0,spot?spot[1]:0,Boolean(spot))
+      }
     }
     // The trade column over the hidden part.
     const plan=m.plan,entry=m.entry

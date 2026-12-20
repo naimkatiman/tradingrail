@@ -36,7 +36,7 @@ export function mountDesk(el,ctx,first){
   const host=q('.rp-scene'),say=q('.rp-say')
   const targets={
     ticks:Array.from(board.querySelectorAll('.rp-tick')),times:Array.from(board.querySelectorAll('.rp-time')),
-    tag:q('.rp-tag'),now:q('.rp-now'),entry:q('.rp-entry'),exit:q('.rp-exit'),wasTarget:q('.rp-was-target'),wasStop:q('.rp-was-stop'),tryTarget:q('.rp-try-target'),tryStop:q('.rp-try-stop'),hidden:q('.rp-hidden'),
+    tag:q('.rp-tag'),now:q('.rp-now'),entry:q('.rp-entry'),exit:q('.rp-exit'),wasTarget:q('.rp-was-target'),wasStop:q('.rp-was-stop'),tryTarget:q('.rp-try-target'),tryStop:q('.rp-try-stop'),hidden:q('.rp-hidden'),hint:q('.rp-hint'),
     stop:q('.rp-stop'),target:q('.rp-target'),result:q('.rp-result'),bar:q('.rp-bar'),corner:q('.rp-corner'),ring:q('.rp-ring'),host
   }
   // An upright phone draws fewest and widest candles; a phone on its side,
@@ -78,6 +78,8 @@ export function mountDesk(el,ctx,first){
   function tag(){
     const i=hovered>=0?hovered:current(),p=model?.points[i]
     const node=targets.tag
+    // The hint that the past answers what-ifs goes once a candle has been tried.
+    if(p&&targets.hint&&!targets.hint.hidden){targets.hint.hidden=true;scene.measure()}
     const t=p?trial(ctx,r,model,i):null
     const live=Boolean(t)&&(quiet||hovered>=0)
     if(live!==trying||t!==tried&&JSON.stringify(t)!==JSON.stringify(tried)){tried=t;trying=live;tryLevels(t);scene.trial(t,live);scene.measure();board.toggleAttribute('data-trial',Boolean(t))}

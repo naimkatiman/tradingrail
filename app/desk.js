@@ -62,7 +62,7 @@ export function replay(ctx,r,narrow=false) {
     <div class="rp-result" data-rp="result">${figure}</div>
     <div class="rp-labels" aria-hidden="true">${pin('rp-tick').repeat(TICKS)}${pin('rp-time').repeat(TIMES)}${pin('rp-tag')}
       ${pin('rp-level rp-now','<i></i><b></b><small></small>')}${pin('rp-level rp-entry','<i></i><span>Entry</span><b></b>')}
-      ${wasLevels}${pin('rp-level rp-was rp-try rp-try-target')}${pin('rp-level rp-was rp-try rp-try-stop')}${pin('rp-hidden','<b>Hidden</b>')}${pin('rp-exit')}<span class="rp-ring"></span></div>
+      ${wasLevels}${pin('rp-level rp-was rp-try rp-try-target')}${pin('rp-level rp-was rp-try rp-try-stop')}${pin('rp-hidden','<b>Hidden</b>')}${pin('rp-hint','<span class="rp-point">Point at a candle to try an entry</span><span class="rp-press">Hold to try entries</span>')}${pin('rp-exit')}<span class="rp-ring"></span></div>
     ${handle('target','Target',REWARD)}${handle('stop','Stop',STOP)}
     <p class="rp-say" aria-live="polite"></p>
     <div class="rp-bar" role="group" aria-label="Practice controls">

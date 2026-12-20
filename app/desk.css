@@ -100,6 +100,12 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:0; right:0; b
 .rp-try[data-off=down] b::after { content:" \2193" / ""; font-weight:700 }
 .rp-stage[data-trial] .rp-was:not(.rp-try) { opacity:0 }
 .rp-stage[data-trial]:not([data-scrub]):not([data-hover]) .rp-handle { opacity:.45 }
+/* Once, until a candle is tried: the past answers what-ifs. */
+.rp-hint { display:flex; align-items:center; gap:7px; font-size:13px; line-height:18px; color:var(--text-3); white-space:nowrap; pointer-events:none }
+.rp-hint::before { content:""; width:7px; height:7px; border-radius:50%; border:1.5px solid #3d5fd6; box-shadow:0 0 0 3px #3d5fd624 }
+.rp-hint[hidden] { display:none }
+.rp-hint .rp-press { display:none }
+@media (hover:none) { .rp-hint .rp-point { display:none } .rp-hint .rp-press { display:inline } }
 .rp-hidden { display:grid; justify-items:center; gap:1px; text-align:center; pointer-events:none }
 .rp-hidden b { font-size:13px; font-weight:650; color:var(--text-2); letter-spacing:.04em; text-transform:uppercase }
 .rp-tag,.rp-exit { display:grid; justify-items:center; padding:5px 11px 6px; border-radius:12px; background:#fff; box-shadow:0 1px 2px #1b2a4a2e,0 8px 20px #1b2a4a24; font-size:12px; line-height:16px; color:var(--text-3); pointer-events:none; z-index:5 }
