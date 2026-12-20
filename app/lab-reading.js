@@ -68,19 +68,20 @@ export const costText=n=>(Math.round(n*10)/10).toFixed(1)+' bps'
 // One short plain sentence that answers: how much cost and delay can this
 // strategy absorb before it stops making money? It speaks of the marked
 // point: the cost limit at its delay and the delay limit at its cost. Each
-// limit is measured alone, so each names the cost it is measured at (the
-// spread limit only when there is a delay), and neither reads as holding
-// together with the other. It is a pure function of those two limits and
-// the point, so one point always reads the same, held, dragged or released.
+// limit is measured alone, so each is its own sentence that opens with the
+// cost held for it ('With no delay, ...', 'At 1.2 bps spread, ...'), and
+// neither reads as holding together with the other. It is a pure function of
+// those two limits and the point, so one point always reads the same, held,
+// dragged or released.
 export function answer(value,cost,delay,{noun='spread',at={cost:0,delay:0}}={}){
   if(value==null)return 'No scored signals at these costs.'
   if(rounded(value)===0)return 'Break-even here: the result rounds to 0.00R.'
   if(value>0){
-    const when=at.delay>0?' at '+delayText(at.delay)+' delay':''
-    const c=cost.state==='cross'&&!cost.rising?'up to '+costText(cost.last)+' '+noun+when:cost.state==='gain'?'at every '+noun+' tested'+when:null
-    const d=delay.state==='cross'?'up to '+delayText(delay.last)+' delay with '+costText(at.cost):delay.state==='gain'?'at every delay tested with '+costText(at.cost):null
-    if(c&&d)return 'Profitable '+c+', and '+d+'.'
-    if(c||d)return 'Profitable '+(c||d)+'.'
+    const when=at.delay>0?'At '+delayText(at.delay)+' delay, profitable ':'With no delay, profitable '
+    const held='At '+costText(at.cost)+' '+noun+', profitable '
+    const c=cost.state==='cross'&&!cost.rising?when+'up to '+costText(cost.last)+' '+noun+'.':cost.state==='gain'?when+'at every '+noun+' tested.':null
+    const d=delay.state==='cross'?held+'up to '+delayText(delay.last)+' delay.':delay.state==='gain'?held+'at every delay tested.':null
+    if(c||d)return [c,d].filter(Boolean).join(' ')
     return cost.state==='many'?'Crosses break-even more than once at this delay.':'Some tested costs have no scored signals.'
   }
   if(cost.state==='cross'&&!cost.rising)return 'Loses money here. Needs under '+costText(cost.first)+' '+noun+'.'
