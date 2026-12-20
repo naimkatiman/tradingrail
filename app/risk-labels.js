@@ -74,6 +74,11 @@ export function tagLayer(ties){
           const slid=[]
           for(const s of shifts)slid.push(level?[Math.max(frame.left,Math.min(frame.right-w,bx+s)),by]:[bx,Math.max(frame.top,Math.min(frame.bottom-h,by+s))])
           if(level)for(const t of taken.concat(item.over?[]:data))for(const nx of [t[0]+t[2]+7,t[0]-w-7])slid.push([nx,by])
+          // A chip beside its anchor that steps past the panel edge is pulled back in, while it stays on its own side.
+          else{
+            const nx=side==='right'?Math.min(bx,frame.right-w):Math.max(bx,frame.left)
+            if(nx!==bx&&(side==='right'?nx>=x+4:nx+w<=x-4))for(const s of shifts)slid.push([nx,Math.max(frame.top,Math.min(frame.bottom-h,by+s))])
+          }
           for(const [cx,cy] of slid){
             const b=[cx,cy,w,h]
             if(near(b,level)&&free(b)){spot=b;break search}

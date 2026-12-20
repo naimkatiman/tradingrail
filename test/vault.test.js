@@ -191,6 +191,19 @@ test('a chip never covers the drawn data or leaves the panel: it moves out along
  delete globalThis.document
 })
 
+test('a chip stepping out past a line is pulled back inside the panel rather than dropped, on its own side of the anchor',()=>{
+ globalThis.document={createElementNS:()=>({setAttribute(){}})}
+ const chip={offsetWidth:98,offsetHeight:46,style:{}}
+ const layer=tagLayer({replaceChildren(){}})
+ layer.measure([chip])
+ // A steep climb just right of the anchor; one step out the chip would cross the panel's right edge by a pixel.
+ layer.place([{node:chip,at:[170,150],sides:['right']}],{left:0,top:0,right:290,bottom:300},[],[[176,100,8,80]])
+ assert.equal(chip.style.visibility,'')
+ const [x]=chip.style.transform.match(/-?[\d.]+/g).map(Number)
+ assert.ok(x>184&&x+98<=290,'right of the climb and inside the panel: '+x)
+ delete globalThis.document
+})
+
 test('the relief stands out in proportion to the gap, faces the viewer and keeps both edges true',()=>{
  // Balance 10 throughout; equity dips to 9, 6 and back.
  const runs=bandRuns([10,10,10,10,10],[10,9,6,9,10],i=>i,v=>v)
