@@ -100,7 +100,7 @@ function model(host,targets,handlers){
   function relay(){
     if(!stage||!lay)return
     const x0=-lay.wide/2-lay.label,x1=lay.wide/2+LIP
-    block(board,fine,0,{x:(x0+x1)/2,y:(TOP+LIP-lay.base)/2,z:-BOARD/2,hx:(x1-x0)/2,hy:(TOP+LIP+lay.base)/2,hz:BOARD/2,r:1,g:1,b:1},.1)
+    block(board,fine,0,{x:(x0+x1)/2,y:(TOP+LIP-lay.base)/2,z:-BOARD/2,hx:(x1-x0)/2,hy:(TOP+LIP+lay.base)/2,hz:BOARD/2,r:1,g:1,b:1},.17)
     block(board,fine,1,none,0)
     block(board,fine,2,none,0)
     board.getAttribute('position').needsUpdate=true
