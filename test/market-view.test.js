@@ -54,6 +54,21 @@ test('the ranked row runs from the best change to the worst, and the windows pas
   assert.ok(order.slice(0,-hits).every(i=>!reached(w[i],1)))
 })
 
+test('"How this works" describes only what the chart draws, in words true on a desktop and on a phone',()=>{
+  const said=view.match(/<summary>How this works<\/summary>\s*<p>([\s\S]*?)<\/p>/)[1]
+  const drawn=['flat','scene'].map(f=>readFileSync(new URL('../app/reference-'+f+'.js',import.meta.url),'utf8')).join('\n')
+  // the ranked well sits right of the dated one on a desktop and under it on a phone, so it is named, not placed
+  assert.doesNotMatch(said,/on the (left|right)/i)
+  assert.ok(said.includes('the '+rankedTitle+' well'),said)
+  // the levels stand right of the dated well in both layouts: between the wells, or in the phone's column
+  assert.match(said,/numbered levels beside the dated well/)
+  // the cursor's dates and the ranked twin are what mark the shown window now
+  assert.match(said,/dates over the cursor/)
+  // no bracket and no rate line is drawn in either renderer, so the text names neither
+  assert.doesNotMatch(drawn,/bracket/i)
+  assert.doesNotMatch(said,/bracket|\blip\b|line in/i)
+})
+
 test('the limit cannot sit deeper than the deepest loss of any period',()=>{
   const h=horizons(rows,'USD/MYR',10000,1)
   const top=ceilingOf(h.deepest)
