@@ -9,6 +9,9 @@ import { scrubbing, flatChart, headline, frameOf, roomOf } from '../app/referenc
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const rows=JSON.parse(html.match(/<template id="ecb-fixings"[^>]*>([\s\S]*?)<\/template>/)[1])
+// The ranked well's name as the view's markup ships it, without its icon.
+const view=readFileSync(new URL('../app/reference-market.js',import.meta.url),'utf8')
+const rankedTitle=view.match(/class="fx-pin fx-title"[^>]*>([\s\S]*?)<\/span>/)[1].replace(/<svg[\s\S]*?<\/svg>/,'').trim()
 
 test('the landing check value holds: EUR/USD long 10,000 over 5 intervals',()=>{
   const h=horizons(rows,'EUR/USD',10000,1),w=h.all[5],p=w.at(-1)
@@ -41,6 +44,10 @@ test('the ranked row runs from the best change to the worst, and the windows pas
   const w=horizons(rows,'EUR/USD',10000,1).all[5],v=w.map(p=>p.change),{order,rank}=ranked(v)
   for(let k=1;k<order.length;k++)assert.ok(v[order[k-1]]>=v[order[k]])
   order.forEach((i,k)=>assert.equal(rank[i],k))
+  // the name the shipped plate gives the ranked well says that order: best first, worst last
+  assert.equal(rankedTitle,'Best to worst')
+  assert.equal(v[order[0]],Math.max(...v))
+  assert.equal(v[order.at(-1)],Math.min(...v))
   const hits=w.filter(p=>reached(p,1)).length
   // the last `hits` ranks are exactly the windows that lost the limit or more
   assert.ok(order.slice(-hits).every(i=>reached(w[i],1)))
@@ -299,7 +306,7 @@ test('a mouse hover previews windows silently; the selection it returns to and a
 })
 
 test('on a phone the limit handle rides the limit in the column on the plate, and the ranked well is named under it',()=>{
-  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',46),title=node('Ranked',70),when=node('10–17 Dec',70),ties=[node(''),node(''),node('')]
+  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',46),title=node(rankedTitle,100),when=node('10–17 Dec',70),ties=[node(''),node(''),node('')]
   const layer=labelLayer({},{marks,knob,ties,title,when})
   // A 390 px phone: the dated well 14 to 326 over the ranked well (330 to 440), the levels' column to 383.
   const geo={...geometry(20),width:390,height:640,compact:true,stack:true,twin:200,
