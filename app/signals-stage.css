@@ -369,6 +369,8 @@ body[data-view=signals] .stage-chip { display:none!important }
   .sp-kind { display:grid; justify-items:start; align-content:center; padding:2px 11px 3px; line-height:1.2; text-align:left; translate:var(--dx,0px) 24px }
   .sp-kind span { font-size:12px }
   .sp-kind .sp-kind-mark { display:none }
+  /* The lane's rows are too short here for a swatch at each: the buttons name them. */
+  .sp-row { display:none!important }
   /* The tag is the result and how it closed, as on a portrait phone. */
   .sp-tag { display:inline-flex; align-items:center; min-height:32px; padding:0 12px; border-radius:999px }
   .sp-tag-what,.sp-tag-money { display:none }
