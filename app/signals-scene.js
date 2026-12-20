@@ -162,8 +162,12 @@ function model(host,targets,handlers){
       const ra=sign>0?Math.max(0,ya-sink):ya,rb=sign>0?Math.max(0,yb-sink):yb
       const face=[[xa,p0,zf,0,0,1],[xb,p0,zf,0,0,1],[xb,p0+yb,zf,0,0,1],[xa,p0+ya,zf,0,0,1]]
       const rear=[[xb,p0,zb,0,0,-1],[xa,p0,zb,0,0,-1],[xa,p0+ra,zb,0,0,-1],[xb,p0+rb,zb,0,0,-1]]
-      if(sign>0){body.quad(...face,col);body.quad(...rear,col)}
-      else{body.quad(face[3],face[2],face[1],face[0],col);body.quad(rear[3],rear[2],rear[1],rear[0],col)}
+      // The face darkens toward the plate it stands on, so the ridge reads as
+      // a lit form rising off the zero line rather than a flat cut-out. Every
+      // column has the same tone at its top edge, so no value is shaded.
+      const base=tint(col,.8),peak=tint(col,1.04)
+      if(sign>0){body.quad(...face,[base,base,peak,peak]);body.quad(...rear,col)}
+      else{body.quad(face[3],face[2],face[1],face[0],[peak,peak,base,base]);body.quad(rear[3],rear[2],rear[1],rear[0],col)}
       const top=[[xa,p0+ya,zf,...na],[xb,p0+yb,zf,...nb],[xb,p0+rb,zb,...nb],[xa,p0+ra,zb,...na]]
       if(sign>0)body.quad(...top,tint(col,1.08))
       else body.quad(top[3],top[2],top[1],top[0],tint(col,.92))
@@ -382,7 +386,7 @@ function model(host,targets,handlers){
   }
   function start(){
     stage=createStage(host,{
-      look:{...daylight,keyRise:.07},
+      look:{...daylight,keyRise:.07,sunPower:6.2,fillPower:.75},
       home,
       scrub:{...scrubbing(handlers,()=>data?.n||0,(p,event)=>handlers.hover(p,event),()=>{
         const at=selected?stage.project(x(selected),yOf(Math.max(0,show.gross[selected],show.net[selected]))+.3,d.zf,[0,0]):null
