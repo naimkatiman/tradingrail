@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { extremes, settled, reading, timeAxis, nameAt, detent, moment, sheetRows, counter } from '../app/vault.js'
+import { extremes, settled, reading, timeAxis, nameAt, detent, moment, sheetRows, counter, cursorTag } from '../app/vault.js'
 import { risk } from '../app/portfolio-view.js'
 import { analyze } from '../lib/workspace.js'
 import { bandRuns, edgeRuns, anchored, tagItems, scrubbing } from '../app/risk-flat.js'
@@ -306,6 +306,14 @@ test('a measure that prints as zero carries no sign and no gain or loss colour, 
  assert.equal(rows.dd,'0.0%')
  const deep=sheetRows({t:0,balance:10000,equity:8000,flow:-50},{dd:.2})
  assert.deepEqual([deep.float,deep.share,deep.dd,deep.flow],['-2,000.00','-20.0%','-20.0%','-50.00'])
+})
+
+test('the cursor tag reads its own value, signed like the headline, so a hover is read at the cursor',()=>{
+ const t=Date.UTC(2026,0,13,16)
+ assert.deepEqual(cursorTag('balance',{t,balance:10000,equity:8148.88},{dd:.19}),{when:'13 Jan · 16:00',figure:'-1,851.12',sign:-1})
+ assert.deepEqual(cursorTag('recovery',{t,balance:10000,equity:8148.88},{dd:.196}),{when:'13 Jan · 16:00',figure:'-19.6%',sign:-1})
+ // At the balance the value is a plain zero: no sign, no loss colour.
+ assert.deepEqual(cursorTag('balance',{t,balance:10000,equity:10000},{dd:0}),{when:'13 Jan · 16:00',figure:'0.00',sign:0})
 })
 
 test('the stepper names the snapshot it is on, so its arrows plainly step snapshots',()=>{

@@ -55,6 +55,15 @@ body[data-view=risk] #heading .phone-brand,body[data-view=risk] #heading .period
    Fixed width, so it is measured once; the 6 px transparent border is its touch margin. */
 .vault-cursor-tag { z-index:5; display:flex; align-items:center; justify-content:center; width:136px; height:44px; padding:0 10px; border:6px solid transparent; background-clip:padding-box; cursor:ew-resize; border-radius:12px; background-color:#1b2947; color:#fff; font-size:13px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; filter:drop-shadow(0 4px 6px #1b294730) }
 .vault-cursor-tag:empty { visibility:hidden }
+/* Wide plots read the value at the cursor too: the date, then the figure in the headline's sign. */
+.vault-cursor-tag { width:212px; gap:10px }
+.vault-cursor-tag b { font-weight:700; color:#fff }
+.vault-cursor-tag b.down { color:#ffb3a1 }
+.vault-cursor-tag b.up { color:#9fe3c6 }
+@media screen and (max-width:699px) {
+  .vault-cursor-tag { width:136px }
+  .vault-cursor-tag b { display:none }
+}
 /* The time is on the cursor's handle; the headline keeps it for the live region only. */
 .vault-when { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 /* The headline is the readout here: the kit's finger chip would cover the band it describes. */

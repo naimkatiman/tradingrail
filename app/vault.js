@@ -87,6 +87,12 @@ export function reading(mode,point,row){
     rate:point.balance>0&&!zero?share(gap/point.balance)+' of balance':'',sign:zero?0:gap}
 }
 
+// The cursor's own reading: its time and the value it reads, so a hover is read at the cursor.
+export function cursorTag(mode,point,row){
+  const s=reading(mode,point,row)
+  return {when:day(point.t)+' · '+time(point.t),figure:s.figure,sign:Math.sign(s.sign)}
+}
+
 export function vaultPanel(ctx,r) {
   const data=ctx.data.equity,n=data.length
   const pane=ctx.riskMode==='recovery'?'recovery':'balance'
@@ -183,7 +189,7 @@ export function connectVault(ctx,r) {
   const gaps=points.map(p=>p.equity-p.balance),downs=series.map(row=>{const dd=settled(row.dd);return dd==null?NaN:-dd})
   const balances=points.map(p=>p.balance),equities=points.map(p=>p.equity),peaks=downs.map(v=>Number.isFinite(v)?0:NaN)
   const axis=timeAxis(points.map(p=>p.t))
-  let mode=ctx.riskMode==='recovery'?'recovery':'balance',shown=null,dated=-1,hushed={scrub:false,hover:false}
+  let mode=ctx.riskMode==='recovery'?'recovery':'balance',shown=null,dated='',hushed={scrub:false,hover:false}
   const pick=()=>mode==='recovery'?domain.drawdown:domain.loss
   let index=Math.max(0,Math.min(last,ctx.snapshot??pick()??last))
   // Where the model and the chips may go, in host pixels: below the headline,
@@ -221,8 +227,15 @@ export function connectVault(ctx,r) {
     current:()=>index,
     preview,
     held:on=>scene.held(on),
-    // The date on the cursor's handle (the hovered snapshot while a pointer rests): fixed width, written only on change.
-    cursor(i){if(i!==dated){dated=i;chips.cursor.textContent=day(points[i].t)+' · '+time(points[i].t)}},
+    // The cursor's handle (the hovered snapshot while a pointer rests): its date and, where the
+    // plot is wide, its value, so a hover is read at the cursor. Fixed width, written only on change.
+    cursor(i){
+      const key=mode+i
+      if(key===dated)return
+      dated=key
+      const c=cursorTag(mode,points[i],series[i])
+      chips.cursor.innerHTML='<span>'+c.when+'</span><b'+(c.sign<0?' class="down"':c.sign>0?' class="up"':'')+'>'+c.figure+'</b>'
+    },
     quiet:on=>{hushed.scrub=on;speak()},
     clear:()=>scene.clear(),
     read(){
