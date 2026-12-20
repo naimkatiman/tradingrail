@@ -321,6 +321,11 @@ test('a measure that prints as zero carries no sign and no gain or loss colour, 
  assert.deepEqual([deep.float,deep.share,deep.dd,deep.flow],['-2,000.00','-20.0%','-20.0%','-50.00'])
 })
 
+test('a wiped-out account prints no equity change, as the scorecard does, never a zero return',()=>{
+ const html=page([[100,100],[100,50],[100,0],[100,20]])
+ assert.deepEqual(measure(html,'Equity change'),{style:'',text:'–'})
+})
+
 test('the cursor tag reads its own value, signed like the headline, so a hover is read at the cursor',()=>{
  const t=Date.UTC(2026,0,13,16)
  assert.deepEqual(cursorTag('balance',{t,balance:10000,equity:8148.88},{dd:.19}),{when:'13 Jan · 16:00',figure:'-1,851.12',sign:-1})

@@ -50,7 +50,8 @@ export function trader(ctx,r) {
 }
 
 // Signed at the precision shown: a figure that rounds to zero carries no sign, a gain carries a plus.
-const signedAt=show=>n=>{const s=show(Math.abs(n));return Number.isFinite(n)&&/[1-9]/.test(s)?(n<0?'-':'+')+s:s}
+// A missing figure (null after a loss of capital) prints as missing, never as zero.
+const signedAt=show=>n=>{if(!Number.isFinite(n))return show(n);const s=show(Math.abs(n));return /[1-9]/.test(s)?(n<0?'-':'+')+s:s}
 const signedAmount=signedAt(amount),signedShare=signedAt(percent)
 // A figure that prints as zero carries no gain or loss colour either.
 const signedTone=(text,n)=>/[1-9]/.test(text)?tone(n):''
