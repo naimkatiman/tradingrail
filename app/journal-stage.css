@@ -76,7 +76,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 /* Break-even, named on the face under the plinth's top edge. */
 .dna-zero { font-size:13px; line-height:18px; font-weight:620; color:var(--text-2); pointer-events:none }
 /* Each tray row's total, past the row's end. */
-.dna-total { font-size:13px; line-height:18px; color:var(--text-2); font-variant-numeric:tabular-nums; pointer-events:none }
+.dna-total { font-size:14px; line-height:20px; color:var(--text-2); font-variant-numeric:tabular-nums; pointer-events:none }
 .dna-total b { font-weight:680 }
 /* The trades that prove the bucket, named on their tiles in a white chip so the amount reads on any tile. */
 .dna-worst { padding:0 5px; border-radius:5px; font-size:12px; line-height:17px; font-weight:680; font-variant-numeric:tabular-nums; background:#fffffff0; box-shadow:0 1px 2px #131f382e; pointer-events:none }
@@ -88,6 +88,8 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-name::after { content:""; position:absolute; inset:-8px -2px }
 .dna-name:hover { color:var(--ink); background:#ffffffc8 }
 .dna-name.now { color:#fff; background:var(--ink); box-shadow:0 4px 12px #131f3833 }
+/* The chosen name points down into the tray: those are its trades. */
+.dna-name.now::before { content:""; position:absolute; left:50%; bottom:-5px; margin-left:-5px; border:5px solid transparent; border-bottom:0; border-top-color:var(--ink) }
 .dna-tag,.dna-trade { display:flex; align-items:center; gap:7px; min-height:30px; padding:0 10px 0 12px; border-radius:999px; font-size:13px; color:#c3cbe0; background:var(--ink); box-shadow:0 6px 18px #131f3840; z-index:5 }
 .dna-tag { pointer-events:none }
 .dna-tag:not(.on) { display:none }

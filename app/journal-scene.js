@@ -17,7 +17,7 @@ const look={...daylight,occlusionRadius:.2,drift:0,orbit:{azimuth:.5,elevation:.
 // One loss hue, deeper than the shared terracotta: the leak is the most saturated thing on the set.
 const LOSS=new Color('#d4704a')
 // A bucket that is not chosen keeps its hue a shade lighter, so the chosen one is the focus.
-const PALE=new Color('#eef1f4'),REST={gain:paint.gain.clone().lerp(PALE,.2),loss:LOSS.clone().lerp(PALE,.1)}
+const PALE=new Color('#eef1f4'),REST={gain:paint.gain.clone().lerp(PALE,.14),loss:LOSS.clone().lerp(PALE,.08)}
 
 // Writes one block: y runs from y (default zero) by the signed height, the
 // front face sits at z. tone darkens a block a little where it meets the plate.
@@ -88,7 +88,11 @@ function model(host,targets,handlers){
   recess.sheen=.3
   // Level lines behind the gains, faint, in the plinth's own perspective.
   const rule=new MeshBasicMaterial({color:'#c3cad8'})
-  const parts=[new Mesh(bars,matte),new Mesh(hangs,matte),new Mesh(strip,matte)]
+  // The data is clay a touch smoother than the set's, so the key light draws a
+  // soft highlight along every top edge and the bars read as lit volumes.
+  const solid=matte.clone()
+  solid.roughness=.5
+  const parts=[new Mesh(bars,solid),new Mesh(hangs,solid),new Mesh(strip,solid)]
   for(const mesh of parts){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
   parts[1].castShadow=false
   root.add(...parts)
@@ -318,6 +322,7 @@ function model(host,targets,handlers){
     })
     if(!stage)return false
     stage.own(recess)
+    stage.own(solid)
     stage.own(rule)
     stage.add(root,beam,beam.target)
     stage.animate(step)
