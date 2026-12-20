@@ -233,7 +233,7 @@ test('the first screen names the sample once, says what to do, and shows the sam
     assert.equal(m.rest,true)
     assert.match(html,/Your turn: Buy or Sell\./)
     assert.match(html,/rp-was-target[^>]*>[^]*?Target hit/,'the sample hit its target')
-    assert.doesNotMatch(html,new RegExp(m.show(m.plan.target).replace(/[.]/g,'\\.')),'the draft target is not written anywhere')
+    for(const kind of ['target','stop'])assert.match(html,new RegExp('class="rp-pin rp-level rp-handle rp-'+kind+'"[^>]*hidden><i>'),'the draft '+kind+' handle is off the board')
   }
 })
 
