@@ -1,5 +1,5 @@
 import { replay, ending } from './desk.js'
-import { deskModel, fromStop, fromTarget, levelLines, trial, STOP, REWARD } from './replay-model.js'
+import { deskModel, fromStop, fromTarget, levelLines, levelR, trial, STOP, REWARD } from './replay-model.js'
 import { candleScene } from './candle-scene.js'
 import { readout } from './readout.js'
 import { states } from './proof-view.js'
@@ -89,9 +89,10 @@ export function mountDesk(el,ctx,first){
     if(node.innerHTML!==text){node.innerHTML=text;node.dataset.on='1';scene.measure()}
   }
   // The tried plan's own stop and target, named on the rail at their levels
-  // while it is on the board; its R is measured from its fill.
+  // while it is on the board; its R is measured from its fill in the unit
+  // it is scored in.
   function tryLevels(t){
-    const base=t?.entry??t?.plan,risk=t?Math.abs(base-t.stop):NaN
+    const trade=t?{...t,planned:t.plan}:null
     for(const [kind,name] of [['target','Target'],['stop','Stop']]){
       const node=targets['try'+kind[0].toUpperCase()+kind.slice(1)]
       if(!node)continue
@@ -100,7 +101,7 @@ export function mountDesk(el,ctx,first){
       node.hidden=!on
       if(off)node.dataset.off=off;else delete node.dataset.off
       if(!on){node.innerHTML='';continue}
-      const r=kind==='stop'?-1:Math.abs(value-base)/(risk||1),hit=!t.open&&t.state===kind
+      const r=levelR(trade,value),hit=!t.open&&t.state===kind
       node.innerHTML='<i></i><span>'+name+(hit?' hit':'')+'</span><b>'+model.show(value)+'</b><em class="tone" data-tone="'+polar(r)+'">'+multiple(r)+'</em>'
     }
   }
@@ -108,15 +109,15 @@ export function mountDesk(el,ctx,first){
   // result, the zones and the last closed trade.
   function label(){
     const {plan,open,last,show,closed,rest}=model,free=Boolean(plan)&&!plan.locked
-    const base=model.entry??last.c
-    const risk=plan?Math.abs(base-plan.stop):NaN,reward=plan?Math.abs(plan.target-base):NaN
+    const trade=plan?{...plan,entry:model.entry}:null
     for(const [kind,value,detail] of [['stop',ctx.practiceStop,ctx.practiceStop+' bps'],['target',ctx.practiceReward,ctx.practiceReward+'R']]){
       const node=targets[kind]
       node.hidden=!plan||rest
       if(!plan)continue
       node.querySelector('b').textContent=show(plan[kind])
-      // Each level's distance in units of the risk: the stop is one R.
-      const r=kind==='stop'?-1:reward/(risk||1),em=node.querySelector('em')
+      // Each level's distance from the fill, or from the close for a draft,
+      // in units of the planned risk: a draft's stop is one R.
+      const r=levelR(trade,plan[kind]),em=node.querySelector('em')
       em.textContent=multiple(r)
       em.className='tone'
       em.dataset.tone=polar(r)

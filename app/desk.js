@@ -1,6 +1,6 @@
 import { exact, escape, icon, multiple, tone, statsTable, tr, stamp } from './ui.js'
 import { pager, resultBadge, direction, slider, states } from './proof-view.js'
-import { deskModel, lastClosed, sampleOf, windows, STOP, REWARD } from './replay-model.js'
+import { deskModel, lastClosed, levelR, sampleOf, windows, STOP, REWARD } from './replay-model.js'
 
 const TICKS=10,TIMES=5
 const shape=n=>n>0?'gain':n<0?'loss':'flat'
@@ -52,11 +52,13 @@ export function replay(ctx,r,narrow=false) {
   const handle=(key,label,range)=>`<div class="rp-pin rp-level rp-handle rp-${key}" data-level="${key}" role="slider" tabindex="0" aria-orientation="vertical" aria-label="${label}, drag up or down"
       aria-valuemin="${range.min}" aria-valuemax="${range.max}" aria-valuenow="${key==='stop'?ctx.practiceStop:ctx.practiceReward}"${model.rest?' hidden':''}><i></i><span>${label}</span><b></b><em></em></div>`
   // The trade that closed this step names its own stop and target where its
-  // box ends; the R beside each is its distance in units of the risk.
-  const was=model.rest?model.closed:null,risk=was?Math.abs(was.entry-was.stop):NaN
-  const level=(key,label,value,r)=>`<span class="rp-pin rp-level rp-was rp-was-${key}" data-rp="was-${key}"${was?'':' hidden'}>${was?`<i></i><span>${label}</span><b>${show(value)}</b><em class="tone" data-tone="${shape(r)}">${multiple(r)}</em>`:''}</span>`
-  const wasLevels=level('target',was?.state==='target'?'Target hit':'Target',was?.target,was?Math.abs(was.target-was.entry)/(risk||1):NaN)+
-    level('stop',was?.state==='stop'?'Stop hit':'Stop',was?.stop,was?-1:NaN)
+  // box ends; the R beside each is its distance from the fill in the
+  // headline's unit of risk.
+  const was=model.rest?model.closed:null
+  const level=(key,label,value)=>{const r=was?levelR(was,value):NaN
+    return `<span class="rp-pin rp-level rp-was rp-was-${key}" data-rp="was-${key}"${was?'':' hidden'}>${was?`<i></i><span>${label}</span><b>${show(value)}</b><em class="tone" data-tone="${shape(r)}">${multiple(r)}</em>`:''}</span>`}
+  const wasLevels=level('target',was?.state==='target'?'Target hit':'Target',was?.target)+
+    level('stop',was?.state==='stop'?'Stop hit':'Stop',was?.stop)
   return `<section class="rp-stage practice-desk${ctx.lite?' rp-plain':''}" data-rpa="stage" data-state="${state}" data-tone="${tone(open?open.net:closed?closed.net:model.change)}">
     <div class="rp-scene" id="desk-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
     <div class="rp-result" data-rp="result">${figure}</div>

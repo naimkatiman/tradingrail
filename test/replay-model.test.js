@@ -4,7 +4,8 @@ import { example } from '../lib/examples.js'
 import { begin,advance } from '../lib/practice.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults } from '../lib/proof.js'
-import { deskModel,windows,precision,formatter,levelLines,trial,opening,SAMPLE } from '../app/replay-model.js'
+import { deskModel,windows,precision,formatter,levelLines,levelR,trial,opening,SAMPLE } from '../app/replay-model.js'
+import { multiple } from '../app/ui.js'
 import { stack, clear } from '../app/replay-tags.js'
 import { replay } from '../app/desk.js'
 import { attemptReview } from '../app/attempt.js'
@@ -171,6 +172,56 @@ test('a trade that closed this step is the one trade on the desk: its own levels
   const after=advance(closed,data.market,'next',control)
   const m2=deskModel({...ctx,practice:after},analyze('replay',data,ctx.controls,after))
   assert.equal(m2.rest,false)
+})
+
+// The example with every open a gap of 4 above the close before it, as an
+// imported file with gaps has: a fill then lies away from the planned close.
+function gapped(){
+  const copy=structuredClone(data),bars=copy.market.bars
+  for(let i=1;i<bars.length;i++){const b=bars[i],o=bars[i-1].c+4;b.o=o;b.h=Math.max(b.h,o);b.l=Math.min(b.l,o)}
+  return copy
+}
+// A level's R as lib/proof.js scores it: its distance from the fill in units
+// of the planned risk (planned entry to stop).
+const libR=(dir,planned,stop,fill,level)=>dir*(level-fill)/Math.abs(planned-stop)
+
+test('after a gapped fill the level pills measure R in the headline\'s unit',()=>{
+  const gaps=gapped(),ctl={...base,data:gaps}
+  let s=begin(gaps.market)
+  const ends=new Set()
+  for(let k=0;k<40&&ends.size<2;k++){
+    s=advance(s,gaps.market,'buy',control)
+    while(s.position)s=advance(s,gaps.market,'next',control)
+    const row=s.history.at(-1)
+    if(!['target','stop'].includes(row.state)||ends.has(row.state))continue
+    ends.add(row.state)
+    assert.ok(Math.abs(row.entry-row.planned)>3,'the fill gapped away from the planned close')
+    const ctx={...ctl,practice:s},r=analyze('replay',gaps,ctx.controls,s)
+    for(const narrow of [false,true]){
+      const html=replay(ctx,r,narrow)
+      const pill=kind=>html.match(new RegExp('rp-was-'+kind+'"[^>]*><i></i><span>[^<]*</span><b>[^<]*</b><em[^>]*>([^<]*)</em>'))[1]
+      for(const kind of ['target','stop'])assert.equal(pill(kind),multiple(libR(row.dir,row.planned,row.stop,row.entry,row[kind])),row.state+' '+kind)
+      // The level that was hit reads within the trade's costs of the headline.
+      const hit=libR(row.dir,row.planned,row.stop,row.entry,row[row.state])
+      assert.ok(Math.abs(hit-row.net)<=row.cost,row.state+': pill '+multiple(hit)+', headline '+multiple(row.net))
+    }
+  }
+  assert.equal(ends.size,2,'a target and a stop trade were played')
+  // The open position's handles and a tried plan use the same unit.
+  const open=advance(advance(begin(gaps.market),gaps.market,'buy',control),gaps.market,'next',control)
+  const r=analyze('replay',gaps,ctl.controls,open),m=deskModel({...ctl,practice:open},r)
+  const signal=open.position.signal
+  assert.ok(Math.abs(m.entry-signal.entry)>3)
+  for(const kind of ['stop','target'])assert.equal(levelR({...m.plan,entry:m.entry},m.plan[kind]),libR(signal.dir,signal.entry,signal.stop,m.entry,signal[kind]),'open '+kind)
+  const flat=begin(gaps.market),rf=analyze('replay',gaps,ctl.controls,flat),mf=deskModel({...ctl,practice:flat},rf)
+  let tried=0
+  for(let i=0;i<mf.points.length-1;i++){
+    const t=trial({...ctl,practice:flat},rf,mf,i)
+    if(t.entry==null)continue
+    for(const kind of ['stop','target'])assert.equal(levelR({...t,planned:t.plan},t[kind]),libR(t.dir,t.plan,t.stop,t.entry,t[kind]),'trial '+i+' '+kind)
+    tried++
+  }
+  assert.ok(tried>0)
 })
 
 test('the first screen names the sample once, says what to do, and shows the sample\'s own levels',()=>{
