@@ -8,6 +8,9 @@ on:
   pull_request:
     paths: ['app/**', 'index.html', 'online/**', 'offline.js', 'scripts/ui-shots.sh']
 
+permissions:
+  contents: write
+
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -23,3 +26,14 @@ jobs:
           name: ui-shots
           path: shots
           retention-days: 14
+      # Also keep the latest set on a throwaway branch, so reviewers can fetch it with git.
+      - name: Publish to the ui-shots branch
+        if: github.event_name != 'pull_request'
+        run: |
+          cd shots
+          git init -q -b ui-shots
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          printf 'Screenshots of %s at %s\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > README.md
+          git add -A && git commit -qm "UI screenshots of $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ui-shots
