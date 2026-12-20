@@ -15,7 +15,8 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-scene.lab-live .lab-board,.lab-scene:not(.lab-live) canvas { display:none }
 
 /* Flat map: the same map seen from above. */
-.lab-plinth { fill:#fbfbfd; stroke:#d3d9e4; stroke-width:1 }
+/* The flat map stands on its base as the model does: a soft shadow under it, drawn once. */
+.lab-plinth { fill:#fbfbfd; stroke:#d3d9e4; stroke-width:1; filter:drop-shadow(0 12px 22px #1b2a4a24) drop-shadow(0 2px 3px #1b2a4a1a) }
 .lab-contour { fill:none; stroke:#1b2947; stroke-opacity:.2; stroke-width:1 }
 .lab-shore-case { fill:none; stroke:#1b2947; stroke-width:5.5; stroke-linecap:round; stroke-linejoin:round }
 .lab-shore { fill:none; stroke:#fff; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round }

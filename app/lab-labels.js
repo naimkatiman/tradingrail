@@ -191,7 +191,11 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   const foot=at(d.mark.u,0,'foot'),axis=at(d.mark.u,0,'front')
   labels.push({key:'mark-cost',kind:'caret',text:'',at:nudge(axis,0,1),valign:'top',keep:true})
   seg(foot,axis)
-  const pin=foot&&axis?'M'+foot[0].toFixed(1)+' '+foot[1].toFixed(1)+'L'+axis[0].toFixed(1)+' '+axis[1].toFixed(1):''
+  const path=(p,q)=>p&&q?'M'+p[0].toFixed(1)+' '+p[1].toFixed(1)+'L'+q[0].toFixed(1)+' '+q[1].toFixed(1):''
+  // The row runs off the surface's right edge down the side to its delay tick.
+  const end=at(d.cols-1,d.mark.v,'top'),side=at(0,d.mark.v,'right')
+  seg(end,side)
+  const pin=path(foot,axis)+path(end,side)
   // The numbered ticks, both ends first. A tick with a number gets a full
   // mark, the steps between a short one.
   const tick=(key,text,p,align,valign,tone)=>labels.push({key,kind:'tick',text,at:p,align,valign,tone})
@@ -204,7 +208,7 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   for(let i=0;i<d.cols;i++)mark(at(i,0,'front'),0,i%every?3:6)
   for(const i of order(d.cols,every,-1))tick('c'+i,d.columns[i],nudge(at(i,0,'front'),0,compact?15:16),'center','top')
   // The delay axis runs up the base's right edge. The delay in use is its
-  // highlighted tick, always numbered; the bar's stepper changes it.
+  // highlighted tick, always numbered; a drag or the bar's stepper changes it.
   const low=at(0,0,'right'),high=at(0,d.rows-1,'right')
   const tall=low&&high?Math.abs(low[1]-high[1]):200
   const step=tickEvery(d.rows,tall+20,compact?Math.max(36,(tall+20)/4.5):22)
@@ -246,7 +250,7 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   // The break-even line is named where it leaves the map; each side of it is
   // named on its own ground.
   const gainTag={key:'gain',kind:'side',text:'makes money',tone:'gain',clear:true},lossTag={key:'loss',kind:'side',text:'loses money',tone:'loss',clear:true}
-  const inside=[[0,0],[0,26],[-30,0],[30,0],[0,52],[-30,26],[30,26],[-60,0],[60,0],[0,-26],[-60,26],[60,26],[0,78],[-30,52],[30,52]]
+  const inside=[[0,0],[0,26],[-30,0],[30,0],[0,52],[-30,26],[30,26],[-60,0],[60,0],[0,-26],[-60,26],[60,26],[0,78],[-30,52],[30,52],[40,78],[40,104],[0,104],[40,130],[0,130],[40,156],[-40,104],[0,156]]
   if(d.exit){
     const e=d.exit,p=at(e.u,e.v,e.edge)
     if(e.edge==='back'||e.edge==='front'){

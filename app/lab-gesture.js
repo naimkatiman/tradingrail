@@ -1,10 +1,9 @@
 import { chipAt } from '../lib/gesture.js'
 
 // What the model and the flat map both hand to the kit's scrubber. The marker
-// is the costs being tested. A sideways drag moves it along the cost axis and
-// never scrolls the page; a mouse drag also follows the pointer across the
-// delay rows (a finger keeps its delay, the bar's stepper changes it); a tap
-// sets both. Arrow keys, Page keys, Home and End step the cost in 0.5 bps.
+// is the costs being tested. A drag that starts sideways is the map's and
+// never scrolls the page; from then on the marker follows the finger or the
+// pointer across both costs, spread and delay rows; a tap sets both. Arrow keys, Page keys, Home and End step the cost in 0.5 bps.
 // locate(event) maps a pointer to grid units {u,v} on the map or null.
 export const KEY_STEP=.5
 
@@ -45,8 +44,7 @@ export function markScrub(handlers,locate,anchor){
     if(event.type==='pointercancel')return
     const at=locate(event,how==='tap')
     if(!at)return
-    if(event.pointerType==='mouse'||how==='tap')handlers.pickGrid(at.u,at.v,how)
-    else handlers.pickGrid(at.u,null,how)
+    handlers.pickGrid(at.u,at.v,how)
   }
   return {
     label:handlers.label,

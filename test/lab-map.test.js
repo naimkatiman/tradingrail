@@ -4,7 +4,7 @@ import { reader, costLimit, delayLimit, answer, quantize, verdict, rounded } fro
 import { relief, shore, exitOf } from '../app/lab-relief.js'
 import { tickEvery, mapSpec, mapLabels, join } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
-import { heldChip } from '../app/lab-gesture.js'
+import { heldChip, markScrub } from '../app/lab-gesture.js'
 
 // A grid like lib/landscape.js returns, with a result that falls with cost
 // and with delay: avg = 1 - cost/5.55 - delay/1000.
@@ -288,6 +288,25 @@ test('the cost axis name sits below the tick numbers, and the caret above them l
     // The caret's height plus the gap between labels: a tick under it still shows.
     assert.ok(c0.at[1]-caret.at[1]>=(width<700?9:10)+4,'the caret sits above the tick numbers')
   }
+})
+
+// Critics: the highlighted delay tick sat below the row line it names, with nothing between them.
+test('the marker row is joined to its delay tick as the column is to its caret',()=>{
+  const spec=mapSpec(specText,flatAt,{width:1440,height:960})
+  const end=flatAt(specText.cols-1,specText.mark.v,'top'),axis=flatAt(0,specText.mark.v,'right')
+  const join='M'+end[0].toFixed(1)+' '+end[1].toFixed(1)+'L'+axis[0].toFixed(1)+' '+axis[1].toFixed(1)
+  assert.ok(spec.pin.includes(join),spec.pin)
+  assert.ok(spec.lines.some(l=>l[0]===end[0]&&l[1]===end[1]&&l[2]===axis[0]&&l[3]===axis[1]))
+})
+
+// Critics: a finger drag moved only the spread while the map invites a 2D gesture.
+test('a finger drag on the map follows the finger across both costs, as the mouse does',()=>{
+  const calls=[]
+  const handlers={label:'',most:()=>12,cost:()=>0,pickCost:()=>{},pickGrid:(u,v,how)=>calls.push([u,v,how]),quiet:()=>{},grip:()=>{},settle:()=>{},preview:()=>{},read:()=>null}
+  const scrub=markScrub(handlers,()=>({u:3,v:2}),()=>null)
+  scrub.start(.2,{pointerType:'touch',type:'pointermove'})
+  scrub.move(.3,{pointerType:'touch',type:'pointermove'})
+  assert.deepEqual(calls,[[3,2,'drag'],[3,2,'drag']])
 })
 
 // The defect: the break-even tag sat on the what-if line where it reaches past the headline's box.
