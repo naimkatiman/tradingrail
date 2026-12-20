@@ -63,7 +63,7 @@ export function flatDesk(host,targets,handlers,live=true){
     const t=tried&&points[tried.from]&&points[tried.to]?tried:null
     if(t){
       const a=points[t.fill]?X(t.fill)-pitch/2:X(t.from)+pitch/2,b=Math.max(a+pitch/2,X(t.to)+pitch/2),base=t.entry??t.plan
-      body+=band('rp-zone was gain',a,b,base,t.target)+band('rp-zone was loss',a,b,base,t.stop)+(t.target>=min&&t.target<=max?line('rp-rail target thin',a,b,shelf(t.target)):'')+(t.stop>=min&&t.stop<=max?line('rp-rail stop thin',a,b,shelf(t.stop)):'')
+      body+=band('rp-zone was gain',a,b,base,t.target)+band('rp-zone was loss',a,b,base,t.stop)+(t.target>=min&&t.target<=max?line('rp-rail target thin',a,Math.max(b,now),shelf(t.target)):'')+(t.stop>=min&&t.stop<=max?line('rp-rail stop thin',a,Math.max(b,now),shelf(t.stop)):'')
     }else if(closed?.fresh){
       const a=X(closed.from)-pitch/2,b=X(closed.to)+pitch/2
       body+=band('rp-zone gain',a,b,closed.entry,closed.target)+band('rp-zone loss',a,b,closed.entry,closed.stop)

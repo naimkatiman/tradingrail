@@ -10,7 +10,7 @@ import { tagLayer } from './replay-tags.js'
 // data, and the scale and framing come from revealed candles only. The trade
 // is drawn where it lives: the plan over the hidden part, an open position
 // from its fill candle onward, a closed one between its fill and its exit.
-const RISE=6,EDGE=.34,TOP=RISE+EDGE*2,BOARD=.22,LIP=.2,BODY=.2,THIN=.12,PANE=.04,SHELF=.7,SLOTS=56,TICKS=10,TRAY=.08,STUD=BODY+.07
+const RISE=6,EDGE=.34,TOP=RISE+EDGE*2,BOARD=.22,LIP=.2,BODY=.2,THIN=.12,PANE=.04,SHELF=.7,SLOTS=56,TICKS=10,TRAY=.08,STUD=BODY+.07,LEVEL=TRAY+.012
 const hash=t=>((Math.sin(t*.0001+12.9898)*43758.5453)%1+1)%1
 const none={r:0,g:0,b:0,x:0,y:0,z:0,hx:0,hy:0,hz:0}
 
@@ -57,6 +57,9 @@ function model(host,targets,handlers){
     const material=key==='entry'?line:solid(color)
     if(material!==line)made.push(material)
     rods[key]=new Mesh(rod,material)
+    // Over the candles a level lies on the board at the depth of its zone, so
+    // rod and box edge are one line on screen; the now line hides the step.
+    if(!key.startsWith('was'))rods[key+'Past']=new Mesh(rod,material)
   }
   const latest=new Mesh(rod,glaze),edge=new Mesh(post,glaze),path=new Mesh(rod,new MeshStandardMaterial({color:paint.gain,roughness:.7,metalness:0,transparent:true,opacity:.5}))
   const curtain=new Mesh(pane,veil)
@@ -205,9 +208,10 @@ function model(host,targets,handlers){
     slab(zones.risk,n,right,base,plan?lv.stop:NaN,.03,SHELF-.03)
     slab(zones.rewardPast,from,n,base,plan?lv.target:NaN,TRAY)
     slab(zones.riskPast,from,n,base,plan?lv.stop:NaN,TRAY)
-    bar(rods.target,from,right,plan?lv.target:NaN,thick,SHELF+.01)
-    bar(rods.stop,from,right,plan?lv.stop:NaN,thick,SHELF+.01)
-    bar(rods.entry,fill?fill.x:since?since.x-pitch/2:n,right,since?lv.entry:NaN,.016,SHELF+.01)
+    const rail=(key,x0,value,radius)=>{bar(rods[key],Math.max(x0,n),right,value,radius,SHELF+.01);bar(rods[key+'Past'],x0,n,value,radius,LEVEL)}
+    rail('target',from,plan?lv.target:NaN,thick)
+    rail('stop',from,plan?lv.stop:NaN,thick)
+    rail('entry',fill?fill.x:since?since.x-pitch/2:n,since?lv.entry:NaN,.016)
     // Its zones stay only for the step that closed it; then the studs remain.
     // The plan tried on an inspected candle takes the same place: its zones
     // from its fill to where it ended, a stud at the fill and one at the exit.
@@ -223,11 +227,12 @@ function model(host,targets,handlers){
     // A level past the scale has no rod: its zone runs off the edge instead of
     // drawing a line at a price it is not at.
     const onScale=v=>v>=view.min&&v<=view.max?v:NaN
-    // The trade that just closed is the one on the desk: its levels run on to
-    // now, where their tags stand.
-    const reach=was&&data.rest?Math.max(b,n):b
-    bar(rods.wasTarget,a,reach,onScale(level('Target')),.014,data.rest&&was?SHELF+.01:BODY+.07)
-    bar(rods.wasStop,a,reach,onScale(level('Stop')),.014,data.rest&&was?SHELF+.01:BODY+.07)
+    // The trade that just closed is the one on the desk, and a tried plan is the
+    // one under the pointer: their levels run on to now, where their tags stand.
+    const reach=was&&data.rest||t?Math.max(b,n):b
+    // They lie at the depth of their zones, so a rod and its box edge are one line on screen.
+    bar(rods.wasTarget,a,reach,onScale(level('Target')),.014,LEVEL)
+    bar(rods.wasStop,a,reach,onScale(level('Stop')),.014,LEVEL)
     mark(TICKS+4,filled&&t.entry!=null?filled:null,-1,lv.tryEntry,ink)
     const toned=t?.net<0?paint.loss:paint.gain
     mark(TICKS+5,t&&!t.open&&t.entry!=null?now[t.to]:null,1,lv.tryExit,{r:toned.r*.85,g:toned.g*.85,b:toned.b*.85})
@@ -269,7 +274,7 @@ function model(host,targets,handlers){
     const top=Math.max(p(n,TOP,SHELF)[1],p(n,TOP,0)[1]),bottom=Math.min(p(n,0,SHELF)[1],p(n,0,0)[1])
     const a=p(-lay.wide/2-lay.label,TOP+LIP,0),b=p(lay.wide/2+LIP,-lay.base,0)
     return {left,now:now0,right,top,bottom,n:now.length,board:[a[0],a[1],b[0],b[1]],edge:v=>p(-lay.wide/2,Y(v),0)[1],under:i=>(p(now[i].x,0,0)[1]+p(now[i].x,-lay.base,0)[1])/2,small:lay.small,width:stage.width,height:stage.height,
-      y:v=>p(n,shelf(v),SHELF)[1],x:i=>p(now[i].x,TOP/2,BODY)[0],high:i=>p(now[i].x,Y(now[i].h),BODY)[1],low:i=>p(now[i].x,Y(now[i].l),BODY)[1]}
+      y:v=>p(n,shelf(v),SHELF)[1],back:v=>p(n,shelf(v),LEVEL)[1],x:i=>p(now[i].x,TOP/2,BODY)[0],high:i=>p(now[i].x,Y(now[i].h),BODY)[1],low:i=>p(now[i].x,Y(now[i].l),BODY)[1]}
   }
   const inWell=event=>{
     const r=stage.ray(event),o=r.origin,v=r.direction
@@ -289,7 +294,7 @@ function model(host,targets,handlers){
     stage=createStage(host,{
       // A near-frontal key: each candle's shadow hugs it, so no shadow can be
       // read as a second candle.
-      look:{...daylight,sunFrom:[-.32,.55,.9],softness:5,shadowDepth:.55},
+      look:{...daylight,sunFrom:[-.4,.62,.8],softness:4,shadowDepth:.85,occlusionRadius:.3},
       home:fit,
       // Sideways scrubs back through the revealed candles; it never reveals.
       scrub:{...scrubbing(handlers,()=>now.length,(i,event)=>hover(i!==null&&inWell(event)?i:null)),axis:()=>{
@@ -314,7 +319,7 @@ function model(host,targets,handlers){
     set?.release()
     set=null
     chart=flatDesk(host,targets,handlers)
-    if(data){chart.set(data);chart.pick(picked);chart.trial(tried)}
+    if(data){chart.set(data);chart.pick(picked);chart.trial(tried,aside)}
   }
   // The context came back. The slider stays focused across the swap.
   function revive(){

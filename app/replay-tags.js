@@ -138,11 +138,12 @@ export function tagLayer(targets){
       const y=tick?(g.edge??g.y)(tick.v):0
       put(node,g.left-8-w,y-h/2,Boolean(tick)&&inside(y)&&k%every===0)
     })
-    // Times sit centred in the board's bottom margin, under their candles.
+    // Times sit centred in the board's bottom margin, under their candles,
+    // and keep clear of the now line so the scale ends on a word, not on it.
     let right=-1e9
     targets.times.forEach((node,k)=>{
       const mark=m.times[k],[w,h]=dims(node)
-      const x=mark?Math.max(g.left+w/2,Math.min(g.now-w/2-4,g.x(mark.i))):0
+      const x=mark?Math.max(g.left+w/2,Math.min(g.now-w/2-12,g.x(mark.i))):0
       const ok=Boolean(mark)&&x-w/2>right+8
       if(ok)right=x+w/2
       put(node,x-w/2,(mark?g.under(mark.i):0)-h/2,ok)
@@ -173,10 +174,13 @@ export function tagLayer(targets){
       [targets.wasTarget,m.rest&&!m.trial?m.closed?.target:NaN,true,'left'],
       [targets.wasStop,m.rest&&!m.trial?m.closed?.stop:NaN,true,'left']
     ]
+    // A tried or closed trade's levels lie on the board, not at the front of the
+    // glass, so their tags take the height their rods have on screen.
+    const behind=new Set([targets.tryTarget,targets.tryStop,targets.wasTarget,targets.wasStop])
     const items=keyed.map(([node,value,keep])=>{
       const [,h]=dims(node)
       const on=Boolean(node)&&Number.isFinite(value)&&!node.hidden
-      const y=on?Math.max(g.top,Math.min(g.bottom,g.y(value))):NaN
+      const y=on?Math.max(g.top,Math.min(g.bottom,(behind.has(node)&&g.back||g.y)(value))):NaN
       return {y,h:on?h:0,keep:keep&&on}
     })
     const tops=stack(items,g.top+8,g.bottom-8,5,held?1e9:16)
