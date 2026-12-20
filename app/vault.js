@@ -118,7 +118,7 @@ export function vaultPanel(ctx,r) {
       <div class="vault-switch" role="group" aria-label="Measure">${modes}</div>
       <div class="vault-step">
         <button type="button" data-earlier aria-label="Previous snapshot">${chevron('m15 6-6 6 6 6')}</button>
-        <button type="button" class="vault-summary" aria-expanded="false" aria-controls="vault-detail">${icon('table',16)}<span data-count></span></button>
+        <button type="button" class="vault-summary" aria-expanded="false" aria-controls="vault-detail">${icon('table',16)}<span data-count style="min-width:${String(n).length*2+2.4}ch;text-align:center"></span></button>
         <button type="button" data-later aria-label="Next snapshot">${chevron('m9 6 6 6-6 6')}</button>
       </div>
     </div>

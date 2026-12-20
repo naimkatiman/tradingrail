@@ -135,10 +135,11 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
   .vault-figure strong { font-size:clamp(44px,14vw,62px) }
   .vault-figure b { font-size:16px }
   .vault-line { margin-top:6px; font-size:14px }
-  .vault-bar { left:10px; right:10px; translate:none; gap:6px; padding:6px; border-radius:28px }
+  .vault-bar { left:10px; right:10px; translate:none; gap:4px; padding:6px; border-radius:28px }
   .vault-switch { flex:1 1 0; min-width:0 }
   .vault-switch button { flex:1; min-width:0; min-height:44px; padding:0 6px }
-  .vault-summary { min-width:76px; padding:0 10px }
+  .vault-summary { min-width:0; padding:0 6px; gap:5px }
+  .vault-step>button[data-earlier],.vault-step>button[data-later] { width:40px }
   .vault-marks button,.vault-name { height:30px; padding:0 11px 1px; gap:6px }
   .vault-marks button:before { inset:-8px -3px }
   /* The recovery chip folds to two lines, so it fits beside the climb without covering it. */
