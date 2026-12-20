@@ -1,7 +1,7 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, phone, daylight, materials, corners, blocks, block, ground } from './clay-world.js'
 import { signalChart, scrubbing } from './signals-flat.js'
-import { crossings, laneSlots, leanFor, dateTicks, rowButtons, LOSS, GAIN } from './signals-shape.js'
+import { crossings, laneSlots, leanFor, dateTicks, rowButtons, LOSS, GAIN, CARD } from './signals-shape.js'
 import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BufferGeometry, BufferAttribute, DynamicDrawUsage, Color } from '../lib/three.js'
 
 // SignalProof as one porcelain stand. On its deck the running result after
@@ -19,16 +19,18 @@ const spreadTone=new Color('#f5c063'),feeTone=new Color('#e49a2e'),lipTone=new C
 const levelTone=new Color('#c3cad8'),zeroTone=new Color('#56637c')
 const lift=1.14
 
-function sizes(compact){
+function sizes(compact,stacked=compact){
   // World units. A phone gets a taller stand, so the whole run fills half the screen.
   const L=compact?12:16,rise=compact?12.8:6.4,lane=compact?4.6:2.5
   // gut: the wall's left margin, where the value levels are printed on the
   // stand itself. col: a wide screen's right column, where the cost card and
   // the exit groups stand on the stand instead of hanging past its edge.
+  // Under 1000 px the cost control sits in the bar and the groups in a row
+  // under the lane, so the stand has no right column.
   // The ridge stands close in front of the wall, so a level read off the
   // wall's grid agrees with the ridge's front edge.
   const back=-1.1,wall=.13,zb=back+wall+.05
-  return {compact,L,rise,lane,gap:compact?.62:.5,below:compact?1.0:.8,side:L/2+.45,gut:compact?2.2:1.25,col:compact?0:5.4,
+  return {compact,stacked,L,rise,lane,gap:compact?.62:.5,below:compact||stacked?1.0:.8,side:L/2+.45,gut:compact?2.2:1.25,col:stacked?0:5.4,
     zb,zf:zb+.5,back,front:.78,wall,out:.07}
 }
 
@@ -348,12 +350,28 @@ function model(host,targets,handlers){
     const inset=handlers.inset(size,compact,stage?.exploring)
     // A phone's stand takes the shape of the room it has: tall on a tall
     // screen, lower and wider on a short one, so it always fills the width.
-    let next=compact===d.compact?d:sizes(compact)
+    const stacked=handlers.row(compact)
+    let next=compact===d.compact&&stacked===d.stacked?d:sizes(compact,stacked)
     if(compact&&!stage?.exploring){
       const w=size.width-inset.left-inset.right,h=size.height-inset.top-inset.bottom
       const fit=w>40&&h>40?(next.L+.9)*h/w*.98-(next.gap+next.lane+next.below+.3):next.rise
       const rise=Math.max(6.4,Math.min(18,fit))
       if(Math.abs(rise-next.rise)>.2)next={...next,rise}
+    }
+    // The cost card keeps its size in pixels, so the right column is as wide
+    // as the card needs at this scale (wider on a 1024 px screen than at 1440).
+    // The dates under the lane keep their size too, so the face below the
+    // lane is tall enough to hold them on any screen.
+    if(!compact&&!stage?.exploring){
+      const w=size.width-inset.left-inset.right,h=size.height-inset.top-inset.bottom,dated=!handlers.small(false)
+      const least=stacked?1:.8
+      let col=next.col,below=next.below
+      for(let k=0;k<3;k++){
+        const unit=Math.max(1,Math.min(w/(next.L+next.gut+col+.9),h/(next.rise+next.gap+next.lane+below+1.2)))
+        if(!stacked)col=Math.max(4.5,(CARD.w+54)/unit)
+        below=dated?Math.max(least,44/unit):least
+      }
+      if(Math.abs(col-next.col)>.15||Math.abs(below-next.below)>.05)next={...next,col,below}
     }
     if(next!==d){d=next;if(stage&&data){scale=measure(data);build();label(true)}}
     // A new resting camera changes how many pixels a world unit covers.
@@ -406,23 +424,27 @@ function model(host,targets,handlers){
     kinds.forEach((node,k)=>stage.anchor(node,out=>{
       const r=scale.rows[k]
       if(!data?.n||!r)return false
-      if(handlers.small(phone(stage))){out.set((d.col-d.gut)/2,-(d.gap+d.lane+d.below),d.front);return true}
+      if(handlers.row(phone(stage))){out.set((d.col-d.gut)/2,-(d.gap+d.lane+d.below),d.front);return true}
       // Rows shorter than a button (a small window) fan the buttons apart.
       out.set(d.L/2+.2,rowButtons(scale.rows,stage.pixels(d.L/2,scale.low,d.front)*46)[k],d.front+.012)
       return true
     },()=>{
       // A phone's row is clamped as one, so its buttons never part.
-      if(!handlers.small(phone(stage)))return [0,0,0,0]
+      if(!handlers.row(phone(stage)))return [0,0,0,0]
       const h=handlers.half()+8
       return [0,h+(handlers.aside?.()||0),0,h+(handlers.lead?.()||0)]
     }))
-    knobAnchor=stage.anchor(knob,out=>{
+    stage.anchor(knob,out=>{
       if(!data?.n||data.draw)return false
-      const n=data.n;out.set(x(n),yOf((show.fees[n]+show.gross[n])/2),d.zf);return true
+      out.set(...card());return true
     })
     axes=stage.axes();lanes=stage.axes()
   }
-  let knobAnchor=null,labelled=''
+  let labelled=''
+  // The cost card's top-left corner: on the right column, level with the top
+  // value line, at least 30 px right of the run's last point so a tag leaning
+  // left from it (its stem 24 px from its right end) clears the card.
+  const card=()=>[d.L/2+Math.max(.6,stage.pixels(d.L/2,yOf(data.top),d.zf)*30),yOf(data.top),d.zf]
   // Which way the flag leans, worked out when the selection or the frame
   // changes, never per drawn frame.
   const foot=[0,0],spot=[0,0],edge=[0,0]
@@ -430,7 +452,7 @@ function model(host,targets,handlers){
     if(flat||!stage||!data?.n||!selected)return
     const n=data.n,at=stage.project(x(selected),yOf(Math.max(0,show.gross[selected],show.net[selected])),d.zf,foot)
     if(!at)return
-    const knob=!data.draw&&stage.project(x(n),yOf((show.fees[n]+show.gross[n])/2),d.zf,spot),small=handlers.small(phone(stage))
+    const small=handlers.small(phone(stage)),knob=!data.draw&&!handlers.docked()&&stage.project(...card(),spot)
     // The value levels stand just left of the stand: the flag starts right of them.
     const levels=stage.project(-d.L/2-.36,yOf(data.top),d.zf,edge)
     const place=leanFor(n>1?(selected-1)/(n-1):.5,at,knob||null,small,stage.width,(a,b)=>handlers.roof(small,a,b),levels?levels[0]+8:4)
@@ -448,15 +470,15 @@ function model(host,targets,handlers){
     // Printed on the wall's left margin, at the start of the line each names.
     axes.set({value:{min:data.bottom,max:data.top,most:d.compact?4:5,side:'left',format:R,at:v=>[-d.L/2-.12,yOf(v),d.zf],stop:v=>[-d.L/2,yOf(v),d.zf]}})
     // Printed on the stand's face under the lane: when the run began, ended,
-    // and two days between. A phone reads the date of an exit in the headline
+    // and one day between. A phone reads the date of an exit in the headline
     // while a finger holds it, so its narrow face carries no dates.
     const below=scale.low-Math.max(.06,stage.pixels(0,scale.low,d.front)*7)
-    lanes.set({along:{side:'below',ticks:d.compact?[]:dateTicks(data.t,data.n,3).map(({i,text})=>({at:[x(i),below,d.front+.012],text}))}})
+    lanes.set({along:{side:'below',ticks:handlers.small(d.compact)?[]:dateTicks(data.t,data.n,3).map(({i,text})=>({at:[x(i),below,d.front+.012],text}))}})
   }
   function fallback(){
     flat=true
     host.classList.remove('sp-live')
-    axes=lanes=knobAnchor=null
+    axes=lanes=null
     chart=signalChart(host,targets,handlers)
     chart.focus(lit)
     if(data){chart.set(data);chart.point(selected)}
@@ -483,7 +505,7 @@ function model(host,targets,handlers){
       if(flat){data=next;chart.set(next);return}
       const first=!data,fresh=first||next.n!==data.n||next.draw!==data.draw
       data=next
-      if(first)d=sizes(phone(stage.width?stage:{width:host.clientWidth}))
+      if(first){const compact=phone(stage.width?stage:{width:host.clientWidth});d=sizes(compact,handlers.row(compact))}
       scale=measure(next)
       slots=laneSlots(next.trade,MOST)
       goal={net:next.net,gross:next.gross,fees:next.fees,trade:next.trade}

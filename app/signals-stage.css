@@ -76,10 +76,11 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
 .sp-tag:after { content:""; position:absolute; left:50%; top:100%; width:1.5px; height:calc(9px + var(--lift)); margin-left:-.75px; background:#131f38 }
 /* Near an end of the run the flag leans inward, its stem still on the exit;
    over the cost handle it rises on a longer stem. */
-.sp-tag.sp-left { translate:calc(-100% + 18px) calc(-100% - 10px - var(--lift)) }
+.sp-tag.sp-left { translate:calc(-100% + 18px) calc(-100% - 10px - var(--lift)); border-bottom-right-radius:4px }
 .sp-tag.sp-left:after { left:auto; right:17px; margin:0 }
-.sp-tag.sp-right { translate:-18px calc(-100% - 10px - var(--lift)) }
-.sp-tag.sp-right:after { left:17px; margin:0 }
+/* A tail corner: the stem may sit as close as 3 px to the card's edge. */
+.sp-tag.sp-right { --shift:0px; translate:calc(var(--shift) - 18px) calc(-100% - 10px - var(--lift)); border-bottom-left-radius:4px }
+.sp-tag.sp-right:after { left:calc(17px - var(--shift)); margin:0 }
 .sp-tag[data-edge]:after { display:none }
 .sp-tag:empty { display:none }
 .sp-tag:hover { box-shadow:0 8px 22px #1b2a4a40,0 0 0 2px #2348d0 }
@@ -116,17 +117,14 @@ body[data-view=signals] .stage-chip { display:none!important }
 .sp-kind-mark.time:after { left:5px; width:4px; height:5px }
 .sp-kind-mark:not(.target):not(.stop):not(.time):before { height:6px }
 .sp-kind-mark:not(.target):not(.stop):not(.time):after { height:6px }
-/* The cost control. On a wide screen it is a card on the stand's right
-   column, tied by a short lead to a ring on the run's last point (the spread
-   stratum it moves). On a phone, in Lite and on the drawdown chart it sits in
+/* The cost control. On a wide screen it is a card at the top of the stand's
+   right column, level with the top value line. Under 1000 px, in Lite and on the drawdown chart it sits in
    the bar. Either way: the value, − and + for exact steps, and a track that is
    green while the history still makes money and red past its break-even. */
 .sp-knob { z-index:3; width:0; height:0 }
 .sp-knob:empty { display:none }
-.sp-knob:before { content:""; position:absolute; left:-7px; top:-7px; width:14px; height:14px; border-radius:50%; background:#fff; border:3px solid #c4680a; box-shadow:0 2px 6px #1b2a4a40 }
-.sp-handle { position:absolute; left:0; top:0; translate:26px -27px; display:grid; gap:4px; width:228px; padding:6px 8px 10px 14px; border-radius:18px;
+.sp-handle { position:absolute; left:0; top:0; translate:0 -6px; display:grid; gap:4px; width:228px; padding:6px 8px 10px 14px; border-radius:18px;
   background:#fff; border:1px solid #fff; box-shadow:0 10px 28px #1b2a4a2e,0 1px 2px #1b2a4a1f; white-space:nowrap }
-.sp-handle:after { content:""; position:absolute; right:100%; top:26px; width:19px; height:1.5px; background:#c4680a }
 .sp-handle .slider { display:grid; grid-template-columns:auto 1fr auto; grid-template-areas:"name value fine" "track track track"; align-items:center; column-gap:8px; row-gap:2px; margin:0; padding:0 }
 .sp-handle label { grid-area:name; font-size:14px; font-weight:560; color:var(--text-2) }
 .sp-handle output { grid-area:value; padding:0; border:0; background:none; font-size:15px; font-weight:700; color:#6b4000; font-variant-numeric:tabular-nums }
@@ -171,7 +169,6 @@ body[data-view=signals] .stage-chip { display:none!important }
 
 /* Docked: one row in the bar, value, track, − and +. */
 .sp-dock-slot .sp-handle { position:static; translate:none; display:flex; align-items:center; gap:10px; width:auto; padding:0 4px 0 14px; border-radius:999px; background:#fbf3e2; box-shadow:none; border:0 }
-.sp-dock-slot .sp-handle:after { display:none }
 .sp-dock-slot .sp-handle .slider { display:flex; align-items:center; gap:8px; min-height:44px }
 .sp-dock-slot .sp-handle input[type=range] { order:1; width:clamp(90px,10vw,150px); height:44px }
 .sp-dock-slot .sp-handle .fine { order:2 }
@@ -271,6 +268,22 @@ body[data-view=signals] .stage-chip { display:none!important }
   .sp-honest { max-width:calc(100% - 640px) }
   .sp-docked .sp-honest { bottom:calc(var(--rest) + 66px); max-width:none; min-height:44px }
 }
+/* Stacked (700 to 999 px): no right column. The exit groups share one row
+   under the lane and the cost control takes the bar's top row, with Costs,
+   the chart switch and Explore under it. */
+@media screen and (min-width:700px) and (max-width:999px) and (min-height:611px) {
+  .sp-kind { translate:calc(var(--dx,0px) + var(--kinds-shift,0px)) 8px }
+  .sp-docked .sp-bar { left:var(--gutter); right:var(--gutter); flex-wrap:wrap; justify-content:flex-start; padding:5px; border-radius:28px }
+  .sp-docked .sp-dock-slot { order:-1; flex:1 1 100%; min-width:0 }
+  .sp-docked .sp-dock-slot .sp-handle { flex:1; min-width:0; border-radius:22px }
+  .sp-docked .sp-dock-slot .sp-handle .slider { flex:1 }
+  .sp-docked .sp-dock-slot .sp-handle input[type=range] { flex:1; width:auto; min-width:90px }
+  .sp-docked .sp-switch { margin-left:auto }
+  .sp-docked:not(.sp-flat) .sp-switch { margin-right:136px }
+  .sp-docked .sp-world { --stage-explore-bottom:calc(var(--rest) + 6px); --stage-explore-right:calc(var(--gutter) + 6px) }
+  .sp-docked .sp-world .stage-explore { z-index:5; box-shadow:none; background:#eef1f6 }
+  .sp-docked .sp-honest { bottom:calc(var(--rest) + 120px) }
+}
 /* Phone: the answer on top, the whole run at half the screen, one bar above the dock. */
 @media screen and (max-width:699px) {
   .sp-stage { --head-top:calc(var(--top-h) + 2px); min-height:620px }
@@ -346,11 +359,10 @@ body[data-view=signals] .stage-chip { display:none!important }
   .sp-figure strong { font-size:clamp(38px,5.4vw,46px) }
   .sp-side { font-size:13px }
   .sp-scope { font-size:13px }
-  /* No room right of the grip: the break-even reads in the Costs sheet. */
-  .sp-knob .sp-even { display:none }
-  .sp-kind { display:grid; grid-template-columns:auto auto; justify-items:start; align-content:center; column-gap:5px; padding:2px 10px 3px 7px; line-height:1.2; text-align:left; translate:var(--dx,0px) 24px }
+  /* The groups' row fits between the bar and Explore: the name over the total, no swatch. */
+  .sp-kind { display:grid; justify-items:start; align-content:center; padding:2px 11px 3px; line-height:1.2; text-align:left; translate:var(--dx,0px) 24px }
   .sp-kind span { font-size:12px }
-  .sp-kind-mark { grid-row:1/3; align-self:center }
+  .sp-kind-mark { display:none }
   /* The tag is the result and how it closed, as on a portrait phone. */
   .sp-tag { display:inline-flex; align-items:center; min-height:32px; padding:0 12px; border-radius:999px }
   .sp-tag-what,.sp-tag-money { display:none }
@@ -370,6 +382,8 @@ body[data-view=signals] .stage-chip { display:none!important }
   .sp-docked .sp-dock-slot .sp-handle .slider { flex:1 }
   .sp-docked .sp-dock-slot .sp-handle .fine { display:none }
   .sp-docked .sp-dock-slot .sp-handle input[type=range] { flex:1; width:auto; min-width:60px }
+  /* No room in the left column: the break-even reads in the track's colour and the Costs sheet. */
+  .sp-docked .sp-dock-slot .sp-even { display:none }
   .sp-docked .sp-honest { bottom:calc(var(--rest) + 116px) }
 }
 @media (prefers-reduced-motion:no-preference) {

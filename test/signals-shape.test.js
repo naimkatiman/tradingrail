@@ -43,29 +43,34 @@ test('exits group by how they closed, each pointing at its most telling exit',()
   assert.deepEqual(exitKinds([1,1],['edited','target']).map(g=>g.key),['target','edited'])
 })
 
-test('the selected tag leans inward near the ends and never covers the cost handle',()=>{
+test('the selected tag leans inward near the ends and never covers the cost card',()=>{
   const side=(...args)=>leanFor(...args).side
   // Middle of the run, nothing near: centred.
-  assert.deepEqual(leanFor(.5,[200,300],[360,200],true,390),{side:'',lift:0,top:0})
-  // Last exit: leans left, away from the handle on the right.
-  assert.equal(side(1,[360,200],[360,230],true,390),'sp-left')
+  assert.deepEqual(leanFor(.5,[200,300],[360,200],true,390),{side:'',lift:0,top:0,shift:0})
+  // Last exit: leans left, inward.
+  assert.equal(side(1,[360,200],null,true,390),'sp-left')
   // First exits lean right, away from the value levels.
   assert.equal(side(0,[50,400],null,true,390),'sp-right')
-  // A centred card that would cover the handle (found on the phone at exit 77) leans left instead.
-  assert.equal(side(.61,[230,260],[300,240],true,390),'sp-left')
-  // Desktop: the long handle pill to the right of the knob is avoided too.
+  // A phone's cost control sits in the bar, so nothing on the stand is avoided.
+  assert.equal(side(.61,[230,260],[300,240],true,390),'')
+  // Desktop: the cost card, given by its top-left corner, is avoided.
   assert.equal(side(.5,[900,380],[1000,370],false,1440),'sp-left')
-  // Last exit at 1024 wide: no side clears the handle, so the card rises over it, never past the headline.
-  assert.deepEqual(leanFor(1,[726,296],[730,302],false,1024,120),{side:'sp-left',lift:24,top:120})
-  assert.deepEqual(leanFor(1,[726,296],[730,302],false,1024,286),{side:'sp-left',lift:10,top:286})
+  // Last exit at 1024 wide: the card stands right of the run's end, so the tag leans left beside it without rising.
+  assert.deepEqual(leanFor(1,[726,296],[760,250],false,1024,120),{side:'sp-left',lift:0,top:120,shift:0})
+  // No side clears the card (a run that ends close to it): the tag rises over its top, never past the headline.
+  assert.deepEqual(leanFor(1,[250,400],[260,330],false,1024,286),{side:'',lift:78,top:286,shift:0})
   // No side fits and there is no handle (the flat chart): the inward side, no lift, no error.
-  assert.deepEqual(leanFor(.1,[60,300],null,true,320,0,80),{side:'sp-right',lift:0,top:0})
+  assert.deepEqual(leanFor(.1,[60,300],null,true,320,0,80),{side:'sp-right',lift:0,top:0,shift:14})
   // The headline only holds the card down where the card would meet it.
   const head=(a,b)=>a<440&&b>110?308:156
-  assert.deepEqual(leanFor(1,[726,296],[730,302],false,1024,head),{side:'sp-left',lift:24,top:156})
+  assert.deepEqual(leanFor(1,[726,296],[760,250],false,1024,head),{side:'sp-left',lift:0,top:156,shift:0})
   assert.equal(leanFor(.3,[400,250],null,false,1024,head).top,308)
-  // A wide screen's cost card reaches down to its break-even line: a reading just under its first row still clears it.
-  assert.notDeepEqual(leanFor(.5,[1000,490],[1000,370],false,1440),{side:'',lift:0,top:0})
+  // The card reaches down to its break-even line: a reading just under its first row still clears it.
+  assert.notDeepEqual(leanFor(.5,[1000,490],[1000,370],false,1440),{side:'',lift:0,top:0,shift:0})
+  // The first exit: the card steps right off the value levels (its stem moves toward its corner, at most 14 px).
+  assert.deepEqual(leanFor(0,[200,300],null,true,390,0,190),{side:'sp-right',lift:0,top:0,shift:14})
+  // A card that clears the cost card but not the levels stays at its point: it never rises to the headline (found at 1024 wide, exit 1).
+  assert.deepEqual(leanFor(0,[200,488],[788,262],false,1024,280,192),{side:'sp-right',lift:0,top:280,shift:14})
 })
 
 test('a trade path is measured in R from its entry, and a missing price draws nothing',()=>{

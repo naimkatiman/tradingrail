@@ -12,6 +12,8 @@ let live=null
 const SIDEWAYS='(max-height:610px) and (orientation:landscape)'
 // The phone layout, where the first screen hides the selected exit until one is picked.
 const PHONE='(max-width:699px)'
+// Under this width the stand has no right column: the cost control sits in the bar and the exit groups in a row under the lane.
+const STACKED='(max-width:999px)'
 
 // Up to four exit groups (target, stop, time and one other), one button each.
 const GROUPS=4
@@ -94,14 +96,15 @@ function unfollow(){
   live.saved=null
 }
 // The model or the flat chart says which way the tag leans (see leanFor).
-function lean({side,lift}){
-  const {tag}=live.targets,up=Math.round(lift/2)*2+'px'
+function lean({side,lift,shift=0}){
+  const {tag}=live.targets,up=Math.round(lift/2)*2+'px',over=Math.round(shift)+'px'
   if(tag.dataset.lean!==side){
     tag.dataset.lean=side
     tag.classList.toggle('sp-left',side==='sp-left')
     tag.classList.toggle('sp-right',side==='sp-right')
   }
   if(tag.style.getPropertyValue('--lift')!==up)tag.style.setProperty('--lift',up)
+  if(tag.style.getPropertyValue('--shift')!==over)tag.style.setProperty('--shift',over)
 }
 // One button per way a trade closed, with what those exits added up to.
 // Pressing one picks its most telling exit and lights its marks on the lane.
@@ -200,35 +203,41 @@ const handlers={
     if(live.now.sideways){
       live.now.band=null
       // The exit groups' row is wider than the stand: it keeps right of the bar.
-      live.now.lead=bar.right-base.left+8
+      live.now.lead=bar.right-base.left+14
       return {top:92,bottom:100,left:Math.max(head.right,bar.right)-base.left+46,right:112}
     }
     // The exit groups hang under the lane, so the room below keeps them clear of the bar.
     // On a short phone the ridge's high end needs room above it for the tag.
     const top=Math.max(90,head.bottom-base.top+(compact?(size.height<720?30:10):34))
     const above=Math.min(bar.top,board.querySelector('.sp-honest').getBoundingClientRect().top)
-    // A phone adds the dates and the group row under the lane; a wide screen only the dates.
-    const bottom=Math.max(60,base.top+size.height-above+(compact?62:30))
+    // A phone adds the group row under the lane, a stacked screen the dates and
+    // the group row, a wide screen only the dates.
+    const row=handlers.row(compact)
+    const bottom=Math.max(60,base.top+size.height-above+(compact||row?62:30))
     // The levels print on the stand's own left margin and a wide screen's
     // cost card and exit groups on its right column, so the stand runs close
     // to the screen's edges. A phone's cost control sits in the bar.
     const inset=compact?{top,bottom,left:8,right:10}:{top,bottom,left:Math.max(40,size.width*.03),right:Math.max(40,size.width*.03)}
     live.now.band=[top-40,size.height-bottom+40]
     // A phone's group row centres on the screen, not on the stand (whose right margin holds the grip).
-    live.world.style.setProperty('--kinds-shift',compact?Math.round((inset.right-inset.left)/2)+'px':'0px')
+    live.world.style.setProperty('--kinds-shift',row?Math.round((inset.right-inset.left)/2)+'px':'0px')
     return inset
   },
   // The highest the flag's foot may sit for a flag from a to b: the flag
-  // (about 34 px tall) stays under the top bar, and under the headline where
-  // it would meet it.
+  // stays under the top bar, and under the headline where it would meet it.
   roof:(small,a=-Infinity,b=Infinity)=>{
-    // A landscape phone's top bar ends at about 54 px.
-    const tall=small?40:44,bar=(live?.now.sideways?58:small?64:72)+tall,head=live?.now.roof
+    // A landscape phone's top bar ends at about 54 px. A wide screen's tag is a
+    // three-line card (signals-shape.js TAG.wide), a phone's a one-line pill.
+    const tall=small?48:96,bar=(live?.now.sideways?58:small?64:72)+tall,head=live?.now.roof
     return head&&a<head[1]&&b>head[0]?Math.max(bar,head[2]+tall):bar
   },
   lean:place=>{if(live)lean(place)},
+  // The cost control sits in the bar (phone, stacked, Lite, drawdown), not on the stand.
+  docked:()=>!!live?.now.board.classList.contains('sp-docked'),
   // A short landscape screen uses the phone's two-line tag and ring handle.
   small:phone=>phone||!!live?.now.sideways,
+  // Under 1000 px (and on a landscape phone) the exit groups share one row under the lane.
+  row:phone=>phone||matchMedia(STACKED+','+SIDEWAYS).matches,
   // A phone's first screen leads with the totals: the selected exit is drawn once one is picked.
   veiled:()=>!!live&&!live.touched,
   // Half the width of the exit-group row, to keep it inside the screen.
@@ -311,7 +320,7 @@ export function signalStage(node,data,openRow,lite,selection){
   clearTimeout(live.reading);live.following=false;live.saved=null
   if(!live.narrow){
     // Crossing the phone width moves the cost control between the stand and the bar.
-    live.narrow=matchMedia(PHONE+','+SIDEWAYS)
+    live.narrow=matchMedia(STACKED+','+SIDEWAYS)
     live.narrow.onchange=()=>{if(live)dock()}
   }
   dock()

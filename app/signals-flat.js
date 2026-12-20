@@ -42,12 +42,12 @@ export function signalChart(host,targets,handlers){
       // No handle rides the flat drawing, so its right side only needs the lane's levels.
       const inset=handlers.inset({width:w,height:h},w<700,false)
       // A phone keeps 34 px: the last exit's tag leans left on a stem 24 px from its right end and stays off the screen edge.
-      room={w,h,inset:{...inset,right:Math.min(inset.right,w<700?34:64)}}
+      room={w,h,inset:{...inset,right:w<700?Math.max(inset.right,34):Math.min(inset.right,64)}}
       // The flat drawing centres its group row itself.
       host.parentElement.style.setProperty('--kinds-shift','0px')
     }
-    const {w,h,inset}=room,compact=w<700,k=compact?TALL:SHARE,small=handlers.small(compact)
-    const left=inset.left+(compact?34:48),right=w-inset.right-(small?0:150),top=inset.top,bottom=h-inset.bottom-22
+    const {w,h,inset}=room,compact=w<700,k=compact?TALL:SHARE,small=handlers.small(compact),row=handlers.row?.(compact)??small
+    const left=inset.left+(compact?34:48),right=w-inset.right-(row?0:214),top=inset.top,bottom=h-inset.bottom-22
     if(right-left<20||bottom-top<40){svg.innerHTML='';return}
     const unit=(bottom-top)/(k.rise+k.gap+k.lane),n=data.n
     const ridgeLow=top+k.rise*unit,laneTop=ridgeLow+k.gap*unit,laneLow=laneTop+k.lane*unit
@@ -129,12 +129,13 @@ export function signalChart(host,targets,handlers){
       foot[1]=Math.max(place.top,foot[1])
     }
     put(targets.tag,foot[0],foot[1],flagged)
-    const half=handlers.half()+8,mid=Math.max(half,Math.min(w-half,(left+right)/2))
     // Rows shorter than a button fan the buttons apart, as on the model.
-    const stand=small?null:rowButtons(rows,46)
+    const stand=row?null:rowButtons(rows,46)
+    // The row is centred, kept inside the screen and, on a landscape phone, between the bar and Explore.
+    const half=handlers.half()+8,mid=Math.max(half+handlers.lead(),Math.min(w-half-handlers.aside(),w/2))
     targets.kinds.forEach((node,j)=>{
       const r=rows[j]
-      if(small)put(node,w/2,laneLow+28,n>0&&!!r)
+      if(row)put(node,mid,laneLow+28,n>0&&!!r)
       else put(node,right+12,r?stand[j]:0,n>0&&!!r)
     })
   }

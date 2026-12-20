@@ -193,35 +193,42 @@ export function crossings(ys,x){
 
 // Where the selected tag sits: side is '' (centred on its stem), 'sp-left'
 // (the card to the left of the exit) or 'sp-right'; lift raises the card
-// above the cost handle when no side clears it. Near an end of the run it
-// leans inward; it never covers the handle (knob) or leaves the screen.
-// foot and knob are screen points in CSS pixels; knob may be null. roof(a,b)
+// above a wide screen's cost card when no side clears it. Near an end of the
+// run it leans inward; it never covers the card or leaves the screen. foot
+// and knob (the card's top-left corner) are screen points in CSS pixels; knob
+// is null where the cost control sits in the bar. roof(a,b)
 // is the highest the foot may sit for a card spanning a to b (below the
 // headline where the card would meet it), or one number for every span.
 // left is where the card may start (right of the value levels). top is
-// where the foot ends up for that side.
+// where the foot ends up for that side; shift moves a right-leaning card
+// right of the levels.
 // A wide screen's tag is the whole reading (three lines); a phone's is the result and how it closed.
 export const TAG={narrow:{w:112,h:44},small:{w:176,h:44},wide:{w:272,h:86}}
+// The cost card on a wide screen's right column (signals-stage.css .sp-handle).
+export const CARD={w:228,h:108}
 export function leanFor(p,foot,knob,small,width,roof=0,left=4){
   // Under 360 px the tag drops the closing reason (signals-stage.css), so it is narrower.
   const {w,h}=!small?TAG.wide:width<360?TAG.narrow:TAG.small
   const ceiling=typeof roof==='function'?roof:()=>roof
   const first=p>.62?'sp-left':p<.22?'sp-right':''
   const order=[first,...['','sp-left','sp-right'].filter(k=>k!==first)]
-  const span=k=>k==='sp-left'?[foot[0]-w+24,foot[0]+24]:k==='sp-right'?[foot[0]-24,foot[0]+w-24]:[foot[0]-w/2,foot[0]+w/2]
+  // A card leaning right steps off the value levels by up to 14 px, its stem moving toward its corner.
+  const nudge=k=>k==='sp-right'?Math.max(0,Math.min(14,left-(foot[0]-24))):0
+  const span=k=>k==='sp-left'?[foot[0]-w+24,foot[0]+24]:k==='sp-right'?[foot[0]-24+nudge(k),foot[0]+w-24+nudge(k)]:[foot[0]-w/2,foot[0]+w/2]
   const low=k=>{const [a,b]=span(k);return ceiling(a,b)}
   const y=k=>Math.max(foot[1],low(k))
-  // A phone's grip stands right of the knob with its value under it; a desktop's
-  // cost card runs to the right of it and down to its break-even line.
-  const handle=knob&&(small?[knob[0]-10,knob[0]+72,knob[1]-26,knob[1]+58]:[knob[0]-12,knob[0]+290,knob[1]-26,knob[1]+92])
+  // The card runs right of its corner and down to its break-even line.
+  const handle=knob&&!small&&[knob[0]-4,knob[0]+CARD.w+4,knob[1]-4,knob[1]+CARD.h+4]
   const inside=k=>{const [a,b]=span(k);return a>=left&&b<=width-4}
   const clear=k=>{const [a,b]=span(k);return !handle||b<=handle[0]||a>=handle[1]||y(k)<=handle[2]||y(k)-h>=handle[3]}
   const side=order.find(k=>inside(k)&&clear(k))
-  if(side!==undefined)return {side,lift:0,top:low(side)}
+  if(side!==undefined)return {side,lift:0,top:low(side),shift:nudge(side)}
   // Nothing clears the handle: the inward card rises over it, as far as the headline allows.
   const fallback=order.find(inside)??first
-  if(!handle)return {side:fallback,lift:0,top:low(fallback)}
-  return {side:fallback,lift:Math.max(0,Math.min(y(fallback)-handle[2]+4,y(fallback)-low(fallback))),top:low(fallback)}
+  const shift=nudge(fallback)
+  // A card that only misses the screen or the levels stays at its point.
+  if(clear(fallback))return {side:fallback,lift:0,top:low(fallback),shift}
+  return {side:fallback,lift:Math.max(0,Math.min(y(fallback)-handle[2]+4,y(fallback)-low(fallback))),top:low(fallback),shift}
 }
 
 // The money line of one exit's readout: that trade's own cost, then where
