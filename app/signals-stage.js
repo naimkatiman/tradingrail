@@ -34,7 +34,10 @@ function labels(world){
   world.append(group)
   const kinds=Array.from({length:GROUPS},()=>{const node=make('button','sp-kind',false,group);node.type='button';node.hidden=true;return node})
   const knob=make('div','sp-knob',false)
-  return {tag,group,kinds,knob,relay:[tag,...kinds]}
+  // Each row of the lane carries its group's swatch at its left end, so the
+  // rows read without the buttons.
+  const rows=Array.from({length:GROUPS},()=>{const node=make('i','sp-row');node.hidden=true;node.append(document.createElement('i'));return node})
+  return {tag,group,kinds,knob,rows,relay:[tag,...kinds]}
 }
 
 const stamp=t=>day(t)+' · '+time(t)
@@ -109,13 +112,14 @@ function lean({side,lift,shift=0}){
 // One button per way a trade closed, with what those exits added up to.
 // Pressing one picks its most telling exit and lights its marks on the lane.
 function marks(){
-  const {model}=live.now,{kinds}=live.targets
+  const {model}=live.now,{kinds,rows}=live.targets
   if(live.focus&&!model.kinds.some(g=>g.key===live.focus))live.focus=null
   const shown=model.kinds.slice(0,GROUPS)
   kinds.forEach((node,k)=>{
     const g=shown[k]
-    node.hidden=!g
+    node.hidden=!g;rows[k].hidden=!g
     if(!g){node.removeAttribute('data-kind');return}
+    rows[k].firstChild.className='sp-kind-mark '+g.key
     const name=states[g.key]||'Other'
     node.dataset.kind=g.key
     node.setAttribute('aria-pressed',String(live.focus===g.key))

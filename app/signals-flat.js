@@ -133,6 +133,7 @@ export function signalChart(host,targets,handlers){
     const stand=row?null:rowButtons(rows,46)
     // The row is centred, kept inside the screen and, on a landscape phone, between the bar and Explore.
     const half=handlers.half()+8,mid=Math.max(half+handlers.lead(),Math.min(w-half-handlers.aside(),w/2))
+    targets.rows?.forEach((node,j)=>{const r=rows[j];put(node,left-24,r?(r.top+r.bottom)/2:0,n>0&&!!r)})
     targets.kinds.forEach((node,j)=>{
       const r=rows[j]
       if(row)put(node,mid,laneLow+28,n>0&&!!r)

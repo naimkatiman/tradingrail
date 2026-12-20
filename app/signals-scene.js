@@ -234,10 +234,8 @@ function model(host,targets,handlers){
     }
     while(k<12)block(grid,rough,k++,none,0)
   }
-  // Lane marks: a gain rises, a loss hangs, each in its own row; a trade
-  // closed by its time limit is half as wide as one closed by its stop or
-  // target, so how it closed reads from the row and the shape. A lit group
-  // keeps its colour, the rest fade.
+  // Lane marks: a gain rises, a loss hangs, each in its own row, so how a
+  // trade closed reads from its row. A lit group keeps its colour, the rest fade.
   const faded={gain:mix(gain,'#e3e7ee',.72),loss:mix(loss,'#e3e7ee',.72)}
   function drawLane(){
     const n=data.n,trade=show.trade,front=d.front+.012,pitch=d.L/Math.max(1,n)
@@ -409,7 +407,7 @@ function model(host,targets,handlers){
   }
   let axes=null,lanes=null
   function anchors(){
-    const {tag,kinds,knob}=targets
+    const {tag,kinds,knob,rows}=targets
     // The flag's foot stays below the headline and the flag inside the screen on the side it leans to.
     const wide=()=>{
       const small=handlers.small(phone(stage)),top=tagTop||handlers.roof(small),side=small?54:70,far=small?96:120
@@ -433,6 +431,13 @@ function model(host,targets,handlers){
       if(!handlers.row(phone(stage)))return [0,0,0,0]
       const h=handlers.half()+8
       return [0,h+(handlers.aside?.()||0),0,h+(handlers.lead?.()||0)]
+    }))
+    // Each row's swatch, centred in the stand's left margin and on its row
+    // (the target and stop rows meet at their zero lines).
+    rows.forEach((node,k)=>stage.anchor(node,out=>{
+      const r=scale.rows[k]
+      if(!data?.n||!r)return false
+      out.set(-d.L/2-.33-d.gut/2,(r.top+r.bottom)/2,d.front+.012);return true
     }))
     stage.anchor(knob,out=>{
       if(!data?.n||data.draw)return false
