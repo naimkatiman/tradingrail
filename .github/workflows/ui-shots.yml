@@ -1,0 +1,25 @@
+name: UI screenshots
+
+# Desktop and phone screenshots of every view, for reviewing interface changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ui/**']
+  pull_request:
+    paths: ['app/**', 'index.html', 'online/**', 'offline.js', 'scripts/ui-shots.sh']
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build
+      - run: scripts/ui-shots.sh shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-shots
+          path: shots
+          retention-days: 14
