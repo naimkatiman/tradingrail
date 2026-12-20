@@ -23,7 +23,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:0; right:0; b
 .rp-body.down { fill-opacity:.88 }
 .rp-body.on { stroke:#131f38; stroke-width:1.5 }
 .rp-veil { fill:#e3e8f1; fill-opacity:.92 }
-.rp-reed { fill:url(#rp-flutes); fill-opacity:.55 }
+.rp-reed { fill:url(#rp-flutes); fill-opacity:.4 }
 .rp-edge { stroke:#1a45cc; stroke-width:2.5; fill:none }
 .rp-zone.gain { fill:#3f8f74; fill-opacity:.2 }
 .rp-zone.loss { fill:#c47c5d; fill-opacity:.24 }
@@ -55,7 +55,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:0; right:0; b
 .rp-figure strong.rp-price { font-size:clamp(40px,3.8vw,54px) }
 .rp-figure>span { font-size:17px; font-weight:650; font-variant-numeric:tabular-nums }
 .rp-side-tag { padding:3px 10px; border-radius:999px; background:#fff; color:var(--text-2); font-size:14px !important; box-shadow:0 1px 3px #1b2a4a24 }
-.rp-line { margin-top:8px !important; font-size:15px; line-height:1.4; color:var(--text-3) }
+.rp-line { width:fit-content; margin-top:8px !important; font-size:15px; line-height:1.4; color:var(--text-3) }
 .rp-line b { color:var(--text); font-weight:640; font-variant-numeric:tabular-nums }
 .rp-line { color:var(--text-2) }
 .rp-line .tone { font-weight:640 }
@@ -286,8 +286,16 @@ html:not(.stage-locked) body[data-view=replay] .stage-safe { top:var(--rp-safe-t
   .rp-handle::after { left:9px }
 }
 @media screen and (max-width:359px) {
-  /* The board names the event; the headline keeps its number on one row. */
-  .rp-side-tag { display:none }
+  /* Explore is its icon, so the headline keeps its number and its name on one row. */
+  .rp-stage .stage-explore { width:44px; height:44px; min-height:0; padding:0; justify-content:center; border-radius:50% }
+  .rp-stage .stage-explore span { display:none }
+  .rp-result { right:68px }
+  .rp-line { margin-right:-20px !important }
+  .rp-figure { gap:6px }
+  .rp-figure strong,.rp-figure strong.rp-price { font-size:30px }
+  .rp-side-tag { font-size:12px !important; padding:2px 7px }
+  /* Step keeps its word; the hairline under it carries the position. */
+  .rp-step small { display:none }
   .rp-transport button { padding:0 7px }
   .rp-transport select { padding:0 22px 0 9px; background-position:right 8px center }
   .rp-orders button { font-size:15px; gap:5px }

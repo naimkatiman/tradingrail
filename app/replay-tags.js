@@ -161,8 +161,14 @@ export function tagLayer(targets){
     {
       const node=targets.hint
       if(node){
+        // It stays left of any trade box, so it never lies on a level.
+        const pitch=g.n>1?Math.abs(g.x(1)-g.x(0)):0
+        const from=[m.closed?.fresh?m.closed.from:-1,m.since??-1].filter(i=>i>=0&&i<g.n)
+        const edge=Math.min(g.now,...from.map(i=>g.x(i)-pitch))
         const [w,h]=dims(node),on=!node.hidden&&chosen<0&&g.n>5
-        const spot=on?clear(g,g.x(Math.floor(g.n*.2)),w,h,'above',12):null
+        const found=on?clear({...g,now:edge},g.x(Math.floor(g.n*.2)),w,h,'above',12):null
+        // Wholly on the board, or not at all.
+        const spot=found&&(!g.board||found[1]>=g.board[1]+6&&found[1]+h<=g.board[3]-6)?found:null
         put(node,spot?spot[0]:0,spot?spot[1]:0,Boolean(spot))
       }
     }
