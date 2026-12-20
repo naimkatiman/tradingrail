@@ -115,7 +115,7 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-step button:hover { background:#fff }
 .lab-step button[aria-disabled=true] { color:#9aa5b9; cursor:default; background:none }
 .lab-wait { display:grid; justify-items:center; min-width:76px; margin:0; line-height:1.1 }
-.lab-wait>span { font-size:12px; font-weight:600; color:#56637c }
+.lab-wait>span { font-size:13px; font-weight:600; color:#3a4763 }
 .lab-wait b { font-size:15px; font-weight:680; color:#131f38; font-variant-numeric:tabular-nums; white-space:nowrap }
 .lab-wait small { font-size:inherit; font-weight:inherit }
 

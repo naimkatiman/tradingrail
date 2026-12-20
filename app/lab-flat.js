@@ -10,7 +10,7 @@ import { markScrub, heldChip } from './lab-gesture.js'
 // labels and gestures. Spread cost runs left to right, delay bottom to top.
 // Both sides start saturated at zero, as on the model.
 const RIM=10
-const ramp=[[0,[157,208,182]],[.6,[79,158,128]],[1,[35,97,76]]],sink=[[0,[234,167,138]],[.6,[204,114,83]],[1,[146,56,40]]]
+const ramp=[[0,[134,199,169]],[.6,[79,158,128]],[1,[35,97,76]]],sink=[[0,[230,152,122]],[.6,[204,114,83]],[1,[146,56,40]]]
 function tone(list,t){
   for(let k=1;k<list.length;k++)if(t<=list[k][0]){
     const [a,p]=list[k-1],[b,q]=list[k],s=(t-a)/(b-a||1)

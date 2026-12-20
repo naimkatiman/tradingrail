@@ -29,8 +29,8 @@ class ReliefMaterial extends ClayMaterial{
     this.relief={reliefHigh:{value:1},reliefLow:{value:-1},levelStep:{value:.1},markAt:{value:new Vector2(-9,-9)},reliefGrow:{value:0},
       // Both sides start saturated at zero, so the break-even line meets a
       // clear green on one side and a clear terracotta on the other.
-      gainPale:{value:hex('#9dd0b6')},gainMid:{value:hex('#4f9e80')},gainDeep:{value:hex('#23614c')},
-      lossPale:{value:hex('#eaa78a')},lossMid:{value:hex('#cc7253')},lossDeep:{value:hex('#923828')},
+      gainPale:{value:hex('#86c7a9')},gainMid:{value:hex('#4f9e80')},gainDeep:{value:hex('#23614c')},
+      lossPale:{value:hex('#e6987a')},lossMid:{value:hex('#cc7253')},lossDeep:{value:hex('#923828')},
       inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')},noneColor:{value:hex('#c9ced8')}}
   }
   onBeforeCompile(shader){
@@ -102,7 +102,8 @@ diffuseColor.rgb=wTone;`)
 
 function model(host,targets,handlers){
   const {glaze,porcelain,line}=materials()
-  const surface=new ReliefMaterial({roughness:.48,metalness:0})
+  // Satin, not gloss: a broad highlight would wash out the colours either side of break-even.
+  const surface=new ReliefMaterial({roughness:.58,metalness:0})
   const walls=new WallMaterial({color:'#eceef3',roughness:.74,metalness:0,side:DoubleSide})
   const veil=new MeshStandardMaterial({color:'#ffffff',roughness:.4,metalness:0,transparent:true,opacity:.86})
   const labels=mapLabels(host)
