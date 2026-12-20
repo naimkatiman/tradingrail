@@ -160,8 +160,11 @@ export function mountLandscape(ctx,r,apply){
     scene?.show({bead,spans,ghost:s.here?null:{u:u(use.cost),v:v(use.delay)},text:words()})
     if(full&&!scrubbing)scene?.sync?.()
   }
+  // The marked delay's measured row, or null between rows with its exact value for its own tick.
   function words(){
+    const k=grid.rows.indexOf(mark.delay)
     return {cols,rows,columns:grid.columns,delays,names,short,exit,everywhere,levels,zero:line,
+      mark:{row:k>=0?k:null,delay:k>=0?'':String(Math.round((wait==='min'?mark.delay/60:mark.delay)*100)/100)},
       hover:hover?{text:hover.text,tone:hover.tone}:null}
   }
   function pick(cost,delay,full){

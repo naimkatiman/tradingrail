@@ -158,7 +158,8 @@ function crosses(b,[x0,y0,x1,y1]){
 // 'right' just outside that edge of the map ('right' on the base's edge, the
 // delay axis); 'level' is height u (in R) at the front wall's left edge.
 // d holds the texts and positions:
-//   {cols, rows, columns, delays, names:[cost, delay], short, mark:{u,v},
+//   {cols, rows, columns, delays, names:[cost, delay], short,
+//    mark:{u,v,row,delay} (row: the measured row of the delay in use or null; delay: its exact tick text),
 //    exit:{u,v,edge,gain:'before'|'after'}|null, everywhere:'gain'|'loss'|null,
 //    zero:[[u0,v0,u1,v1],...] the break-even line, spans, levels,
 //    hover:{u,v,text,tone}|null, ghost:{u,v}|null}
@@ -209,11 +210,15 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   for(const i of order(d.cols,every,-1))tick('c'+i,d.columns[i],nudge(at(i,0,'front'),0,compact?15:16),'center','top')
   // The delay axis runs up the base's right edge. The delay in use is its
   // highlighted tick, always numbered; a drag or the bar's stepper changes it.
+  // A delay between the measured rows (mark.row null) gets its own tick with
+  // its exact value where the row line ends, placed first so the row ticks it
+  // would touch give way.
   const low=at(0,0,'right'),high=at(0,d.rows-1,'right')
   const tall=low&&high?Math.abs(low[1]-high[1]):200
   const step=tickEvery(d.rows,tall+20,compact?Math.max(36,(tall+20)/4.5):22)
-  const row=Math.round(d.mark.v)
+  const row=d.mark.row??-1
   for(let j=0;j<d.rows;j++)mark(at(0,j,'right'),j%step?3:6,0)
+  if(row<0){mark(side,6,0);tick('mark-delay',d.mark.delay,nudge(side,10,0),'left','middle','mark')}
   for(const j of order(d.rows,step,row))tick('r'+j,d.delays[j],nudge(at(0,j,'right'),10,0),'left','middle',j===row?'mark':'')
   // Axis names: the cost name under its numbers, the delay name over its top tick.
   labels.push({key:'name-cost',kind:'name',text:names[0],at:nudge(at((d.cols-1)/2,0,'front'),0,compact?36:40),valign:'top',keep:true,tries:[[-70,0],[70,0]]})

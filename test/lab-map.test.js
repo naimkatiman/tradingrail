@@ -293,7 +293,7 @@ test('a phone keeps every other tick on a 0 to 12 bps axis, a wide map all of th
 const flatAt=(u,v,where)=>where==='level'?[20,400-u*500]:[40+u*50,400-v*60]
 const specText={cols:7,rows:7,columns:[0,2,4,6,8,10,12],delays:[0,15,30,45,60,75,90],
   names:['spread (bps)','delay (min)'],short:['spread','delay'],
-  mark:{cost:'1.2 bps',tick:'1.2',delay:'0 min',u:.6,v:0},exit:null,everywhere:'gain',
+  mark:{u:.6,v:0,row:0,delay:'0'},exit:null,everywhere:'gain',
   levels:[{value:-.2,text:'-0.20R'},{value:0,text:'0.00R'},{value:.2,text:'+0.20R'}],hover:null,ghost:null}
 const textsOf=spec=>spec.labels.map(l=>String(l.text))
 
@@ -339,6 +339,22 @@ test('the hover reading comes before the side tags, so it is the one that keeps 
   assert.ok(h>=0)
   for(const k of ['gain','loss','line'])if(keys.includes(k))assert.ok(h<keys.indexOf(k),k)
   assert.ok(spec.labels[h].tries.length>=8)
+})
+
+// The defect: a delay of 10 min on 15-min rows highlighted the '15' tick,
+// the nearest row, and the pin's row line ended between two ticks.
+test('a delay between the measured rows is named by its own tick where the row line ends',()=>{
+  for(const width of [390,1440]){
+    const v=10/15,spec=mapSpec({...specText,mark:{u:.6,v,row:null,delay:'10'}},flatAt,{width,height:900})
+    assert.ok(!spec.labels.some(l=>/^r\d/.test(l.key)&&l.tone==='mark'),'no measured row is marked: '+width)
+    const own=spec.labels.find(l=>l.tone==='mark')
+    assert.equal(own.text,'10')
+    assert.equal(own.at[1],flatAt(0,v,'right')[1],'level with the end of the row line')
+    assert.ok(spec.labels.indexOf(own)<spec.labels.findIndex(l=>/^r\d/.test(l.key)),'it wins its place over the row ticks')
+    // On a measured row the row's own tick is the one marked.
+    const on=mapSpec({...specText,mark:{u:.6,v:1,row:1,delay:'15'}},flatAt,{width,height:900})
+    assert.deepEqual(on.labels.filter(l=>l.tone==='mark').map(l=>l.key),['r1'])
+  }
 })
 
 // Critics: the highlighted delay tick sat below the row line it names, with nothing between them.
