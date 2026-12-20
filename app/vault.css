@@ -44,6 +44,8 @@ body[data-view=risk] #heading .phone-brand,body[data-view=risk] #heading .period
 .vault-marks button:hover { background:#fff }
 .vault-marks button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#c3cbe0; box-shadow:0 8px 22px #131f3840 }
 .vault-marks button[aria-pressed=true] b { color:#fff }
+.vault-preview .vault-marks button[aria-pressed=true] { background:#fffffff2; border-color:#1b2947; color:var(--text-3,#56637c); box-shadow:none }
+.vault-preview .vault-marks button[aria-pressed=true] b { color:var(--ink) }
 .vault-marks button[hidden] { display:none }
 /* The two lines are named in their own ink beside them: words, not stickers. */
 .vault-stage .vault-name { pointer-events:none; height:22px; padding:0 2px; background:none; border:0; box-shadow:none; font-size:13px; font-weight:680; letter-spacing:.01em; text-shadow:0 0 3px #fff,0 0 6px #fff }

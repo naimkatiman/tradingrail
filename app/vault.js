@@ -305,6 +305,8 @@ export function connectVault(ctx,r) {
   function preview(i){
     const on=i!==null&&i!==index
     if(hushed.hover!==on){hushed.hover=on;speak()}
+    // While a preview leads the headline, a pressed mark steps back so it does not claim the number.
+    root.classList.toggle('vault-preview',on)
     headline(on?i:index,on)
   }
   // The decline chooser lives in the sheet and is rebuilt in place, so the stage never reloads.

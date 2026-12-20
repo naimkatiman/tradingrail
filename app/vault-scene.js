@@ -31,7 +31,7 @@ export function sizes(compact,aspect=compact?1.3:.4){
 // dates sit on one baseline and levels stay level.
 // The key comes from the front left, high enough to model the relief and frontal enough
 // that the face is lit full and the tablet's shadow falls behind it, not out of the frame.
-const look={...daylight,fov:9,drift:0,sunFrom:[-.5,.52,.7],orbit:{azimuth:.3,elevation:.12,rest:.8}}
+const look={...daylight,fov:9,drift:0,sunFrom:[-.5,.52,.7],sun:'#fffaf5',bounce:'#eef0f5',orbit:{azimuth:.3,elevation:.12,rest:.8}}
 const none={hx:0}
 let fine=null,rough=null
 
@@ -134,7 +134,7 @@ function model(host,targets,handlers){
   rough||=corners(3)
   const tags=tagLayer(targets.ties)
   // The tablet: a whiter porcelain than the shared set, so the face stands clear of the room.
-  const face=new MeshPhysicalMaterial({color:'#fdfdfe',emissive:'#f6f4f1',emissiveIntensity:.14,roughness:.5,metalness:0,sheen:.6,sheenRoughness:.45,sheenColor:new Color('#ffffff'),clearcoat:.25,clearcoatRoughness:.35})
+  const face=new MeshPhysicalMaterial({color:'#fdfdfe',emissive:'#f2f5fb',emissiveIntensity:.3,roughness:.5,metalness:0,sheen:.6,sheenRoughness:.45,sheenColor:new Color('#ffffff'),clearcoat:.25,clearcoatRoughness:.35})
   // The open loss is glazed: it takes a highlight from the key, unlike the matte face.
   const mass=new MeshPhysicalMaterial({vertexColors:true,roughness:.36,metalness:0,clearcoat:.55,clearcoatRoughness:.28,side:DoubleSide})
   const rope=new MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:0,side:DoubleSide})
@@ -280,8 +280,10 @@ function model(host,targets,handlers){
       const f=data.n>1?(slide-xAt(0))/Math.max(1e-9,xAt(data.n-1)-xAt(0))*(data.n-1):0
       const k=Math.round(f),h=data.hi[k],l=data.lo[k]
       const y=Number.isFinite(h)&&Number.isFinite(l)?yFrac(data.hi,f)+(yFrac(data.lo,f)-yFrac(data.hi,f))*grow:bottom()
-      rider.position.set(slide,y,z+.02)
-      halo.position.set(slide,y,z+.02)
+      // The bead rests on the equity line like the other beads, never in the air over it:
+      // a floating bead puts a detached grey disc of occlusion on the face beside it.
+      rider.position.set(slide,y,d.wall+.05)
+      halo.position.set(slide,y,d.wall+.05)
     }
   }
   function step(dt){
