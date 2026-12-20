@@ -323,8 +323,15 @@ test('break-even is named on the plinth face where no well cuts it, at the right
   const wells=pockets(values,slim,narrow)
   assert.ok(spot,'a run wide enough exists')
   assert.ok(wells.every(p=>spot.x<=p.x0-.04||spot.x-1.1>=p.x1+.04),'clear of every well')
-  // No run wide enough: no name rather than one over a well.
-  assert.equal(zeroAt([-1,-1,-1,-1,-1,-1],slim,narrow,1.1),null)
+  // No run on the face but nothing stands at the right end: the name sits on
+  // the plinth's top edge there, above the face, never over a well.
+  const top=zeroAt([-1,-1,-1,-1,-1,-1],slim,narrow,1.1)
+  assert.equal(top.above,true)
+  close(top.x,side(slim)-.12)
+  // A gain at the right end and no run on the face: no name rather than one over a well or a bar.
+  assert.equal(zeroAt([-1,-1,-1,-1,-1,1],slim,narrow,3),null)
+  assert.equal(zeroAt([-1,-1,-1,-1,-1,-1],slim,narrow,3).above,true)
+  assert.equal(at.above,undefined)
 })
 
 test('each tray row leaves room past its end for its own total',async()=>{
@@ -341,6 +348,9 @@ test('each tray row leaves room past its end for its own total',async()=>{
   assert.ok(out[0]>t.ends.win&&Math.abs(out[1]-t.rows.win)<1e-9,'the won total starts past the won row')
   assert.equal(spec(targets.totals[1]).at(out),true)
   assert.ok(out[0]>t.ends.loss&&Math.abs(out[1]-t.rows.loss)<1e-9,'the lost total starts past the lost row')
+  // One row alone adds up to the bucket's own value, already on its bar: no total repeats it.
+  s.tray=tray({up:[],upAt:[],down:[-60,-40],downAt:[2,3]},wide,size)
+  assert.equal(spec(targets.totals[1]).at(out),false)
 })
 
 test('the headline reads the selected bucket, scoped, and the account total sits under it',async()=>{
@@ -354,6 +364,22 @@ test('the headline reads the selected bucket, scoped, and the account total sits
   assert.equal(heroFor('timing',{...t.timing[1],value:null}).figure,'–')
   assert.equal(overall(r.net),'Overall <b class="tone" data-tone="gain">+609.44</b>')
   assert.equal(overall(-.004),'Overall <b class="tone" data-tone="flat">0.00</b>')
+})
+
+test('the charges finding names the costliest charge and its trades; the amount is the headline\'s and the bar\'s, not said a third time',async()=>{
+  const {phrase}=await import('../app/trade-review.js')
+  const t=tradeReview(analyze('journal',exampleWithCharges()).rows)
+  const line=phrase('costs',t.costs[0],true)
+  assert.equal(line.replace(/<[^>]+>/g,''),'Simulated Commission cost most, on 128 trades')
+  assert.doesNotMatch(line,/112\.70/)
+  // No charge that cost money: the line says so, never "cost most".
+  assert.equal(phrase('costs',{...t.costs[2],value:.24},false).replace(/<[^>]+>/g,''),'No charge type cost money')
+  // The size finding says which way the cap moves net; its amount is the headline's and the bar's.
+  const size=phrase('size',t.size[2],true)
+  assert.equal(size.replace(/<[^>]+>/g,''),'Model Capping 11 trades at 1.5× your usual size lowers net')
+  assert.doesNotMatch(size,/42\.28/)
+  assert.match(phrase('size',{...t.size[2],value:12},true),/raises net$/)
+  assert.match(phrase('size',{...t.size[2],value:0},true),/changes nothing$/)
 })
 
 test('the lens tabs are plain names: no finding printed in them, and the scrub needs no floating chip',async()=>{
@@ -421,6 +447,21 @@ test('small fixes: one position is singular, a zero drawdown is not red, the exa
   const html=trader({data,view:'journal',journalMode:'week',controls:{costs:defaults},page:0,review:null},{...r,drawdown:0})
   assert.match(html,/<span>Max drawdown<\/span><div class="metric-number "><strong>0\.00<\/strong>/)
   assert.doesNotMatch(html,/in the file/,'the bundled example is not a file')
+})
+
+test('a crowded loss value never moves onto a neighbouring well: it steps a line down instead',async()=>{
+  const {wire}=await import('../app/journal-flat.js')
+  const added=[],node=()=>({})
+  const targets={pin:node(),tag:node(),names:[],values:[node(),node(),node()],totals:[],worst:[]}
+  const s={bars:[{x:-1,w:.8,h:-.5},{x:0,w:.8,h:-2},{x:1,w:.8,h:-.3}],n:3,pockets:[.6,2.1,.4],selected:-1,hovered:null,pinned:-1,grow:1,unit:40,known:()=>true}
+  wire({add:(n,spec)=>{added.push([n,spec]);return spec}},targets,()=>s)
+  const alt=k=>added.find(([m])=>m===targets.values[k])[1].alt
+  // Beside the shallow well stands a deeper one: down, never onto it.
+  assert.equal(alt(0).side(),'below')
+  assert.ok(alt(0).gap>20)
+  // Beside the deep well stands a shallow one: its floor's corner is open face.
+  assert.equal(alt(1).side(),'right')
+  assert.equal(alt(1).gap,6)
 })
 
 test('the selected bucket keeps its value on the model',async()=>{

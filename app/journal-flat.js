@@ -102,7 +102,7 @@ export function wire(layer,targets,get){
       const key=s.data.values.join()+'|'+s.size.scale+'|'+s.form.length+'|'+item.w+'|'+(s.px||s.unit)
       if(key!==spotKey){spotKey=key;spot=zeroAt(s.data.values,s.form,s.size,(item.w+4)/(s.px||s.unit))}
       if(!spot)return false
-      out[0]=spot.x;out[1]=-(s.size.roof??0)-(item.h/2+5)/(s.px||s.unit);out[2]=FRONT
+      out[0]=spot.x;out[1]=spot.above?(item.h/2+6)/(s.px||s.unit):-(s.size.roof??0)-(item.h/2+5)/(s.px||s.unit);out[2]=FRONT
       return true
     }})
   }
@@ -110,7 +110,8 @@ export function wire(layer,targets,get){
   ;(targets.totals||[]).forEach((node,k)=>{
     const item=layer.add(node,{side:'right',gap:8,at:out=>{
       const s=get(),t=s.tray,row=k?-1:1
-      if(!t||s.grow<.98||!t.tiles.some(tile=>tile.row===row))return false
+      // A row alone adds up to the bucket's own value, already on its bar.
+      if(!t||s.grow<.98||!t.tiles.some(tile=>tile.row===row)||!t.tiles.some(tile=>tile.row===-row))return false
       const end=k?t.ends.loss:t.ends.win
       if(item.w&&end+.04+(item.w+8)/(s.px||s.unit)>t.end+.1)return false
       out[0]=end+.04;out[1]=k?t.rows.loss:t.rows.win;out[2]=FRONT-CUT+.14
@@ -128,9 +129,11 @@ export function wire(layer,targets,get){
       return true
     }})
   })
-  // A value sits just past its block's end. When something is there already,
-  // a gain's value steps one line further up; a loss's moves beside its well's
-  // floor, onto the face, since below it are the bucket names.
+  // A value sits just past its block's end. When something is there already
+  // it moves once: a gain takes the open corner beside its top when its right
+  // neighbour stands clearly lower, else steps one line up; a loss moves beside
+  // its well's floor onto the face when no neighbouring well reaches there,
+  // else steps one line down. Where the second place clashes too, it hides.
   const end=i=>out=>{
     const s=get(),b=s.bars[i]
     if(i>=s.n||!b||!s.known(i))return false
@@ -139,18 +142,23 @@ export function wire(layer,targets,get){
     return true
   }
   const up=i=>(get().bars[i]?.h??0)>=0
-  // A gain whose right neighbour stands clearly lower takes the open corner
-  // beside its own top instead of a second line up.
-  const open=i=>{const s=get(),b=s.bars[i],next=i+1<s.n?s.bars[i+1]:null;return !!b&&b.h>=0&&(!next||!next.w||next.h<b.h-28/(s.px||s.unit))}
-  const beside=i=>out=>{
+  const move=i=>{
+    const s=get(),b=s.bars[i],next=i+1<s.n?s.bars[i+1]:null,u=s.px||s.unit
+    if(!b)return 'up'
+    if(b.h>=0)return !next||!next.w||next.h<b.h-28/u?'corner':'up'
+    const floor=Math.min(b.h,-(s.pockets?.[i]??0))+.12
+    return !next||!next.w||next.h>=0||-(s.pockets?.[i+1]??-next.h)>floor+12/u?'beside':'down'
+  }
+  const second=i=>out=>{
     if(!end(i)(out))return false
-    const b=get().bars[i]
-    if(b.h<0){out[0]=b.x+b.w/2+SEAT;out[1]+=.12}
-    else if(open(i))out[0]=b.x+b.w/2
+    const b=get().bars[i],m=move(i)
+    if(m==='beside'){out[0]=b.x+b.w/2+SEAT;out[1]+=.12}
+    else if(m==='corner')out[0]=b.x+b.w/2
     return true
   }
+  const turns={up:['above',30],corner:['right',6],beside:['right',6],down:['below',28]}
   targets.values.forEach((node,i)=>layer.add(node,{side:()=>up(i)?'above':'below',gap:6,space:6,lead:chosen(i),at:end(i),
-    alt:{side:()=>up(i)&&!open(i)?'above':'right',get gap(){return up(i)&&!open(i)?30:6},at:beside(i)}}))
+    alt:{side:()=>turns[move(i)][0],get gap(){return turns[move(i)][1]},at:second(i)}}))
   // The scale's levels come last: a level gives way to any value near it.
   ;(targets.levels||[]).forEach((node,k)=>layer.add(node,{side:()=>get().marks?.[k]?.side??'left',gap:6,space:6,at:out=>{
     const m=get().marks?.[k]

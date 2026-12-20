@@ -81,15 +81,18 @@ export function pockets(values,form,size){
 }
 // Where break-even is named: on the face just under its top edge, in the
 // rightmost stretch no well cuts that holds width model units with pad on
-// each side. Returns the name's right end ({x, side:'left'}), or null when
-// no stretch is wide enough (then it is not named rather than named over a well).
+// each side. Returns the name's right end ({x, side:'left'}). With no such
+// stretch it sits on the top edge at the right end ({x, side, above:true})
+// when no gain stands there, else it is null: not named over a well or a bar.
 export function zeroAt(values,form,size,width,pad=.12){
   const s=side(form),cuts=pockets(values,form,size).sort((a,b)=>a.x0-b.x0),runs=[]
   let from=-s
   for(const p of cuts){runs.push([from,p.x0]);from=p.x1}
   runs.push([from,s])
   for(let k=runs.length-1;k>=0;k--){const [a,b]=runs[k];if(b-a-2*pad>=width)return {x:b-pad,side:'left'}}
-  return null
+  const list=slots(values.length,form),last=values.reduce((at,v,i)=>v>0?i:at,-1)
+  const clear=last<0?-s:list[last].x+list[last].w/2
+  return s-clear-2*pad>=width?{x:s-pad,side:'left',above:true}:null
 }
 
 // The two tray rows, wins (row 1) over losses (row -1).

@@ -83,7 +83,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-worst .tone::before { display:none }
 /* The scale's round levels, on their faint lines behind the gains. */
 .dna-level { padding:1px 5px; border-radius:6px; background:#ffffffc4; font-size:12px; line-height:16px; font-weight:620; color:var(--text-2); font-variant-numeric:tabular-nums; pointer-events:none }
-.dna-level:empty { display:none }
+.dna-level:empty,.dna-value:empty,.dna-total:empty,.dna-worst:empty { display:none }
 .dna-name { display:flex; align-items:center; justify-content:center; min-width:52px; min-height:28px; padding:0 10px; border-radius:999px; font-size:13px; font-weight:620; color:var(--text-2); font-variant-numeric:tabular-nums; z-index:3 }
 .dna-name::after { content:""; position:absolute; inset:-8px -2px }
 .dna-name:hover { color:var(--ink); background:#ffffffc8 }

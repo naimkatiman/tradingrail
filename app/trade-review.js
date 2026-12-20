@@ -133,7 +133,7 @@ function explanation(lens,group,model,demo,broker){
 }
 
 // The finding in plain words: where this lens says the money goes.
-function phrase(lens,g,demo){
+export function phrase(lens,g,demo){
   const n=g.indices.length,label='<span>'+escape(named(g))+'</span>',v=g.value
   if(v===null)return lens==='size'?'A size cap needs five earlier closes in the same market':lens==='costs'?'No itemized charges in this file':'No trades opened '+label
   if(lens==='timing'){
@@ -143,11 +143,12 @@ function phrase(lens,g,demo){
   if(lens==='size'){
     const cap='<span>'+escape(g.short)+' your usual size</span>'
     if(!n)return '<i>Model</i> No trade went above '+cap
-    // The amount is named in the sentence: the big number may be reading another cap.
-    const signed='<b class="tone" data-tone="'+tone(v)+'">'+money(v)+'</b>'
-    return '<i>Model</i> Capping <b>'+count(n)+'</b> at '+cap+(shade(v)?' changes net by '+signed:' changes nothing')
+    // Which way the cap moves net; the amount is the headline's and the bar's.
+    return '<i>Model</i> Capping <b>'+count(n)+'</b> at '+cap+(!shade(v)?' changes nothing':v>0?' raises net':' lowers net')
   }
-  return (demo?'<i>Simulated</i> ':'')+label+' on <b>'+count(n)+'</b> came to <b class="tone" data-tone="'+tone(v)+'">'+money(v)+'</b>'
+  // The amount is the headline's and the bar's; the sentence names which charge and how many trades.
+  if(v>-.005)return 'No charge type cost money'
+  return (demo?'<i>Simulated</i> ':'')+label+' cost most, on <b>'+count(n)+'</b>'
 }
 
 function rowButton(lens,g,row,index,broker){
