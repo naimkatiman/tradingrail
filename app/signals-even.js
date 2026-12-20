@@ -42,6 +42,18 @@ function sweep(market,signals,costs,axis){
     next:band&&last+1<cells.length?columns[last+1]:null}
 }
 
+// Where the spread track turns: percentages of the track from min to max, up
+// to profit the history still makes money, from loss on it does not (between
+// them lies the unsampled band). Null when the sample cannot say.
+export function evenZone(even,min,max){
+  if(!even)return null
+  const at=v=>Math.max(0,Math.min(100,(v-min)/((max-min)||1)*100))
+  if(even.allUp)return {profit:100,loss:100}
+  if(even.allDown)return {profit:0,loss:0}
+  if(!even.band||even.profit==null||even.next==null)return null
+  return {profit:at(even.profit),loss:at(even.next)}
+}
+
 // The words for the break-even, or '' when the sample cannot say. They stand
 // under the handle that moves that cost, so the cost is not named again.
 // named: add the cost's name, for a place away from the handle (the Costs sheet).

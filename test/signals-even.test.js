@@ -36,3 +36,18 @@ test('no exits or no market says nothing rather than a guess',()=>{
   assert.equal(evenWords({axis:'spread',band:null,allUp:true,columns:[0,20]}),'Still profitable at 20 bps spread')
   assert.equal(evenWords({axis:'slip',band:null,allDown:true,columns:[0,10]}),'Loses money even at 0 bps slippage')
 })
+
+test('the spread track is green while the history still makes money and red past the break-even',async()=>{
+  const {evenZone}=await import('../app/signals-even.js')
+  const even=breakEven(data.market,data.signals,defaults)
+  const zone=evenZone(even,0,20)
+  const [a,b]=even.band.split(/[–\s]/).map(Number)
+  assert.equal(zone.profit,a/20*100)
+  assert.equal(zone.loss,b/20*100)
+  assert.ok(zone.profit<zone.loss)
+  // Profitable all the way: green to the end. Losing from zero: red from the start. Unknown: no zone.
+  assert.deepEqual(evenZone({axis:'spread',allUp:true,columns:[0,20]},0,20),{profit:100,loss:100})
+  assert.deepEqual(evenZone({axis:'spread',allDown:true,columns:[0,20]},0,20),{profit:0,loss:0})
+  assert.equal(evenZone(null,0,20),null)
+  assert.equal(evenZone({axis:'spread',band:null,columns:[0,20]},0,20),null)
+})

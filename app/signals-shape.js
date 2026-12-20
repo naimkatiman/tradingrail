@@ -34,6 +34,8 @@ export function signalModel(points,draw=false){
   const n=Math.max(0,points.length-1)
   const net=new Float64Array(n+1),gross=new Float64Array(n+1),fees=new Float64Array(n+1),trade=new Float64Array(n),tradeGross=new Float64Array(n)
   const stop=new Float64Array(n),target=new Float64Array(n),kind=new Array(n),t=new Float64Array(n+1)
+  // The two strata as running sums: what the spread and what fee plus slippage had taken by each exit.
+  const spreadAt=new Float64Array(n+1),chargesAt=new Float64Array(n+1)
   let lo=0,hi=0,laneLo=0,laneHi=0,wins=0,losses=0,spread=0,charges=0
   t[0]=points[0]?.t??0
   for(let i=1;i<=n;i++){
@@ -52,6 +54,7 @@ export function signalModel(points,draw=false){
     if(Number.isFinite(o?.spread))spread+=o.spread
     if(Number.isFinite(o?.charges))charges+=o.charges
     fees[i]=draw?net[i]:Math.min(gross[i],net[i]+charges)
+    chargesAt[i]=fees[i]-net[i];spreadAt[i]=gross[i]-fees[i]
     const path=reach(o)
     stop[k]=path.stop;target[k]=path.target
     laneLo=Math.min(laneLo,v,Math.min(tradeGross[k],0));laneHi=Math.max(laneHi,v,tradeGross[k])
@@ -65,7 +68,23 @@ export function signalModel(points,draw=false){
   const top=hi>0?Math.ceil(hi/step-1e-9)*step:0,bottom=lo<0?Math.floor(lo/step+1e-9)*step:0
   laneLo=Math.min(laneLo,-1);laneHi=Math.max(laneHi,1)
   const kinds=exitKinds(trade,kind,tradeGross)
-  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,lo,hi,top,bottom,step,laneLo,laneHi,wins,losses,spread,charges}
+  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,lo,hi,top,bottom,step,laneLo,laneHi,wins,losses,spread,charges,spreadAt,chargesAt}
+}
+
+// Where the run stood at exit i, split the way the cost layer is drawn: the
+// result before costs, what the spread took, what fee and slippage took, and
+// the result after costs. A held finger reads this into the headline.
+export function runAt(model,i){
+  const k=Math.max(0,Math.min(model.n,Math.round(i)||0))
+  return {i:k,gross:model.gross[k],spread:model.spreadAt[k],charges:model.chargesAt[k],net:model.net[k]}
+}
+
+// The two cost strata over the whole history, summed from the verified rows
+// the summary scored (lib/proof.js result() reports spread and charges for each).
+export function costSplit(rows){
+  let spread=0,charges=0
+  for(const row of rows||[])if(Number.isFinite(row.net)){spread+=row.spread||0;charges+=row.charges||0}
+  return {spread,charges}
 }
 
 // The trade lane is one row per way a trade closed, in the order of the exit
@@ -181,7 +200,8 @@ export function crossings(ys,x){
 // headline where the card would meet it), or one number for every span.
 // left is where the card may start (right of the value levels). top is
 // where the foot ends up for that side.
-export const TAG={narrow:{w:112,h:60},small:{w:176,h:60},wide:{w:204,h:80}}
+// A wide screen's tag is the whole reading (three lines); a phone's is the result and how it closed.
+export const TAG={narrow:{w:112,h:44},small:{w:176,h:44},wide:{w:272,h:86}}
 export function leanFor(p,foot,knob,small,width,roof=0,left=4){
   // Under 360 px the tag drops the closing reason (signals-stage.css), so it is narrower.
   const {w,h}=!small?TAG.wide:width<360?TAG.narrow:TAG.small
@@ -191,8 +211,9 @@ export function leanFor(p,foot,knob,small,width,roof=0,left=4){
   const span=k=>k==='sp-left'?[foot[0]-w+24,foot[0]+24]:k==='sp-right'?[foot[0]-24,foot[0]+w-24]:[foot[0]-w/2,foot[0]+w/2]
   const low=k=>{const [a,b]=span(k);return ceiling(a,b)}
   const y=k=>Math.max(foot[1],low(k))
-  // A phone's grip stands right of the knob with its value under it; a desktop's pill runs to the right.
-  const handle=knob&&(small?[knob[0]-10,knob[0]+72,knob[1]-26,knob[1]+58]:[knob[0]-12,knob[0]+278,knob[1]-26,knob[1]+26])
+  // A phone's grip stands right of the knob with its value under it; a desktop's
+  // cost card runs to the right of it and down to its break-even line.
+  const handle=knob&&(small?[knob[0]-10,knob[0]+72,knob[1]-26,knob[1]+58]:[knob[0]-12,knob[0]+290,knob[1]-26,knob[1]+92])
   const inside=k=>{const [a,b]=span(k);return a>=left&&b<=width-4}
   const clear=k=>{const [a,b]=span(k);return !handle||b<=handle[0]||a>=handle[1]||y(k)<=handle[2]||y(k)-h>=handle[3]}
   const side=order.find(k=>inside(k)&&clear(k))

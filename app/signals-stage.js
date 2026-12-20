@@ -1,5 +1,5 @@
 import { signalScene } from './signals-scene.js'
-import { signalModel, exitAt, exitMoney } from './signals-shape.js'
+import { signalModel, exitAt, exitMoney, runAt } from './signals-shape.js'
 import { states } from './proof-view.js'
 import { multiple, day, time } from './ui.js'
 
@@ -31,15 +31,8 @@ function labels(world){
   group.setAttribute('role','group');group.setAttribute('aria-label','Result after costs by how the trades closed')
   world.append(group)
   const kinds=Array.from({length:GROUPS},()=>{const node=make('button','sp-kind',false,group);node.type='button';node.hidden=true;return node})
-  const knob=make('div','sp-knob',false),costName=make('span','sp-name cost'),laneName=make('span','sp-name lane')
-  laneName.textContent='Each trade'
-  // The full reading of the selected exit, in the one place readings go.
-  const read=document.createElement('div')
-  read.className='sp-read'
-  read.setAttribute('aria-hidden','true')
-  read.innerHTML='<span></span><b></b><strong></strong>'
-  world.append(read)
-  return {tag,group,kinds,knob,costName,laneName,read,relay:[tag,...kinds]}
+  const knob=make('div','sp-knob',false)
+  return {tag,group,kinds,knob,relay:[tag,...kinds]}
 }
 
 const stamp=t=>day(t)+' · '+time(t)
@@ -61,19 +54,44 @@ function words(i){
 }
 
 function write(i){
-  const {tag,read,kinds}=live.targets,w=words(i)
-  const [what,value,money]=read.children
+  const {tag,kinds}=live.targets,w=words(i)
   // The selected exit's group button is ringed, so the lane, the row and its total read as one.
   const key=w?live.now.model.kind[i-1]:null
   for(const node of kinds)node.classList.toggle('sp-here',!!key&&node.dataset.kind===key)
-  if(!w){tag.innerHTML='';what.textContent=value.textContent=money.textContent='';return}
-  // The flag on the hairline carries the result; the reading carries the rest,
-  // in the same three lines as the kit's chip. The ridge and the lane are drawn
-  // at exits, so the reading names the close (the ledger lists the signal time).
-  tag.innerHTML=signed(w.v)
-  what.textContent=w.what;value.textContent=w.value;money.textContent=w.money||''
-  read.dataset.tone=toneOf(w.v)
+  if(!w){tag.innerHTML='';return}
+  // The one reading of the selected exit stands on its hairline: when it
+  // closed, its result and how, its cost and where the run stood. A phone's
+  // flag keeps the result and how it closed; the headline above reads the
+  // run while a finger holds it. The ridge and the lane are drawn at exits,
+  // so the reading names the close (the ledger lists the signal time).
+  tag.innerHTML='<span class="sp-tag-what">'+w.what+'</span><span class="sp-tag-value">'+signed(w.v)+(w.state?'<em>'+w.state.toLowerCase()+'</em>':'')+'</span>'+
+    (w.money?'<span class="sp-tag-money">'+w.money+'</span>':'')
   tag.setAttribute('aria-label','Open exit '+i+': '+[w.what,w.value,w.money].filter(Boolean).join(', '))
+  if(live.following)follow(i)
+}
+
+// While a finger holds the run on a phone, the headline reads where the run
+// stood at that exit: the result after costs, which exit, and the same three
+// terms as the whole history. It returns to the whole history on release.
+function follow(i){
+  const {board,model}=live.now,result=board.querySelector('.sp-result')
+  if(!result||!model.n)return
+  if(!live.saved||live.saved.node!==result)live.saved={node:result,html:result.innerHTML,tone:result.className}
+  const at=runAt(model,i),w=words(i),put=(q,text)=>{const node=result.querySelector(q);if(node&&node.textContent!==text)node.textContent=text}
+  put('.sp-figure strong',multiple(at.net))
+  put('.sp-verdict',w?w.what:'')
+  put('.sp-gross b',multiple(at.gross))
+  put('.sp-spread b',multiple(-at.spread||0))
+  put('.sp-fee b',multiple(-at.charges||0))
+  result.classList.toggle('gain',at.net>0)
+  result.classList.toggle('loss',at.net<0)
+}
+function unfollow(){
+  const saved=live?.saved
+  live.following=false
+  live.now.board.classList.remove('sp-following')
+  if(saved&&saved.node.isConnected){saved.node.innerHTML=saved.html;saved.node.className=saved.tone}
+  live.saved=null
 }
 // The model or the flat chart says which way the tag leans (see leanFor).
 function lean({side,lift}){
@@ -145,8 +163,16 @@ const handlers={
     clearTimeout(live.reading)
     // A phone shows the tag once the trader has picked an exit; the first screen leads with the totals.
     if(on&&!live.touched)touched()
-    if(on)live.world.classList.add('sp-reading')
-    else live.reading=setTimeout(()=>live?.world.classList.remove('sp-reading'),1700)
+    if(on){
+      live.world.classList.add('sp-reading')
+      // A phone's headline reads the held exit; a wide screen's reading stands on the hairline.
+      if(handlers.small(matchMedia(PHONE).matches)&&!live.following){
+        live.following=true
+        live.now.board.classList.add('sp-following')
+        follow(live.now.selected)
+      }
+    }
+    else live.reading=setTimeout(()=>{if(!live)return;live.world.classList.remove('sp-reading');if(live.following)unfollow()},1200)
   },
   // A mouse over the run selects what it points at, as a finger does when it slides.
   hover(p,event){
@@ -183,10 +209,10 @@ const handlers={
     const above=Math.min(bar.top,board.querySelector('.sp-honest').getBoundingClientRect().top)
     // A phone adds the dates and the group row under the lane; a wide screen only the dates.
     const bottom=Math.max(60,base.top+size.height-above+(compact?62:30))
-    // The phone's right margin holds the cost grip and its value, about 70 px.
-    // The drawdown has no grip on the stand, so its wider levels (−10R) get the room.
-    const fall=live.now.model.draw
-    const inset=compact?{top,bottom,left:fall?54:42,right:fall?36:size.width<360?64:72}:{top,bottom,left:Math.max(96,size.width*.07),right:Math.max(250,size.width*.17)}
+    // The levels print on the stand's own left margin and a wide screen's
+    // cost card and exit groups on its right column, so the stand runs close
+    // to the screen's edges. A phone's cost control sits in the bar.
+    const inset=compact?{top,bottom,left:8,right:10}:{top,bottom,left:Math.max(40,size.width*.03),right:Math.max(40,size.width*.03)}
     live.now.band=[top-40,size.height-bottom+40]
     // A phone's group row centres on the screen, not on the stand (whose right margin holds the grip).
     live.world.style.setProperty('--kinds-shift',compact?Math.round((inset.right-inset.left)/2)+'px':'0px')
@@ -249,40 +275,6 @@ function escape(event){
   open.querySelector('summary').focus({preventScroll:true})
 }
 
-// The cost handle on the amber layer: drag down for wider costs (the result
-// after costs sinks), up for narrower. The range input stays the keyboard path.
-function grip(handle){
-  const node=handle?.querySelector('.sp-grip'),input=handle?.querySelector('input[type=range]')
-  if(!node||!input)return
-  let press=null
-  const write=value=>{
-    const min=+input.min,max=+input.max,step=+input.step||.1
-    const text=String(+Math.max(min,Math.min(max,Math.round(value/step)*step)).toFixed(6))
-    if(input.value!==text){input.value=text;input.dispatchEvent(new Event('input',{bubbles:true}))}
-  }
-  node.onpointerdown=event=>{
-    if(event.button>0||!event.isPrimary)return
-    event.preventDefault()
-    press={id:event.pointerId,y:event.clientY,from:+input.value}
-    try{node.setPointerCapture(event.pointerId)}catch{}
-    handle.classList.add('held')
-  }
-  node.onpointermove=event=>{
-    if(!press||event.pointerId!==press.id)return
-    // Two pixels per step: 1 bps every 20 px, measured from where the press began.
-    write(press.from+(event.clientY-press.y)/2*(+input.step||.1))
-  }
-  const up=event=>{
-    if(!press||event.pointerId!==press.id)return
-    const from=press.from
-    press=null
-    handle.classList.remove('held')
-    if(event.type==='pointercancel')write(from)
-    input.dispatchEvent(new Event('change',{bubbles:true}))
-  }
-  node.onpointerup=node.onpointercancel=up
-}
-
 export function signalStage(node,data,openRow,lite,selection){
   const board=node.closest('.sp-stage')
   if(!board)return
@@ -315,13 +307,17 @@ export function signalStage(node,data,openRow,lite,selection){
   board.classList.toggle('sp-empty',!n)
   board.classList.toggle('sp-flat',!host.classList.contains('sp-live'))
   board.classList.toggle('sp-touched',!!live.touched)
+  // A render replaces the headline: a held reading starts again from the whole history.
+  clearTimeout(live.reading);live.following=false;live.saved=null
+  if(!live.narrow){
+    // Crossing the phone width moves the cost control between the stand and the bar.
+    live.narrow=matchMedia(PHONE+','+SIDEWAYS)
+    live.narrow.onchange=()=>{if(live)dock()}
+  }
   dock()
-  grip(board.querySelector('.sp-handle'))
   // A new run (another file, the other chart) starts without a group lit.
   if(fresh)live.focus=null
   marks()
-  // The fee and slippage stratum is named at the run's end; the spread above it carries the handle.
-  targets.costName.textContent=n&&!draw&&model.charges>0?'Fee + slippage '+multiple(-model.charges):''
   scene.focus(live.focus)
   scene.set(model)
   const at=!n?0:known>0?known:!fresh&&keep>0&&keep<=n?keep:n
@@ -348,7 +344,8 @@ function dock(){
   const fresh=slot?.querySelector('.sp-handle')
   if(fresh)for(const old of knob.querySelectorAll('.sp-handle'))old.remove()
   const handle=fresh||knob.querySelector('.sp-handle')
-  const docked=!host.classList.contains('sp-live')||!model.n||model.draw
+  // A phone keeps it in the bar: on the run's end it covered the newest exits where a thumb scrubs.
+  const docked=!host.classList.contains('sp-live')||!model.n||model.draw||!!live.narrow?.matches
   board.classList.toggle('sp-docked',docked)
   if(!handle)return
   const into=docked?slot:knob
@@ -358,6 +355,7 @@ function dock(){
 function gone(){
   const old=live
   live=null
+  if(old){clearTimeout(old.reading);if(old.narrow)old.narrow.onchange=null}
   old?.scene.destroy()
-  old?.world.querySelectorAll('.sp-pin,.sp-kinds,.sp-read').forEach(node=>node.remove())
+  old?.world.querySelectorAll('.sp-pin,.sp-kinds').forEach(node=>node.remove())
 }

@@ -61,9 +61,11 @@ test('the selected tag leans inward near the ends and never covers the cost hand
   // No side fits and there is no handle (the flat chart): the inward side, no lift, no error.
   assert.deepEqual(leanFor(.1,[60,300],null,true,320,0,80),{side:'sp-right',lift:0,top:0})
   // The headline only holds the card down where the card would meet it.
-  const head=(a,b)=>a<500&&b>110?308:156
+  const head=(a,b)=>a<440&&b>110?308:156
   assert.deepEqual(leanFor(1,[726,296],[730,302],false,1024,head),{side:'sp-left',lift:24,top:156})
   assert.equal(leanFor(.3,[400,250],null,false,1024,head).top,308)
+  // A wide screen's cost card reaches down to its break-even line: a reading just under its first row still clears it.
+  assert.notDeepEqual(leanFor(.5,[1000,490],[1000,370],false,1440),{side:'',lift:0,top:0})
 })
 
 test('a trade path is measured in R from its entry, and a missing price draws nothing',()=>{
@@ -198,4 +200,27 @@ test('a long run is drawn whole: the triangle list grows instead of dropping the
   assert.equal(where[7*9],7)
   assert.equal(where[29999*9],29999)
   assert.equal(s.geometry.getAttribute('color').array[29999*9],1)
+})
+
+test('the cost layer splits into spread and fee plus slippage that add up to the costs at every exit',async()=>{
+  const {runAt,costSplit}=await import('../app/signals-shape.js')
+  const points=chartData(ctx,r).points
+  const m=signalModel(points)
+  // The totals the legend prints come from the verified rows and add up to the summary's cost.
+  const split=costSplit(r.rows)
+  assert.ok(split.spread>0&&split.charges>0)
+  assert.ok(Math.abs(split.spread+split.charges-r.summary.cost)<1e-9)
+  // The running reading a held finger shows: before costs less both strata is after costs, at every exit.
+  for(let i=0;i<=m.n;i++){
+    const at=runAt(m,i)
+    assert.ok(Math.abs(at.gross-at.spread-at.charges-at.net)<1e-9,'exit '+i)
+    assert.ok(at.spread>=-1e-12&&at.charges>=-1e-12)
+  }
+  const last=runAt(m,m.n)
+  assert.ok(Math.abs(last.net-r.summary.net)<1e-9&&Math.abs(last.gross-r.summary.gross)<1e-9)
+  assert.ok(Math.abs(last.spread-split.spread)<1e-9&&Math.abs(last.charges-split.charges)<1e-9)
+  // Out of range clamps to the run; the origin is all zero.
+  assert.deepEqual(runAt(m,-3),runAt(m,0))
+  assert.equal(runAt(m,0).net,0)
+  assert.equal(runAt(m,m.n+5).i,m.n)
 })

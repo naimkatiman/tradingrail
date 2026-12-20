@@ -137,8 +137,6 @@ export function signalChart(host,targets,handlers){
       if(small)put(node,w/2,laneLow+28,n>0&&!!r)
       else put(node,right+12,r?stand[j]:0,n>0&&!!r)
     })
-    put(targets.laneName,left-12,rows[0]?.zero??laneTop,false)
-    put(targets.costName,0,0,false)
   }
   const scrub=scrubber(host,{...scrubbing(handlers,()=>data?.n||0,(p,event)=>handlers.hover(p,event),()=>area&&selected?[area.x(selected),area.y(Math.max(0,data.gross[selected],data.net[selected]))-8]:null),
     relay:targets.relay,span:()=>area&&area.n?[area.x(1),area.laneZero,area.x(area.n),area.laneZero]:[0,0,host.clientWidth,0]})
