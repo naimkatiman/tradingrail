@@ -25,9 +25,11 @@ const importTrades = remember => `(async () => {
   input.dispatchEvent(new Event('change', { bubbles: true }))
   form.elements.remember.checked = ${remember}
   await new Promise(r => setTimeout(r, 200))
+  const toast = document.getElementById('toast')
+  toast.textContent = ''
   form.requestSubmit()
-  await new Promise(r => setTimeout(r, 1200))
-  return document.getElementById('toast').textContent
+  for (let i = 0; i < 80 && !/loaded/.test(toast.textContent); i++) await new Promise(r => setTimeout(r, 100))
+  return toast.textContent
 })()`
 
 for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
