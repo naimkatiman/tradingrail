@@ -124,6 +124,8 @@ test('chips claim space in a fixed order: the cursor date first, the equity name
  assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[1].at,[6,9])
  assert.equal(items[3].at,null)
  assert.deepEqual(items[5].sides[0],'left')
+ // The balance name tries places along the balance cord, early in the file first.
+ assert.deepEqual(items[4].ats,[[0,1],[1,1],[2,1],[2,1],[5,1],[6,1]])
  // The name sits halfway up the fall into the worst moment.
  assert.equal(nameAt([0,-1,-2,-4,-3,-1,0],3),2)
 })
