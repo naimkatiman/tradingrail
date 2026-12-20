@@ -1,6 +1,7 @@
 {
   "name": "tradingrail",
-  "version": "1.4.0",
+  "mcpName": "io.github.naimkatiman/tradingrail",
+  "version": "1.5.0",
   "license": "MIT",
   "description": "Local trading research, execution-cost verification, Open Broker Spread Index, CLI and MCP server",
   "homepage": "https://tradingrail.com/",
@@ -42,6 +43,7 @@
     "lib/",
     "data/spread-index/README.md",
     "data/spread-index/SCHEMA.json",
+    "data/spread-index/INDEX.md",
     "docs/methodology.md",
     "LICENSE",
     "README.md"
@@ -54,6 +56,7 @@
     "test": "node --test",
     "audit": "node audit.js",
     "cli": "node bin/tradingrail.js",
-    "mcp": "node mcp.js"
+    "mcp": "node mcp.js",
+    "spread-index": "node scripts/spread-index.js"
   }
 }

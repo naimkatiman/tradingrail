@@ -26,19 +26,25 @@ How to contribute a receipt
 2. Generate a signed, anonymized receipt locally in the browser (`Broker spread check -> Export anonymized spread receipt`) or via CLI:
 
    ```sh
-   npx tradingrail spreads --ticks ticks.csv --broker "Broker Name" --account raw --symbol XAUUSD --offset 120 --receipt > data/spread-index/broker-raw-xauusd-2026-12.json
+   npx -y github:naimkatiman/holygrail spreads --ticks ticks.csv --broker "Broker Name" --account raw --symbol XAUUSD --offset 120 --receipt > data/spread-index/broker-raw-xauusd-2026-12.json
    ```
 
 3. Verify locally before opening a PR:
 
    ```sh
-   npx tradingrail index verify data/spread-index/broker-raw-xauusd-2026-12.json
+   npx -y github:naimkatiman/holygrail index verify data/spread-index/broker-raw-xauusd-2026-12.json
    ```
 
 4. Merge all receipts into a deterministic ranking snapshot:
 
    ```sh
-   npx tradingrail index merge data/spread-index/*.json
+   npx -y github:naimkatiman/holygrail index merge data/spread-index/*.json
    ```
 
-GitHub Actions automatically runs `tradingrail index verify` on every receipt JSON in this directory.
+5. Rebuild the leaderboard in [INDEX.md](INDEX.md) and commit it with your receipt:
+
+   ```sh
+   npm run spread-index
+   ```
+
+GitHub Actions runs `tradingrail index verify` on every receipt JSON in this directory and checks that INDEX.md matches the receipts.

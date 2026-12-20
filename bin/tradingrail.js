@@ -10,6 +10,8 @@ import { report, checkReport } from '../lib/reports.js'
 import { spreadStats } from '../lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex } from '../lib/spread-index.js'
 import { startMcpServer } from '../mcp.js'
+import { formatAuditText, formatAuditMarkdown, formatIndexMarkdown } from '../lib/cli-format.js'
+import { appendFile } from 'node:fs/promises'
 
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 
@@ -20,6 +22,7 @@ Usage:
   tradingrail spreads [options]         Measure observed MT5/tick spreads by UTC hour or emit a signed receipt
   tradingrail index verify <files...>   Verify tradingrail-spread/0.1 receipts
   tradingrail index merge <files...>    Verify and aggregate receipts into the Open Broker Spread Index
+                                        (add --format markdown for a leaderboard table)
   tradingrail records <source> [...]    Verify Clasig or TradeClaw public research records
   tradingrail mcp                       Start the zero-dependency stdio MCP server for AI agents
 
@@ -27,7 +30,9 @@ CI gate options for "tradingrail audit":
   --fail-if-net-lte <R>                 Exit code 3 if after-cost net result <= R
   --fail-if-expectancy-lte <R>          Exit code 3 if net expectancy per signal <= R
   --fail-if-cost-share-gte <pct>        Exit code 3 if modeled costs consume >= pct% of positive gross R
-  --quiet                               Suppress JSON report stdout
+  --quiet                               Suppress report stdout
+  --format <json|text|markdown>         Report output format (default json)
+  --summary <file>                      Also append a Markdown summary (e.g. "$GITHUB_STEP_SUMMARY")
 
 Spread options for "tradingrail spreads":
   --ticks <file>                        Bid/ask tick CSV/TSV export (up to 24 MiB)
@@ -52,7 +57,7 @@ async function readLocalJson(path) {
 function evaluateGates(doc, gates) {
   const failures = []
   const net = doc.view === 'journal' ? doc.results.net : doc.results.summary?.net
-  const expectancy = doc.results.summary?.expectancy
+  const expectancy = doc.results.summary?.expectancy ?? doc.results.summary?.avg
   const gross = doc.results.summary?.gross
   const cost = doc.results.summary?.cost
   if (gates.netLte !== undefined) {
@@ -87,6 +92,7 @@ async function runAudit(args) {
     options: {
       help: { type: 'boolean', short: 'h' },
       quiet: { type: 'boolean', short: 'q' },
+      format: text, summary: text,
       prices: text, signals: text, trades: text, equity: text, view: text, rule: text, symbol: text, demo: text, verify: text,
       offset: text, interval: text, gap: text, delay: text, minutes: text, spread: text, slip: text, fee: text,
       length: text, stopBps: text, reward: text, fraction: text, riskPct: text,
@@ -95,6 +101,8 @@ async function runAudit(args) {
   })
   if (v.help) return console.log(usage)
   if (v.demo && kinds.some(k => v[k])) throw Error('Choose synthetic data or files.')
+  const format = v.format ?? 'json'
+  if (!['json', 'text', 'markdown'].includes(format)) throw Error('Use --format json, text or markdown.')
   const params = {}
   for (const key of numeric) if (v[key] !== undefined) params[key] = number(v[key], key)
   const files = {}
@@ -118,7 +126,12 @@ async function runAudit(args) {
     expectancyLte: params['fail-if-expectancy-lte'],
     costShareGte: params['fail-if-cost-share-gte']
   })
-  if (!v.quiet) console.log(JSON.stringify(doc, null, 2))
+  if (!v.quiet) {
+    if (format === 'text') console.log(formatAuditText(doc, failures))
+    else if (format === 'markdown') console.log(formatAuditMarkdown(doc, failures))
+    else console.log(JSON.stringify(doc, null, 2))
+  }
+  if (v.summary) await appendFile(v.summary, formatAuditMarkdown(doc, failures) + '\n')
   if (failures.length) {
     console.error('CI cost gate failed: ' + failures.join('; '))
     process.exitCode = 3
@@ -170,7 +183,15 @@ async function runSpreads(args) {
 }
 
 async function runIndex(args) {
-  const [action, ...paths] = args
+  const [action, ...rest] = args
+  const paths = []
+  let format = 'json'
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '--format') format = rest[++i]
+    else if (rest[i].startsWith('--format=')) format = rest[i].slice(9)
+    else paths.push(rest[i])
+  }
+  if (!['json', 'markdown'].includes(format)) throw Error('Use --format json or markdown.')
   if (!action || action === '--help' || action === '-h') return console.log(usage)
   if (!['verify', 'merge'].includes(action)) throw Error('Use "tradingrail index verify <files...>" or "tradingrail index merge <files...>".')
   if (!paths.length) throw Error('Supply one or more tradingrail-spread/0.1 JSON receipt files.')
@@ -185,7 +206,7 @@ async function runIndex(args) {
     return
   }
   const index = await aggregateSpreadIndex(docs)
-  console.log(JSON.stringify(index, null, 2))
+  console.log(format === 'markdown' ? formatIndexMarkdown(index).trimEnd() : JSON.stringify(index, null, 2))
 }
 
 function runRecords(args) {

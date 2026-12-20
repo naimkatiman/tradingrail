@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.naimkatiman/tradingrail",
+  "description": "Check trading signals after spread, slippage and fees, and measure real broker spreads. Local only.",
+  "version": "1.5.0",
+  "repository": {
+    "url": "https://github.com/naimkatiman/holygrail",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "tradingrail",
+      "version": "1.5.0",
+      "transport": { "type": "stdio" },
+      "packageArguments": [{ "type": "positional", "value": "mcp" }]
+    }
+  ]
+}

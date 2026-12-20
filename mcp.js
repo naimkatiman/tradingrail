@@ -12,7 +12,7 @@ import { checkArchive, checkCosts } from './lib/records.js'
 import { tradeReview } from './lib/trade-review.js'
 
 const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
-const SUPPORTED_PROTOCOLS = ['2025-03-26', '2024-11-05']
+const SUPPORTED_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 
 async function readLocalText(path) {
   if (typeof path !== 'string' || !path.trim()) throw Error('File path must be a non-empty string.')
@@ -185,7 +185,9 @@ export async function callMcpTool(name, args = {}) {
     const netLte = asFiniteNumber(args.failIfNetLte, 'failIfNetLte')
     const expLte = asFiniteNumber(args.failIfExpectancyLte, 'failIfExpectancyLte')
     if (netLte !== undefined && s.net <= netLte) gateReasons.push(`net ${s.net} <= ${netLte}`)
-    if (expLte !== undefined && s.expectancy <= expLte) gateReasons.push(`expectancy ${s.expectancy} <= ${expLte}`)
+    const expectancy = s.expectancy ?? s.avg
+    if (expLte !== undefined && !Number.isFinite(expectancy)) gateReasons.push('expectancy unavailable for this dataset')
+    else if (expLte !== undefined && expectancy <= expLte) gateReasons.push(`expectancy ${expectancy} <= ${expLte}`)
     return {
       ...doc,
       costSharePct,

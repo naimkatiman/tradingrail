@@ -1,0 +1,108 @@
+name: TradingRail cost gate
+description: Fail CI when a trading strategy or signal feed stops making money after spread, slippage, fees and delay.
+author: naimkatiman
+branding:
+  icon: shield
+  color: green
+inputs:
+  prices:
+    description: Path to OHLC candle or bid/ask tick CSV/TSV in your repo.
+    required: false
+  signals:
+    description: Path to signal CSV or Telegram Desktop JSON export.
+    required: false
+  trades:
+    description: Path to closed-positions CSV or MT5 Positions report (journal view).
+    required: false
+  demo:
+    description: Use a built-in synthetic dataset instead of files (XAUUSD or BTCUSDT). For trying the action.
+    required: false
+  view:
+    description: Report view (signals, lab, journal, risk). Inferred from the files when empty.
+    required: false
+  rule:
+    description: Built-in strategy rule for the lab view (breakout, cross, reversion).
+    required: false
+  symbol:
+    description: Symbol when it is missing from the price file.
+    required: false
+  offset:
+    description: Price file clock offset in minutes east of UTC.
+    required: false
+  spread:
+    description: Round-trip spread in basis points.
+    required: false
+  slip:
+    description: Per-side slippage in basis points.
+    required: false
+  fee:
+    description: Round-trip fee in basis points.
+    required: false
+  delay:
+    description: Entry delay in seconds after each signal.
+    required: false
+  fail-if-net-lte:
+    description: Fail when the after-cost net result in R is at or below this value.
+    required: false
+  fail-if-expectancy-lte:
+    description: Fail when net R per signal is at or below this value.
+    required: false
+  fail-if-cost-share-gte:
+    description: Fail when modeled costs eat at least this percent of gross R.
+    required: false
+outputs:
+  net:
+    description: After-cost net result in R.
+    value: ${{ steps.audit.outputs.net }}
+  gross:
+    description: Gross result in R before costs.
+    value: ${{ steps.audit.outputs.gross }}
+  passed:
+    description: "true when every gate passed."
+    value: ${{ steps.audit.outputs.passed }}
+  report:
+    description: Path to the full JSON report.
+    value: ${{ steps.audit.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - id: audit
+      shell: bash
+      env:
+        TR_PRICES: ${{ inputs.prices }}
+        TR_SIGNALS: ${{ inputs.signals }}
+        TR_TRADES: ${{ inputs.trades }}
+        TR_DEMO: ${{ inputs.demo }}
+        TR_VIEW: ${{ inputs.view }}
+        TR_RULE: ${{ inputs.rule }}
+        TR_SYMBOL: ${{ inputs.symbol }}
+        TR_OFFSET: ${{ inputs.offset }}
+        TR_SPREAD: ${{ inputs.spread }}
+        TR_SLIP: ${{ inputs.slip }}
+        TR_FEE: ${{ inputs.fee }}
+        TR_DELAY: ${{ inputs.delay }}
+        TR_NET: ${{ inputs.fail-if-net-lte }}
+        TR_EXP: ${{ inputs.fail-if-expectancy-lte }}
+        TR_SHARE: ${{ inputs.fail-if-cost-share-gte }}
+      run: |
+        args=(audit)
+        add() { if [ -n "$2" ]; then args+=("$1" "$2"); fi; }
+        add --prices "$TR_PRICES"; add --signals "$TR_SIGNALS"; add --trades "$TR_TRADES"
+        add --demo "$TR_DEMO"; add --view "$TR_VIEW"; add --rule "$TR_RULE"; add --symbol "$TR_SYMBOL"
+        add --offset "$TR_OFFSET"; add --spread "$TR_SPREAD"; add --slip "$TR_SLIP"; add --fee "$TR_FEE"; add --delay "$TR_DELAY"
+        add --fail-if-net-lte "$TR_NET"; add --fail-if-expectancy-lte "$TR_EXP"; add --fail-if-cost-share-gte "$TR_SHARE"
+        report="$RUNNER_TEMP/tradingrail-report.json"
+        summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
+        set +e
+        node "$GITHUB_ACTION_PATH/bin/tradingrail.js" "${args[@]}" --summary "$summary" > "$report"
+        code=$?
+        set -e
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        if [ -s "$report" ]; then
+          node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const s=d.results.summary||{};const net=d.view==="journal"?d.results.net:s.net;console.log("net="+net);console.log("gross="+s.gross)' "$report" >> "$GITHUB_OUTPUT"
+        fi
+        if [ "$code" = 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; else echo "passed=false" >> "$GITHUB_OUTPUT"; fi
+        exit $code

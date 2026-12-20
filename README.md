@@ -26,37 +26,83 @@ Every view opens with a labelled synthetic example first, so you can see what yo
 CLI, CI cost gate & MCP server for AI agents
 --------------------------------------------
 
-TradingRail ships a unified CLI (`bin/tradingrail.js`), programmatic ESM SDK (`index.js`), and zero-dependency stdio Model Context Protocol (MCP) server (`mcp.js`) so quant pipelines and AI trading agents verify strategies after real spread, slippage, and delay before touching capital.
+Find out in one command whether a signal feed still makes money after spread, slippage, fees and delay. Node 22+, zero dependencies, no install, no account, places no orders.
 
-    # Replay signals and fail CI (exit code 3) if net expectancy or R drops below threshold
-    node bin/tradingrail.js audit --demo XAUUSD --fail-if-net-lte 40
-    node bin/tradingrail.js audit --prices quotes.csv --signals ideas.csv --spread 2.0 --slip 0.5 --fail-if-net-lte 0
+    npx -y github:naimkatiman/holygrail audit --demo XAUUSD --format text
 
-    # Measure MT5 tick spreads by UTC hour or export a signed anonymized receipt
-    node bin/tradingrail.js spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --units 100
-    node bin/tradingrail.js spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --broker "Broker Name" --account raw --receipt > receipt.json
+```text
+TradingRail audit · XAUUSD · signals · synthetic data
 
-    # Verify and aggregate community receipts into the Open Broker Spread Index
-    node bin/tradingrail.js index verify data/spread-index/*.json
-    node bin/tradingrail.js index merge data/spread-index/*.json
+  Verdict          PASS
+  Signals scored   126  (win rate 61.1%)
+  Gross result     +57.35 R
+  Modeled costs    -12.60 R  (22.0% of gross)
+  Net after costs  +44.75 R
+  Per signal       +0.355 R
+  Max drawdown     12.30 R
+  Profit factor    2.00
+  Holdout (unseen) +14.78 R over 38 signals
+  Bootstrap 5th pct +24.7% return over 126 signals
+```
 
-Connect any MCP client (Claude Desktop, Claude Code, Codex, Cursor) to run local verification with zero network egress:
+Then point it at your own files:
 
-    {
-      "mcpServers": {
-        "tradingrail": {
-          "command": "node",
-          "args": ["mcp.js"]
-        }
-      }
+    npx -y github:naimkatiman/holygrail audit --prices quotes.csv --signals ideas.csv --spread 2.0 --slip 0.5 --format text
+
+Add `--fail-if-net-lte`, `--fail-if-expectancy-lte` or `--fail-if-cost-share-gte` and the command exits with code 3 when the strategy misses the bar. `--format markdown` prints a table, and `--summary <file>` appends one while stdout stays JSON.
+
+### GitHub Action: stop merging strategies that lose after costs
+
+```yaml
+# .github/workflows/strategy.yml
+on: [push, pull_request]
+jobs:
+  cost-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: naimkatiman/holygrail@main
+        with:
+          prices: data/xauusd-m5.csv
+          signals: signals/latest.csv
+          spread: '2.0'
+          slip: '0.5'
+          fail-if-net-lte: '0'
+```
+
+Every run writes the after-cost table to the job summary and sets the `net`, `gross`, `passed` and `report` outputs. Try it with `demo: XAUUSD` before you have files.
+
+### MCP server for AI trading agents
+
+Give Claude, Cursor or any MCP client a cost check it must pass before it believes a backtest. Everything runs locally with no network calls.
+
+    claude mcp add tradingrail -- npx -y github:naimkatiman/holygrail mcp
+
+Claude Desktop, Cursor and other clients:
+
+```json
+{
+  "mcpServers": {
+    "tradingrail": {
+      "command": "npx",
+      "args": ["-y", "github:naimkatiman/holygrail", "mcp"]
     }
+  }
+}
+```
 
-Exposed MCP tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, and `verify_public_record`.
+Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal` and `verify_public_record`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split and a SHA-256 report digest.
+
+### Measure what your broker actually quoted
+
+    npx -y github:naimkatiman/holygrail spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --units 100
+    npx -y github:naimkatiman/holygrail spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --broker "Broker Name" --account raw --receipt > receipt.json
+    npx -y github:naimkatiman/holygrail index merge data/spread-index/*.json --format markdown
 
 Open Broker Spread Index (`tradingrail-spread/0.1`)
 ---------------------------------------------------
 
-In MT5 Spreads (`Broker spread check -> Export anonymized Open Spread Index receipt`) or via `tradingrail spreads --receipt`, TradingRail computes nearest-rank median, P95, peak, and UTC-hour spreads in basis points, strips all raw ticks, timestamps, units, and account IDs, and signs the canonical summary with SHA-256. See [data/spread-index/README.md](data/spread-index/README.md) and [data/spread-index/SCHEMA.json](data/spread-index/SCHEMA.json) to contribute verified receipts via PR. Rankings sort strictly by ascending tick-weighted `medianBps`, then `p95Bps`.
+In MT5 Spreads (`Broker spread check -> Export anonymized Open Spread Index receipt`) or via `tradingrail spreads --receipt`, TradingRail computes nearest-rank median, P95, peak, and UTC-hour spreads in basis points, strips all raw ticks, timestamps, units, and account IDs, and signs the canonical summary with SHA-256. See the current [leaderboard](data/spread-index/INDEX.md), and read [data/spread-index/README.md](data/spread-index/README.md) and [data/spread-index/SCHEMA.json](data/spread-index/SCHEMA.json) to contribute verified receipts via PR. Rankings sort strictly by ascending tick-weighted `medianBps`, then `p95Bps`.
 
 ![FX exposure with dated ECB reference data](docs/exposure.png)
 
