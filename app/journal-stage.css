@@ -70,7 +70,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 
 /* Labels placed by the model. One look: small dark-ink text; the selected name is the one ink chip. */
 .dna-pin { position:absolute; left:0; top:0; z-index:2; visibility:hidden; white-space:nowrap; will-change:transform }
-.dna-value { padding:1px 4px; border-radius:6px; font-size:13px; line-height:18px; font-weight:650; font-variant-numeric:tabular-nums; background:#f6f7fac4; pointer-events:none }
+.dna-value { padding:1px 4px; border-radius:6px; font-size:13px; line-height:18px; font-weight:650; font-variant-numeric:tabular-nums; background:#f6f7faeb; pointer-events:none }
 .dna-value.now,.dna-value.over { background:#fff; box-shadow:0 3px 10px #131f3824 }
 .dna-value span { color:var(--text-3); font-weight:560 }
 /* Break-even, named on the face under the plinth's top edge. */
