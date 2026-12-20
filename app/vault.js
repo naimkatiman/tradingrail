@@ -164,6 +164,9 @@ export function moment(i,{worst,e,flow,flowSign,last,recovery}){
   return ''
 }
 
+// The recovery chip calls its snapshot what the headline calls it there, the name kept on one line where the chip folds.
+export const recoverChip=(series,e,flow,recovery)=>recoveryWords(series,e,flow).replace(/^Recovered/,moment(e.end,{e,recovery}).replace(/ /g,' '))
+
 export function nameAt(values,worst){
   if(worst==null)return null
   const half=Math.abs(values[worst])/2,n=values.length
@@ -269,7 +272,7 @@ export function connectVault(ctx,r) {
     chips.worst.innerHTML=worst==null?'':'<span>Worst</span><b>'+reading(mode,points[worst],series[worst]).figure+'</b>'
     chips.worst.setAttribute('aria-label',worst==null?'':'Worst, '+reading(mode,points[worst],series[worst]).figure+', '+t(worst))
     chips.recover.hidden=!e
-    chips.recover.innerHTML=e?'<b>'+recoveryWords(series,e,domain.flow)+'</b>':''
+    chips.recover.innerHTML=e?'<b>'+recoverChip(series,e,domain.flow,recovery)+'</b>':''
     const flow=domain.flow
     chips.flow.hidden=flow==null
     chips.flow.innerHTML=flow==null?'':'<span>'+(points[flow].flow>0?'Deposit':'Withdrawal')+'</span><b>'+signed(points[flow].flow)+'</b>'

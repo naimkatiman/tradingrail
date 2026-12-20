@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { extremes, settled, reading, timeAxis, nameAt, detent, moment, sheetRows, counter, cursorTag } from '../app/vault.js'
+import { extremes, settled, reading, timeAxis, nameAt, detent, moment, recoverChip, sheetRows, counter, cursorTag } from '../app/vault.js'
 import { risk } from '../app/portfolio-view.js'
 import { analyze } from '../lib/workspace.js'
 import { bandRuns, edgeRuns, anchored, tagItems, scrubbing } from '../app/risk-flat.js'
@@ -287,6 +287,20 @@ test('the headline names the worst, recovered, deposit and latest snapshots and 
  assert.equal(moment(5,o),'')
  // Beside an open loss, "Recovered" would contradict "below balance": equity is back at its peak, not at the balance.
  assert.equal(moment(20,{...o,recovery:false}),'Back at peak')
+})
+
+test('the recovery chip names its snapshot with the same word as the headline in each measure',()=>{
+ const series=[0,1,2,3].map(i=>({t:i*86400000})),e={peak:0,trough:1,end:3,recovered:3,recovery:2*86400000}
+ // The name never breaks across lines where the phone folds the chip.
+ const plain=s=>s.replace(/ /g,' ')
+ for(const recovery of [false,true]){
+  const word=moment(e.end,{e,recovery})
+  assert.equal(plain(recoverChip(series,e,null,recovery)),word+' in 2 days')
+  assert.ok(recoverChip(series,e,null,recovery).startsWith(word.replace(/ /g,' ')+' '))
+ }
+ assert.equal(plain(recoverChip(series,e,2,false)),'Back at peak in 2 days, cash flows excluded')
+ // A decline still open has no recovery to name.
+ assert.equal(recoverChip(series,{...e,recovered:null},null,false),'Not recovered after 2 days')
 })
 
 const page=rows=>{
