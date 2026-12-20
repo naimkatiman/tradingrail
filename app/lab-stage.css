@@ -86,6 +86,12 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 /* The what-if line: the difference from the costs in use, as printed, and Use. */
 .lab-what { display:flex; align-items:center; gap:8px; white-space:nowrap; height:36px; margin-top:8px; font-size:14px; font-weight:600; color:#3a4763; font-variant-numeric:tabular-nums }
 .lab-what:not(.on) { visibility:hidden }
+/* A wide screen sets the what-if line at the right end of the headline, level
+   with the sentence, so the room above the map is used and the map sits higher. */
+@media screen and (min-width:1000px) {
+  .lab-result { display:grid; grid-template-columns:minmax(0,auto) minmax(0,1fr); align-items:end; column-gap:48px }
+  .lab-what { justify-self:start; margin:0 0 1px }
+}
 .lab-what .lab-if { padding:3px 10px; border-radius:999px; background:#1a45cc14; color:#1a45cc; font-size:13px; font-weight:680 }
 .lab-what>b { font-size:15px; font-weight:720 }
 .lab-what>b[data-tone=gain] { color:#1c7559 }

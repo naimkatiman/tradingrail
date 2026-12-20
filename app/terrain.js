@@ -366,8 +366,9 @@ function model(host,targets,handlers){
     }
     avoid=[result,bar,button].filter(Boolean)
     // The what-if line keeps its room in the headline. While it is empty the
-    // labels may use that room, so the break-even tag sits close under the words.
-    quiet=result&&line?{...result,h:Math.max(0,line.y-result.y)}:null
+    // labels may use that room, so the break-even tag sits close under the words:
+    // the headline without it is the number and the sentence alone.
+    quiet=line?near(targets.result?.querySelector('.lab-read')):null
     box=null
     labels.reset()
     const below=Math.min(...[bar,button].filter(r=>r&&r.y>size.height*.5).map(r=>r.y),size.height)
@@ -377,7 +378,9 @@ function model(host,targets,handlers){
     // stays under the headline and a pin at the longest delay never covers words.
     // Under the base: the caret, the cost numbers and the axis name.
     if(phone(size))return {top:top-6,bottom:size.height-below+62,left:16,right:48}
-    return {top:top-36,bottom:size.height-below+70,left:Math.max(96,size.width*.07),right:Math.max(110,size.width*.08)}
+    // A wide screen sets the what-if line beside the sentence, so no empty line
+    // under the words is left for the box to reach into.
+    return {top:top+4,bottom:size.height-below+70,left:Math.max(96,size.width*.07),right:Math.max(110,size.width*.08)}
   }
   // Host px of a map point. 'top' is on the ground; 'front' is the foot of
   // the base under the front edge, the cost axis; 'foot' is where the front
