@@ -58,6 +58,8 @@ export function labelLayer(){
       const item=items.find(i=>i.node===node)
       return item&&item.shown?{x:item.x,y:item.y,w:item.w,h:item.h}:null
     },
+    // A label's measured width in px (0 before it is measured).
+    width(node){return items.find(i=>i.node===node)?.w??0},
     clear(){items.length=0}
   }
 }

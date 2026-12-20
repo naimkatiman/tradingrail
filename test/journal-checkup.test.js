@@ -42,15 +42,21 @@ test('each tray row ends at its total, also when the smallest trades share a til
   const t=tray(split,wide,size,.1)
   close(t.ends.win-t.start,total*t.per,1e-6)
   close(t.ends.loss-t.start,85*t.per,1e-6)
-  // Trades too short to touch are fine ribs at their true length, never picked.
-  const ribs=t.tiles.filter(tile=>tile.fine)
-  assert.ok(ribs.length>0&&ribs.every(tile=>tile.at<0))
-  const r=rows(size),rib=ribs.find(tile=>tile.row===1)
+  // Trades too short to see share one paler tile at their summed length, never picked:
+  // a comb of hairline ribs would shimmer and read as noise.
+  const rest=t.tiles.filter(tile=>tile.fine)
+  assert.ok(rest.length>0&&rest.every(tile=>tile.at<0))
+  for(const row of [1,-1])assert.ok(t.tiles.filter(tile=>tile.row===row&&tile.fine).length<=1,'one merged tile per row')
+  const r=rows(size),rib=rest.find(tile=>tile.row===1)
   assert.equal(tileAt(t,(rib.x0+rib.x1)/2,r.win),-1)
   for(const tile of t.tiles.filter(tile=>tile.at>=0))assert.ok(Math.abs(tile.v)*t.per>=.1)
-  // A row holds at most 90 tiles: the smallest trades past that share the last rib.
-  assert.equal(t.tiles.filter(tile=>tile.row===1).length,90)
+  // A row holds at most 90 tiles: the smallest trades past that share the last one.
+  assert.ok(tray(split,wide,size,0,90).tiles.filter(tile=>tile.row===1).length<=90)
   assert.equal(tray(split,wide,size,0,200).tiles.filter(tile=>tile.row===1).length,120)
+  // Room kept past the rows for their totals shortens the longer row, never past half the tray.
+  const kept=tray(split,slim,measure({up:1,down:1},slim,4),0,90,2)
+  assert.ok(Math.max(kept.ends.win,kept.ends.loss)<=kept.end-2+1e-9)
+  assert.ok(Math.max(kept.ends.win,kept.ends.loss)-kept.start>=(kept.end-kept.start)*.5-1e-9)
 })
 
 test('the longer row takes the tray share from its left edge, the shorter one the same scale',()=>{
@@ -376,22 +382,36 @@ test('labels keep a clear space from their neighbours, not a hairline',()=>{
   assert.ok(layer.box(b).y+18<=layer.box(a).y,'four pixels apart is a clash: the second steps up')
 })
 
-test('the value axis names round levels only; break-even has its own label on the face',async()=>{
-  const {axisSpec}=await import('../app/journal-flat.js')
+test('the value scale names round levels only, in the same label layer as the values; break-even has its own name',async()=>{
+  const {levelMarks}=await import('../app/journal-flat.js')
   const {side}=await import('../app/journal-layout.js')
   const data={values:[-8,-79,216,219,180,80],level:{up:219,down:79}},size=measure(data.level,wide,6)
   for(const narrow of [false,true]){
-    const spec=axisSpec(data,size,narrow?slim:wide,narrow)
-    assert.equal(spec.value.format(0),'')
-    assert.equal(spec.value.format(200),'+200')
+    const marks=levelMarks(data,size,narrow?slim:wide,narrow)
+    assert.ok(marks.every(m=>m.v!==0),'zero is not a level label')
+    assert.deepEqual(marks.filter(m=>m.v>0).map(m=>m.text),['+100','+200'])
+    for(const m of marks)close(m.at[1],m.v*size.scale)
   }
   // On a desk the levels end at the plinth's right end, inside it, on their lines.
-  const desk=axisSpec(data,size,wide,false)
-  assert.equal(desk.value.side,'left')
-  assert.ok(desk.value.at(100)[0]<side(wide))
-  // In the hand a level the first bar would cover is left unnamed.
-  const tall=axisSpec({values:[210,-79,216,219,180,80],level:{up:219,down:79}},measure({up:219,down:79},slim,6),slim,true)
-  assert.equal(tall.value.format(100),'')
+  const desk=levelMarks(data,size,wide,false)
+  assert.ok(desk.every(m=>m.side==='left'&&m.at[0]<side(wide)))
+  // In the hand a level the first bar would stand in front of is left unnamed.
+  const tall=levelMarks({values:[210,-79,216,219,180,80],level:{up:219,down:79}},measure({up:219,down:79},slim,6),slim,true)
+  assert.equal(tall.length,0)
+  // No level is named above the tallest gain's own height.
+  assert.ok(desk.every(m=>m.v*size.scale<=size.high+1e-9))
+})
+
+test('on a desk a level line starts at the first bar that reaches it, so no line runs behind the headline',async()=>{
+  const {ruleSpans}=await import('../app/journal-flat.js')
+  const {side}=await import('../app/journal-layout.js')
+  const data={values:[-8,-79,216,219,180,80],level:{up:219,down:79}},size=measure(data.level,wide,6),list=slots(6,wide)
+  const desk=ruleSpans(data,size,wide)
+  assert.deepEqual(desk.map(r=>Math.round(r.y/size.scale)),[100,200])
+  // Both levels are first reached by 08-12, the third slot: the lines start just before it.
+  for(const r of desk){assert.ok(r.x0<list[2].x-list[2].w/2&&r.x0>list[1].x+list[1].w/2);close(r.x1,side(wide))}
+  // In the hand the levels are named at the left end, so their lines run the full width.
+  for(const r of ruleSpans(data,measure(data.level,slim,6),slim))close(r.x0,-side(slim))
 })
 
 test('small fixes: one position is singular, a zero drawdown is not red, the example says it is an example',()=>{

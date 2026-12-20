@@ -1,9 +1,8 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, daylight, materials, corners, blocks, ground } from './clay-world.js'
 import { labelLayer } from './journal-labels.js'
-import { flatChart, phone, claims, clearance, scrubbing, wire, axisSpec, TILE } from './journal-flat.js'
+import { flatChart, phone, claims, clearance, scrubbing, wire, levelMarks, writeLevels, keepOf, ruleSpans, TILE } from './journal-flat.js'
 import { FRONT, BACK, FACE, LIP, ROW, CHANNEL, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, pockets, roofOf, baseOf, ROOM } from './journal-layout.js'
-import { levels } from '../lib/levels.js'
 import { BoxGeometry, Mesh, Group, ExtrudeGeometry, Shape, SpotLight, Color, MeshBasicMaterial } from '../lib/three.js'
 
 // One Checkup lens as a clay model (see journal-layout.js for where things
@@ -76,8 +75,8 @@ function model(host,targets,handlers){
   tiny||=corners(2)
   const layer=labelLayer()
   // The scene as the labels see it: animated bars, the tray, the selection.
-  const state={data:null,form:null,size:null,n:0,bars:[],tray:null,pit:1,pockets:[],selected:-1,hovered:null,pinned:-1,grow:1,unit:40,known:i=>state.data?.values[i]!==null}
-  let stage=null,goal=[],born=0,blocksDue=true,laid=null,held=false,flat=false,chart=null,body=[],cut='',set=null,room=null,extra=0,light=0,axes=null,rules=null,spoken=''
+  const state={data:null,form:null,size:null,n:0,bars:[],tray:null,pit:1,pockets:[],marks:[],selected:-1,hovered:null,pinned:-1,grow:1,unit:40,px:0,known:i=>state.data?.values[i]!==null}
+  let stage=null,goal=[],born=0,blocksDue=true,laid=null,held=false,flat=false,chart=null,body=[],cut='',set=null,room=null,extra=0,light=0,rules=null,spoken=''
   // Gains stand in clay and cast on the plinth top. Losses hang in their
   // wells and cast nothing, so no shadow on the face can be read as a second block.
   const bars=blocks(fine,8),hangs=blocks(fine,8),strip=blocks(tiny,180)
@@ -128,19 +127,20 @@ function model(host,targets,handlers){
     set=ground(stage,{boxes:[[-s,bottom(state.size),BACK,s,0,FRONT]],depth:.34})
     set.floor.frustumCulled=set.shadow.frustumCulled=false
   }
-  // Faint level lines at the round gain levels the axis names.
+  // Faint level lines at the round gain levels the scale names (see ruleSpans).
   function ruled(){
     if(rules){root.remove(rules);rules.userData.geometry.dispose();rules=null}
     const {data,size,form}=state
     if(!data||!size||!data.level.up)return
-    const s=side(form),list=levels(-data.level.down,data.level.up,form.narrow?3:5).filter(v=>v>0&&v*size.scale<=size.high+1e-6)
+    const list=ruleSpans(data,size,form)
     if(!list.length)return
-    const geometry=new BoxGeometry(s*2,1.4/state.unit,.004)
+    const geometry=new BoxGeometry(1,1.4/state.unit,.004)
     rules=new Group()
     rules.userData.geometry=geometry
-    for(const v of list){
+    for(const r of list){
       const line=new Mesh(geometry,rule)
-      line.position.set(0,v*size.scale,BACK-.03)
+      line.scale.x=r.x1-r.x0
+      line.position.set((r.x0+r.x1)/2,r.y,BACK-.03)
       line.frustumCulled=false
       rules.add(line)
     }
@@ -164,7 +164,8 @@ function model(host,targets,handlers){
       plan()
       reform()
       ruled()
-      axes?.set(axisSpec(state.data,size,next,next.narrow||room.aside))
+      state.marks=levelMarks(state.data,size,next,next.narrow||room.aside)
+      if(writeLevels(targets.levels,state.marks))layer.measure()
     }
     layer.claim(room.keep)
     const s=side(next),floor=state.size?bottom(state.size):-3
@@ -183,7 +184,7 @@ function model(host,targets,handlers){
       return {x:s.x,w:v===null?0:s.w,h:tall(v,size),lift:now?.2:over?.08:0,r:base.r*glow,g:base.g*glow,b:base.b*glow}
     })
     state.n=list.length
-    state.tray=state.selected>=0&&state.selected<list.length?tray(data.splits[state.selected],form,size,TILE/state.unit):null
+    state.tray=state.selected>=0&&state.selected<list.length?tray(data.splits[state.selected],form,size,TILE/state.unit,90,keepOf(layer,targets,state.px||state.unit)):null
   }
   function rebuild(){
     // Only what moved is written and uploaded again.
@@ -251,6 +252,16 @@ function model(host,targets,handlers){
     rebuild()
     return moving
   }
+  // The real screen px per model unit at the front, once the camera is fit:
+  // label room past a tray row is held in px. Projection only, no layout read.
+  const p0=[0,0],p1=[0,0]
+  function scaled(){
+    if(stage.exploring)return
+    const a=stage.project(0,0,FRONT,p0),b=a&&stage.project(1,0,FRONT,p1)
+    if(!b)return
+    const px=Math.abs(p1[0]-p0[0])
+    if(px>0&&Math.abs(px-state.px)>state.px*.03){state.px=px;if(state.tray){plan();stage.invalidate()}}
+  }
   // A ray onto the model's front: a trade tile, a bucket, or nothing.
   function find(ray){
     const d=ray.direction,o=ray.origin
@@ -301,7 +312,7 @@ function model(host,targets,handlers){
       },relay:targets.names},
       // Explore comes after the bar in the tab order, as it sits to its right.
       explore:{before:host.parentElement.querySelector('.dna-sheet'),frame:host.parentElement},
-      drawn(){if(state.data)layer.place(stage.project,stage.width,stage.height)},
+      drawn(){if(state.data){scaled();layer.place(stage.project,stage.width,stage.height)}},
       lost(){fallback()},
       restored(){if(flat)revive()}
     })
@@ -310,14 +321,12 @@ function model(host,targets,handlers){
     stage.own(rule)
     stage.add(root,beam,beam.target)
     stage.animate(step)
-    axes=stage.axes()
     host.classList.add('dna-live')
     return true
   }
   function fallback(){
     flat=true
     host.classList.remove('dna-live')
-    axes=null
     set?.release();set=null
     chart=flatChart(host,targets,handlers)
     if(state.data){chart.set(state.data);chart.point(state.selected);chart.pick(state.pinned);chart.room(extra)}
@@ -350,11 +359,13 @@ function model(host,targets,handlers){
       if(state.selected>=next.values.length)state.selected=-1
       state.size=gauge({width:stage.width,height:stage.height}).size
       if(first)born=performance.now()
+      // Labels are measured first: a tray row keeps room for its total.
+      state.marks=levelMarks(next,state.size,state.form,state.form.narrow||room?.aside)
+      writeLevels(targets.levels,state.marks)
+      layer.measure()
       plan()
       reform()
       ruled()
-      axes?.set(axisSpec(next,state.size,state.form,state.form.narrow||room?.aside))
-      layer.measure()
       stage.refit(!first)
       stage.invalidate()
     },
@@ -386,6 +397,8 @@ function model(host,targets,handlers){
     measure(fit=false){
       if(flat){chart.measure();return}
       layer.measure()
+      // A tray row keeps room past its end for its total, now measured.
+      if(state.tray)plan()
       if(fit)stage.refit()
       else stage.invalidate()
     },
@@ -412,7 +425,7 @@ function model(host,targets,handlers){
 }
 
 // data: {key, values:(number|null)[], splits:{up,upAt,down,downAt}[], level:{up,down}, worst}
-// targets: {values, names, totals, zero, worst, tag, pin, readout, bar, head, explore()}
+// targets: {values, names, totals, zero, levels, worst, tag, pin, readout, bar, head, explore()}
 // handlers: select(i), tile(rank, open), preview(hit), read(), press(event), quiet(on), current(), count(), label()
 export function journalScene(host,lite,targets,handlers){
   return lite?flatChart(host,targets,handlers):model(host,targets,handlers)

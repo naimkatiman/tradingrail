@@ -85,6 +85,7 @@ export function reviewPanel(switches){
     ${each(()=>'<span class="dna-pin dna-value"></span>')}
     <span class="dna-pin dna-zero">0 break-even</span>
     <span class="dna-pin dna-total"></span><span class="dna-pin dna-total"></span>
+    ${Array.from({length:5},()=>'<span class="dna-pin dna-level"></span>').join('')}
     ${Array.from({length:3},()=>'<span class="dna-pin dna-worst"></span>').join('')}
     <span class="dna-pin dna-tag"></span>
   </div>
@@ -170,7 +171,7 @@ export function connectReview(ctx,r,save){
   let group,indices=[],pinned=-1,hovered=-1
   const get=s=>root.querySelector(s)
   const all=s=>Array.from(root.querySelectorAll(s))
-  const tabs=all('[data-lens]'),names=all('.dna-name'),values=all('.dna-value'),totals=all('.dna-total'),zero=get('.dna-zero')
+  const tabs=all('[data-lens]'),names=all('.dna-name'),values=all('.dna-value'),totals=all('.dna-total'),levels=all('.dna-level'),zero=get('.dna-zero')
   const tag=get('.dna-pins .dna-tag'),worst=all('.dna-worst'),trade=get('.dna-trade'),readout=get('.dna-readout'),said=get('.dna-said'),summary=get('.dna-summary'),drawer=get('#dna-drawer')
   const figure=get('.dna-figure'),back=get('.dna-back')
   const list=get('.dna-list'),pages=get('.dna-pages'),download=get('.dna-save')
@@ -229,7 +230,7 @@ export function connectReview(ctx,r,save){
     tag.classList.add('on')
     scene.measure()
   }
-  const scene=journalScene(get('.dna-scene'),ctx.lite,{values,names,totals,zero,worst,tag,pin:trade,readout,bar:get('.dna-bar'),head:get('.journal-modes'),
+  const scene=journalScene(get('.dna-scene'),ctx.lite,{values,names,totals,zero,levels,worst,tag,pin:trade,readout,bar:get('.dna-bar'),head:get('.journal-modes'),
     explore:()=>root.querySelector('.stage-explore')},{
     select(i){if(state.group[state.lens]!==i)choose(i)},
     tile(k,open){

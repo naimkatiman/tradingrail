@@ -101,12 +101,14 @@ export function rows(size){
 // largest first. The longer row takes form.tray of the tray, both rows start
 // at its left edge, so their ends compare the bucket's gains with its losses.
 // Each tile spans its share of the row; the gap between tiles is carved out
-// of the tiles, so a row always ends exactly at its total. A trade too short
-// to touch (under least model units) is drawn as a fine rib at its true
-// length, never picked (at -1): the sheet lists it. Past most tiles in a row
-// the smallest trades share one last rib, so the row still ends at its total.
-export function tray(split,form,size,least=0,most=90){
-  const r=rows(size),start=-form.length/2+.14,reach=(form.length-.28)*form.tray
+// of the tiles, so a row always ends exactly at its total. Trades too short
+// to touch (under least model units) share one paler tile at their summed
+// length, never picked (at -1): the sheet lists them. Past most tiles in a
+// row the smallest share it too, so the row still ends at its total.
+export function tray(split,form,size,least=0,most=90,keep=0){
+  const r=rows(size),start=-form.length/2+.14,span=form.length-.28
+  // keep: model units held free past the longer row for its total, never more than half.
+  const reach=Math.max(span*.5,Math.min(span*form.tray,span-keep))
   const sum=list=>list.reduce((a,b)=>a+Math.abs(b),0)
   const longest=split?Math.max(sum(split.up),sum(split.down)):0
   const per=longest>0?reach/longest:0
@@ -114,21 +116,17 @@ export function tray(split,form,size,least=0,most=90){
   const lay=(list,at,row,y)=>{
     let x=start
     const put=(v,rank,fine)=>{
-      const len=Math.abs(v)*per,cut=fine?Math.min(.012,len*.25):Math.min(.028,len*.3)
+      const len=Math.abs(v)*per,cut=Math.min(.028,len*.3)
       tiles.push({x0:x+cut/2,x1:Math.max(x+cut/2+.006,x+len-cut/2),y,row,v,at:fine?-1:rank,fine})
       x+=len
     }
-    // Largest first: every trade from the first too-short one on is a rib.
+    // Largest first: every trade from the first too-short one on joins one
+    // paler tile at their summed length, as do the smallest past most tiles.
     let shown=list.findIndex(v=>Math.abs(v)*per<least)
     if(shown<0)shown=list.length
-    shown=Math.min(shown,most)
+    if(shown+(shown<list.length?1:0)>most)shown=most-1
     for(let k=0;k<shown;k++)put(list[k],at[k],false)
-    const ribs=list.slice(shown),room=most-shown
-    if(ribs.length<=room)for(const v of ribs)put(v,-1,true)
-    else{
-      for(const v of ribs.slice(0,room-1))put(v,-1,true)
-      put(ribs.slice(room-1).reduce((a,b)=>a+b,0),-1,true)
-    }
+    if(shown<list.length)put(list.slice(shown).reduce((a,b)=>a+b,0),-1,true)
     return x
   }
   if(split){

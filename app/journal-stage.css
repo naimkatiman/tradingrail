@@ -25,6 +25,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-frame { fill:#f7f8fb; stroke:#d5dbe7 }
 .dna-channel { fill:#dfe4ee }
 .dna-pocket { fill:#dde2ec; stroke:#cbd2df }
+.dna-rule { stroke:#c3cad8; stroke-width:1.4 }
 .dna-col { transition:fill .16s }
 /* Every bucket solid at its true value; the others rest a shade lighter than the chosen one. */
 .dna-col.gain { fill:#4d9c82 }
@@ -57,6 +58,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-line { margin-top:8px; max-width:380px; font-size:16px; line-height:1.4; color:var(--text-2); font-weight:480 }
 .dna-line b { color:var(--ink); font-weight:650 }
 .dna-line span { color:var(--ink); font-weight:600; white-space:nowrap }
+.dna-line b.tone { white-space:nowrap }
 .dna-line i { display:inline-block; font-style:normal; font-size:12px; line-height:18px; font-weight:640; letter-spacing:.01em; color:#6b4210; background:#f6e7c8; border-radius:999px; padding:1px 8px; vertical-align:1px }
 /* The account's own result under the finding, and the way back when the selection left it. One row, always reserved. */
 .dna-probe { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; min-height:32px; margin-top:6px !important; font-size:var(--fs-secondary,13px); color:var(--text-3); font-variant-numeric:tabular-nums }
@@ -79,7 +81,9 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 /* The trades that prove the bucket, named on their tiles in a white chip so the amount reads on any tile. */
 .dna-worst { padding:0 5px; border-radius:5px; font-size:12px; line-height:17px; font-weight:680; font-variant-numeric:tabular-nums; background:#fffffff0; box-shadow:0 1px 2px #131f382e; pointer-events:none }
 .dna-worst .tone::before { display:none }
-.dna-scene .stage-axis span:empty { display:none }
+/* The scale's round levels, on their faint lines behind the gains. */
+.dna-level { padding:1px 5px; border-radius:6px; background:#ffffffc4; font-size:12px; line-height:16px; font-weight:620; color:var(--text-2); font-variant-numeric:tabular-nums; pointer-events:none }
+.dna-level:empty { display:none }
 .dna-name { display:flex; align-items:center; justify-content:center; min-width:52px; min-height:28px; padding:0 10px; border-radius:999px; font-size:13px; font-weight:620; color:var(--text-2); font-variant-numeric:tabular-nums; z-index:3 }
 .dna-name::after { content:""; position:absolute; inset:-8px -2px }
 .dna-name:hover { color:var(--ink); background:#ffffffc8 }
@@ -187,6 +191,10 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
   .dna-readout { top:calc(var(--top-h) + 44px + var(--lead)); max-width:34% }
   .dna-figure strong { font-size:min(40px,calc(34vw / var(--chars,6) / .58)) }
   .dna-value .tone::before { display:none }
+  /* Six names share a short plinth: each fits its own slot. */
+  .dna-name { min-width:0; min-height:24px; padding:0 4px; font-size:12px }
+  .dna-value { padding:1px 2px; font-size:12px; line-height:16px }
+  .dna-total,.dna-zero { font-size:12px; line-height:16px }
   .dna-line { font-size:14px }
   /* The bar starts under the headline; Explore waits round at the far end, clear of it. */
   .dna-bar { padding:4px; left:var(--gutter); translate:none; max-width:calc(100% - 2 * var(--gutter) - 56px) }
