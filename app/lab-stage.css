@@ -1,5 +1,6 @@
 /* Strategy Lab: the cost map is the screen. The headline reads the marker,
-   one bar holds the delay, the sheet and Use; the checks follow below. The
+   its what-if line holds Use, one bar holds the sheet and the two cost
+   steppers; the checks follow below. The
    shell places the top bar, the title, the dock and the footer. */
 /* Before the modules run the content is empty; it holds a screen's height so
    the footer is never painted at the top and then pushed away (a layout
@@ -48,7 +49,6 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-l { position:absolute; left:0; top:0; box-sizing:border-box; white-space:nowrap; text-align:center; font-variant-numeric:tabular-nums; will-change:transform }
 .lab-l-tick { height:16px; line-height:16px; padding:0 3px; font-size:13px; font-weight:640; color:#26324d }
 .lab-l-name { height:16px; line-height:16px; padding:0 4px; font-size:13px; font-weight:620; color:#3a4763; letter-spacing:.01em }
-.lab-l-chip { height:22px; line-height:22px; padding:0 8px; border-radius:11px; font-size:13px; font-weight:680; color:#fff; background:#1a45cc; box-shadow:0 3px 10px #1a45cc40 }
 .lab-l-side { height:24px; line-height:22px; padding:0 9px; border-radius:12px; font-size:13px; font-weight:640; background:#ffffffeb; border:1px solid #fff; box-shadow:0 2px 8px #1b2a4a1f }
 .lab-l-side[data-tone=gain] { color:#1c7559 }
 .lab-l-side[data-tone=loss] { color:#a83d27 }
@@ -60,7 +60,6 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-l-hover { height:24px; line-height:22px; padding:0 9px; border-radius:8px; font-size:13px; font-weight:650; color:#131f38; background:#fff; border:1px solid #fff; box-shadow:0 6px 18px #1b2a4a2e }
 .lab-big .lab-l-tick { height:18px; line-height:18px; padding:0 4px; font-size:14px }
 .lab-big .lab-l-name { height:18px; line-height:18px; padding:0 5px; font-size:14px }
-.lab-big .lab-l-chip { height:26px; line-height:26px; padding:0 10px; border-radius:13px; font-size:15px }
 .lab-big .lab-l-side,.lab-big .lab-l-hover { height:28px; line-height:26px; padding:0 11px; border-radius:14px; font-size:15px }
 .lab-big .lab-l-hover { border-radius:9px }
 .lab-big .lab-l-line { height:28px; line-height:28px; padding:0 11px; border-radius:14px; font-size:15px }
@@ -109,7 +108,7 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-note { display:inline-block; margin-top:8px!important; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:620; color:#7a4e0c; background:#faf1da }
 .lab-note[hidden] { display:none }
 
-/* One bar: the strategy sheet, the entry delay and Use. */
+/* One bar: the strategy sheet, the spread and the entry delay. */
 .lab-bar { position:absolute; z-index:4; left:50%; bottom:28px; translate:calc(-50% - var(--lab-bar-shift,0px)) 0; display:flex; align-items:center; gap:6px; padding:6px; border-radius:999px;
   background:#ffffffe6; border:1px solid #fff; -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25); box-shadow:var(--clay-shadow,0 8px 24px #1b2a4a26) }
 .lab-rules { display:flex; align-items:center; gap:9px; min-height:44px; max-width:260px; padding:0 16px 0 12px; border-radius:999px; font-size:14px; font-weight:600; color:#3a4763; white-space:nowrap }

@@ -1,5 +1,5 @@
 // Labels on the cost map: the numbered ticks of both axes and their names,
-// the result levels on the wall, the marker's own values on each axis, the
+// the result levels on the wall, the marker's caret and delay tick, the
 // break-even line, the two sides of it, the costs in use and the hovered
 // point. The model and the flat board both describe where things are in host
 // pixels and call place() once per drawn frame. Text is measured with canvas
@@ -25,8 +25,8 @@ export function mapLabels(host){
   // Type per kind: [weight, size px, horizontal padding, height]. One scale:
   // ticks, names and levels share the small size, tags the next one up.
   // A wide map takes a size up so its labels keep their weight beside it.
-  const small={tick:[640,13,3,16],name:[620,13,4,16],level:[640,13,4,16],caret:[400,13,6,9],chip:[680,13,8,22],side:[640,13,9,24],line:[680,13,9,24],ghost:[640,13,7,22],hover:[650,13,9,24],span:[680,13,8,22]}
-  const large={tick:[640,14,4,18],name:[620,14,5,18],level:[640,14,4,18],caret:[400,14,7,10],chip:[680,15,10,26],side:[640,15,11,28],line:[680,15,11,28],ghost:[640,14,8,24],hover:[650,15,11,28],span:[680,14,9,24]}
+  const small={tick:[640,13,3,16],name:[620,13,4,16],level:[640,13,4,16],caret:[400,13,6,9],side:[640,13,9,24],line:[680,13,9,24],ghost:[640,13,7,22],hover:[650,13,9,24],span:[680,13,8,22]}
+  const large={tick:[640,14,4,18],name:[620,14,5,18],level:[640,14,4,18],caret:[400,14,7,10],side:[640,15,11,28],line:[680,15,11,28],ghost:[640,14,8,24],hover:[650,15,11,28],span:[680,14,9,24]}
   let kinds=small
   const items=new Map()
   let lastPath='',lastMarks='',lastRoom='',lastPast='',lastPin=''
@@ -93,7 +93,7 @@ export function mapLabels(host){
         if(l.keep){x=Math.max(EDGE,Math.min(width-EDGE-w,x));y=Math.max(EDGE,Math.min(height-EDGE-h,y))}
         const b={x,y,w,h}
         if(x<EDGE||y<EDGE||x+w>width-EDGE||y+h>height-EDGE)continue
-        // A soft box (the pin) gives way to the labels that must stay: the marker chips.
+        // A soft box (the pin) gives way to the labels that must stay: the caret and the axis names.
         if(placed.some(p=>hits(b,p)&&!(p.soft&&l.keep)))continue
         if(l.clear&&lines.some(s=>crosses(b,s)))continue
         box=b
