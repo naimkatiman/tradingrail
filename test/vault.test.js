@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { extremes, settled, reading, timeAxis, nameAt, detent, moment, recoverChip, sheetRows, counter, cursorTag } from '../app/vault.js'
 import { risk } from '../app/portfolio-view.js'
 import { analyze } from '../lib/workspace.js'
@@ -335,6 +336,14 @@ test('a measure that prints as zero carries no sign and no gain or loss colour, 
  assert.equal(rows.dd,'0.0%')
  const deep=sheetRows({t:0,balance:10000,equity:8000,flow:-50},{dd:.2})
  assert.deepEqual([deep.float,deep.share,deep.dd,deep.flow],['-2,000.00','-20.0%','-20.0%','-50.00'])
+})
+
+test('helpers CopyRisk adds to the file it shares with TraderDNA carry a risk prefix, so the two never declare one name',()=>{
+ const src=readFileSync(new URL('../app/portfolio-view.js',import.meta.url),'utf8')
+ // The signed formatters predate the split and are already on both sides.
+ const shared=new Set(['signedAt','signedAmount','signedShare'])
+ const names=[...src.matchAll(/^(?:const|let|function) (\w+)/gm)].map(m=>m[1]).filter(name=>!shared.has(name))
+ assert.deepEqual(names.filter(name=>!/^risk[A-Z]/.test(name)),[])
 })
 
 test('a wiped-out account prints no equity change, as the scorecard does, never a zero return',()=>{
