@@ -4,7 +4,7 @@ import { labelLayer } from './reference-labels.js'
 import { flatChart, frameOf, roomOf, scrubbing, pct, AIR } from './reference-flat.js'
 import { sizes, field, modeOf, frame, calendar, clay, ranked, flatBox, wellsOf } from './reference-parts.js'
 import { levels } from '../lib/levels.js'
-import { BoxGeometry, Mesh, MeshStandardMaterial, SpotLight, Color, FrontSide } from '../lib/three.js'
+import { BoxGeometry, Mesh, MeshStandardMaterial, SpotLight, Color, FrontSide, CanvasTexture, SRGBColorSpace } from '../lib/three.js'
 
 // The exposure history in relief on a thin porcelain plate, seen straight
 // on through a very long lens, so the face is flat and equal values look
@@ -54,7 +54,7 @@ function model(host,targets,handlers){
   const rod=new Mesh(unit,line),column=new Mesh(unit,halo),rankColumn=new Mesh(unit,halo)
   const beam=new SpotLight('#fff1dc',0,0,.05,1,0)
   const spot=[0,0]
-  let stage=null,d=null,built=[],set=null,axes=null,inset=null,pad=0
+  let stage=null,d=null,built=[],floors=[],set=null,axes=null,inset=null,pad=0
   let data=null,now=[],line_=[],order=[],rankOf=[],slots=0,selected=-1,hovered=-1,born=0,flat=false,chart=null
   let lo=-.01,hi=.01,level=0,levelGoal=0,grabbed=false,press=1
   const shown=()=>hovered>=0?hovered:selected
@@ -62,12 +62,35 @@ function model(host,targets,handlers){
   // The two wells as [left, bottom, right, top], each with its own scale.
   const wells=()=>wellsOf(d)
 
+  // The light a pressed-in floor loses under its walls: a soft band under the
+  // top wall, less beside the left, a trace at the right and the foot. Sized
+  // in screen px for the well it lines, so every well reads equally deep.
+  function occlusion([a,y0,b,y1]){
+    const w=(b-a)*d.k,h=(y1-y0)*d.k,c=document.createElement('canvas')
+    c.width=Math.min(1024,Math.max(16,Math.round(w)));c.height=Math.min(1024,Math.max(16,Math.round(h)))
+    const g=c.getContext('2d'),sx=c.width/w,sy=c.height/h
+    g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height)
+    const band=(x0,y0_,x1,y1_,dark)=>{
+      const grad=g.createLinearGradient(x0,y0_,x1,y1_)
+      grad.addColorStop(0,'rgba(48,58,82,'+dark+')');grad.addColorStop(1,'rgba(48,58,82,0)')
+      g.fillStyle=grad;g.fillRect(0,0,c.width,c.height)
+    }
+    band(0,0,0,18*sy,.3)
+    band(0,0,10*sx,0,.16)
+    band(c.width,0,c.width-6*sx,0,.08)
+    band(0,c.height,0,c.height-5*sy,.05)
+    const map=new CanvasTexture(c)
+    map.colorSpace=SRGBColorSpace
+    return map
+  }
   // Static set: rebuilt only when the plate's proportions change.
   function build(){
     for(const item of built){stage.scene.remove(item);item.geometry.dispose()}
+    for(const m of floors){m.map?.dispose();m.dispose()}
     set?.release()
     const f=frame(d)
-    const solid=[new Mesh(f.plate,tile),...f.wells.map(g=>new Mesh(g,back))]
+    floors=wells().map(r=>{const m=back.clone();m.map=occlusion(r);return m})
+    const solid=[new Mesh(f.plate,tile),...f.wells.map((g,k)=>new Mesh(g,floors[k]))]
     // The plate casts its shadow on the floor. The well floors take the
     // bars' short contact shadows, which tie each bar to the plate.
     solid[0].castShadow=true;solid[0].receiveShadow=false
@@ -304,7 +327,8 @@ function model(host,targets,handlers){
     set?.release()
     set=null
     for(const item of built)item.geometry.dispose()
-    built=[]
+    for(const m of floors){m.map?.dispose();m.dispose()}
+    built=[];floors=[]
   }
   // The context came back. The slider stays focused across the swap.
   function revive(){
