@@ -6,7 +6,7 @@ on:
   push:
     branches: ['ui/**']
   pull_request:
-    paths: ['app/**', 'index.html', 'online/**', 'offline.js', 'scripts/ui-shots.sh']
+    paths: ['app/**', 'lib/**', 'index.html', 'online/**', 'offline.js', 'scripts/**']
 
 permissions:
   contents: write
@@ -21,6 +21,13 @@ jobs:
           node-version: '22'
       - run: npm run build
       - run: scripts/ui-shots.sh shots
+      - name: Browser checks
+        id: e2e
+        continue-on-error: true
+        run: |
+          (node serve.js > /tmp/serve.log 2>&1 &)
+          sleep 1
+          node scripts/e2e.mjs "$(command -v google-chrome)" shots
       - uses: actions/upload-artifact@v4
         with:
           name: ui-shots
@@ -37,3 +44,6 @@ jobs:
           printf 'Screenshots of %s at %s\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > README.md
           git add -A && git commit -qm "UI screenshots of $GITHUB_SHA"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ui-shots
+      - name: Fail if a browser check failed
+        if: steps.e2e.outcome == 'failure'
+        run: exit 1

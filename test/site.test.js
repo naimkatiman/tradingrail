@@ -22,7 +22,9 @@ test('portable build embeds the same modules and license with no external connec
     assert.match(name,/^hg\/(lib|app)\/[a-z-]+\.js$/)
     const body=Buffer.from(String(url).split(',')[1],'base64').toString('utf8')
     for (const [,ref] of body.matchAll(/^import .* from '([^']+)'/gm)) assert.ok(imports[ref],ref)
-    assert.doesNotMatch(body,/src="\.\/|href="\.\/|\bfetch\s*\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB/)
+    assert.doesNotMatch(body,/src="\.\/|href="\.\/|\bfetch\s*\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage/)
+    // Only the opt-in memory module may use on-device storage, and only IndexedDB.
+    if (name!=='hg/app/memory.js') assert.doesNotMatch(body,/indexedDB/,name)
   }
   const main=await readFile('index.html','utf8')
   assert.match(main,/connect-src 'none'/)

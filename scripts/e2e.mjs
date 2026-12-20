@@ -1,0 +1,64 @@
+// Browser checks for flows that unit tests cannot reach. Run with the local
+// server on 127.0.0.1:4173: node scripts/e2e.mjs <chrome> <outdir>
+import { writeFileSync, mkdirSync } from 'node:fs'
+import { launch } from './cdp.mjs'
+import { template } from '../lib/examples.js'
+
+const [chrome, out = 'shots'] = process.argv.slice(2)
+mkdirSync(out, { recursive: true })
+const url = 'http://127.0.0.1:4173/'
+const results = []
+const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' · ' + detail : '')) }
+
+const heading = `document.querySelector('#topbar')?.innerText ?? ''`
+// Opens the import form, attaches the trades template and submits it.
+const importTrades = remember => `(async () => {
+  document.querySelector('[data-action="import"]').click()
+  await new Promise(r => setTimeout(r, 400))
+  const form = document.getElementById('import-form')
+  form.querySelector('#use-case').value = 'journal'
+  form.querySelector('#use-case').dispatchEvent(new Event('change', { bubbles: true }))
+  const dt = new DataTransfer()
+  dt.items.add(new File([${JSON.stringify(template('trades'))}], 'my-trades.csv', { type: 'text/csv' }))
+  const input = document.getElementById('file-trades')
+  input.files = dt.files
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+  form.elements.remember.checked = ${remember}
+  await new Promise(r => setTimeout(r, 200))
+  form.requestSubmit()
+  await new Promise(r => setTimeout(r, 1200))
+  return document.getElementById('toast').textContent
+})()`
+
+for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
+  const b = await launch({ chrome, width, height, port: 9333 + width })
+  try {
+    await b.goto(url)
+    const toastOn = await b.evaluate(importTrades(true))
+    check(`${tag}: import with remember`, /Remembered on this device/.test(toastOn), toastOn)
+    const firstBar = await b.evaluate(heading)
+    await b.reload()
+    await b.until(`!/Synthetic/.test(${heading})`)
+    const afterReload = await b.evaluate(heading)
+    const reopened = await b.evaluate(`document.getElementById('toast').textContent`)
+    check(`${tag}: reload reopens the files`, /Reopened your files/.test(reopened), reopened + ' · ' + afterReload.replace(/\s+/g, ' ').slice(0, 80))
+    check(`${tag}: same view after reload`, afterReload === firstBar)
+    writeFileSync(`${out}/e2e-${tag}-reopened.png`, await b.shot())
+    // Clear data forgets the files.
+    await b.evaluate(`(async()=>{document.querySelector('button[data-action="clear"]').click();await new Promise(r=>setTimeout(r,400));document.querySelector('[data-action="confirm-clear"]').click();await new Promise(r=>setTimeout(r,800))})()`)
+    await b.reload()
+    await b.wait(1200)
+    check(`${tag}: clear data forgets the files`, /Synthetic/.test(await b.evaluate(heading)))
+    // Importing without remember stores nothing.
+    await b.evaluate(importTrades(false))
+    await b.reload()
+    await b.wait(1200)
+    check(`${tag}: unticked import is not kept`, /Synthetic/.test(await b.evaluate(heading)))
+    check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
+  } catch (err) {
+    check(`${tag}: run`, false, err.message)
+    writeFileSync(`${out}/e2e-${tag}-failure.png`, await b.shot().catch(() => Buffer.alloc(0)))
+  } finally { b.close() }
+}
+writeFileSync(`${out}/e2e.json`, JSON.stringify(results, null, 2))
+if (results.some(r => !r.ok)) process.exit(1)

@@ -658,3 +658,6 @@ dialog .dialog-body>a,.dialog-body details>a { display:inline-flex; align-items:
   th { position:static }
   .connections,#tools,#toast { display:none }
 }
+.remember-line { display:flex; align-items:flex-start; gap:8px; margin:0 0 8px; font-size:14px; color:var(--ink-2); line-height:1.35; cursor:pointer }
+.remember-line input { margin:2px 0 0; width:18px; height:18px; flex:none; accent-color:var(--cobalt) }
+.remember-line input:focus-visible { outline:2px solid var(--cobalt); outline-offset:2px }
