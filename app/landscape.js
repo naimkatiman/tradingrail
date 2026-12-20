@@ -3,8 +3,9 @@ import { terrainScene } from './terrain.js'
 import { relief, shore, exitOf, bandStep, delayUnit } from './lab-relief.js'
 import { reader, verdict, costText, delayText, quantize } from './lab-reading.js'
 import { levelsOf } from './lab-labels.js'
+import { KEY_STEP } from './lab-gesture.js'
 import { strategyControls } from './proof-view.js'
-import { multiple, escape, icon, date } from './ui.js'
+import { multiple, amount, escape, icon, date } from './ui.js'
 
 // The cost map: how much spread (or slippage) and entry delay the strategy
 // absorbs before it stops making money. Every point of the map replays all
@@ -16,8 +17,7 @@ import { multiple, escape, icon, date } from './ui.js'
 let memo=null,leave=null,sheetOpen=false,jump=''
 const glyph={
   minus:'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12"/></svg>',
-  plus:'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg>',
-  check:'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+  plus:'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg>'
 }
 function scenarios(ctx,r){
   const {spread,slip,delay,...fixed}=r.settings
@@ -59,22 +59,31 @@ export function mountLandscape(ctx,r,apply){
   const kept=ctx.scenarioIndex
   const mark=kept&&kept.key===key&&Number.isFinite(kept.cost)?{cost:kept.cost,delay:kept.delay}:{...use}
   const rule=document.getElementById('rule')?.selectedOptions[0]?.textContent||''
+  // In visual order, top to bottom: the reading and its what-if with Use, the
+  // map, then the bar with a stepper for each cost axis.
   root.innerHTML=`<section class="lab-stage${ctx.lite?' lab-plain':''}">
-    <div class="lab-scene" id="lab-probe" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"><svg class="lab-board" width="100%" height="100%" aria-hidden="true"></svg></div>
-    <div class="lab-result" role="status" aria-live="polite" aria-atomic="true">
-      <p class="lab-figure"><strong id="lab-avg" class="tone"></strong><b>R <span>per signal</span></b></p>
-      <p class="lab-say" id="lab-say"></p>
-      <p class="lab-what" id="lab-what"><span>what if</span><b id="lab-base"></b></p>
-      <p class="lab-note" id="lab-note" hidden></p>
+    <div class="lab-result">
+      <div class="lab-read" role="status" aria-live="polite" aria-atomic="true">
+        <p class="lab-figure"><strong id="lab-avg" class="tone"></strong><b>R <span>per signal</span></b></p>
+        <p class="lab-say" id="lab-say"></p>
+        <p class="lab-spoken" id="lab-spoken"></p>
+        <p class="lab-note" id="lab-note" hidden></p>
+      </div>
+      <div class="lab-what" id="lab-what"><span class="lab-if">what if</span><b id="lab-diff" class="tone" aria-hidden="true"></b><span class="lab-vs" aria-hidden="true">vs <b id="lab-base"></b> in use</span><button class="lab-apply" id="lab-apply" type="button"><span>Use</span>${icon('arrow',17)}</button></div>
     </div>
+    <div class="lab-scene" id="lab-probe" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"><svg class="lab-board" width="100%" height="100%" aria-hidden="true"></svg></div>
     <div class="lab-bar">
       <button class="lab-rules" id="lab-rules" type="button" aria-expanded="false" aria-controls="lab-sheet" aria-label="Strategy, data and how this map works">${icon('settings',20)}<span>${escape(rule||'Strategy')}</span></button>
+      <div class="lab-step" role="group" aria-label="${axis==='spread'?'Spread cost':'Slippage'}">
+        <button type="button" id="lab-cost-down" aria-label="Less ${noun}">${glyph.minus}</button>
+        <p class="lab-wait"><span>${noun}</span><b id="lab-cost"></b></p>
+        <button type="button" id="lab-cost-up" aria-label="More ${noun}">${glyph.plus}</button>
+      </div>
       <div class="lab-step" role="group" aria-label="Entry delay">
         <button type="button" id="lab-wait-down" aria-label="Shorter entry delay">${glyph.minus}</button>
         <p class="lab-wait"><span>delay</span><b id="lab-wait"></b></p>
         <button type="button" id="lab-wait-up" aria-label="Longer entry delay">${glyph.plus}</button>
       </div>
-      <button class="lab-apply" id="lab-apply" type="button"></button>
     </div>
     <div class="lab-scrim" hidden></div>
     <div class="lab-sheet" id="lab-sheet" role="group" aria-label="Strategy and data" hidden>
@@ -87,22 +96,23 @@ export function mountLandscape(ctx,r,apply){
       </div>
       <p class="lab-facts">${r.inputs.length} signals, ${r.rows.length} candidates on ${feed}<span>${date(bars[0].t)} to ${date(bars.at(-1).t)} · UTC</span></p>
       <details><summary>How this map works</summary>
-        <p>Each point replays every signal at one ${noun} and one entry delay. Height and colour are the average result per signal in R, where 1R is the planned risk of one trade. The map is filled with water up to break-even: dry green ground made money, terracotta ground under the water lost it, and the shoreline is break-even. The front wall is the cut at no delay, numbered in R. The thin lines are steps of ${multiple(bandStep(Math.max(0,field.high)-Math.min(0,field.low)),false)}.</p>
-        <p>The marker is the costs being tested. Its result is an exact replay, not a blend of the points around it. Use copies its ${noun} and delay into the results below. Fills are modeled from quotes; broker fills are unverified. Tuning costs or rules after seeing a result makes it exploratory.</p>
+        <p>Each point replays every signal at one ${noun} and one entry delay. Height and colour are the average result per signal in R, where 1R is the planned risk of one trade. Green ground made money, terracotta ground lost it, and the white line between them is break-even. The front wall is the cut at no delay, numbered in R. The thin lines are steps of ${multiple(bandStep(Math.max(0,field.high)-Math.min(0,field.low)),false)}.</p>
+        <p>The marker is the costs being tested. Its result is an exact replay, not a blend of the points around it. Each limit in the sentence is measured along one axis through the marker, with the other cost held. Use copies its ${noun} and delay into the results below. Fills are modeled from quotes; broker fills are unverified. Tuning costs or rules after seeing a result makes it exploratory.</p>
       </details>
     </div>
   </section>`
   const q=s=>root.querySelector(s)
   const board=q('.lab-stage'),host=q('.lab-scene'),result=q('.lab-result'),sheet=q('#lab-sheet'),scrim=q('.lab-scrim')
-  const commit=q('#lab-apply'),down=q('#lab-wait-down'),up=q('#lab-wait-up'),rules=q('#lab-rules')
+  const commit=q('#lab-apply'),down=q('#lab-wait-down'),up=q('#lab-wait-up'),less=q('#lab-cost-down'),more=q('#lab-cost-up'),rules=q('#lab-rules'),live=q('.lab-read')
   const u=cost=>Math.min(cols-1,Math.max(0,cost/colStep)),v=delay=>Math.min(rows-1,Math.max(0,delay/rowStep))
   const row=()=>{const k=grid.rows.indexOf(mark.delay);return k>=0?k:Math.round(v(mark.delay))}
   const levels=levelsOf(field.low,field.high,multiple)
   let scrubbing=false,hover=null,scene=null,limit=null
-  const names=[(axis==='spread'?'spread cost':'slippage')+' (bps)','entry delay ('+wait+')']
-  const short=[(axis==='spread'?'spread':'slippage')+' (bps)','delay ('+wait+')']
+  const name=axis==='spread'?'spread':'slippage'
+  const names=[name+' (bps)','delay ('+wait+')'],short=[name,'delay']
   const delays=grid.rows.map(n=>wait==='min'?n/60:n)
-  const markText=()=>({cost:costText(mark.cost)+(mark.cost>most?' (off map)':''),tick:costText(mark.cost).slice(0,-4)+(mark.cost>most?' (off map)':''),delay:delayText(mark.delay)+(mark.delay>grid.rows.at(-1)?' (off map)':'')})
+  // The break-even line, coarse, for the tags to keep off.
+  const line=shore(field,2,0)
 
   // The headline is the exact result at the marker, the sentence the limits
   // through it: the cost at which its delay stops making money, and the
@@ -119,34 +129,38 @@ export function mountLandscape(ctx,r,apply){
     result.dataset.tone=s.tone
     limit=s.cost
     q('#lab-say').textContent=s.say
-    // A marker away from the costs in use is a what-if, and says so beside the
-    // result in use. Its line keeps its room when empty, so the map below is
-    // fitted once and nothing moves when it appears.
-    const what=q('#lab-what')
-    what.classList.toggle('on',!(s.here||s.base==null))
-    q('#lab-base').textContent=s.base==null?'':'in use '+multiple(s.base)
+    // A marker away from the costs in use is a what-if: the difference from
+    // the result in use, as printed, and Use beside it. Its line keeps its
+    // room when empty, so the map below is fitted once and nothing moves.
+    const what=q('#lab-what'),diff=q('#lab-diff'),on=!(s.here||s.base==null)
+    what.classList.toggle('on',on)
+    const sign=s.diff==null?'flat':s.diff>0?'gain':s.diff<0?'loss':'flat'
+    diff.textContent=s.diff==null?'':s.diff===0?amount(0)+'R':multiple(s.diff)
+    diff.dataset.tone=sign
+    q('#lab-base').textContent=s.base==null?'':multiple(s.base)
+    q('#lab-spoken').textContent=on&&s.diff!=null?'What if: '+(s.diff===0?'the same as':multiple(s.diff)+' against')+' '+multiple(s.base)+' in use.':''
     const note=q('#lab-note'),few=s.n>0&&s.n<30
     note.hidden=!few
     note.textContent=few?'Small sample: '+s.n+' scored signals':''
-    q('#lab-wait').textContent=delayText(mark.delay)
+    q('#lab-wait').innerHTML=parts(delayText(mark.delay))
+    q('#lab-cost').innerHTML=parts(costText(mark.cost))
     const j=row()
     down.setAttribute('aria-disabled',String(j<=0&&mark.delay<=grid.rows[0]))
     up.setAttribute('aria-disabled',String(j>=rows-1))
-    const here=s.here
-    commit.setAttribute('aria-disabled',String(here||!scored))
-    commit.classList.toggle('held',here)
-    commit.innerHTML=here?glyph.check+'<span>In use</span>':'<span>Use</span>'+icon('arrow',17)
-    commit.setAttribute('aria-label',here?'These costs are in use':'Use '+costText(mark.cost)+' '+noun+' and '+delayText(mark.delay)+' delay in the results below')
+    less.setAttribute('aria-disabled',String(mark.cost<=0))
+    more.setAttribute('aria-disabled',String(mark.cost>=most))
+    commit.setAttribute('aria-disabled',String(!on||!scored))
+    commit.setAttribute('aria-label','Use '+costText(mark.cost)+' '+noun+' and '+delayText(mark.delay)+' delay in the results below')
     ctx.scenarioIndex={key,cost:mark.cost,delay:mark.delay}
     const bead=limit.state==='cross'?u((limit.last+limit.first)/2):null
     const c=s.spans.cost,d=s.spans.delay
     const spans={cost:c&&{a:u(c.from),b:u(c.to),text:c.text,tone:c.tone},delay:d&&{a:v(d.from),b:v(d.to),text:d.text,tone:d.tone}}
     scene?.mark({u:u(mark.cost),v:v(mark.delay)})
-    scene?.show({bead,spans,ghost:here?null:{u:u(use.cost),v:v(use.delay)},text:words()})
+    scene?.show({bead,spans,ghost:s.here?null:{u:u(use.cost),v:v(use.delay)},text:words()})
     if(full&&!scrubbing)scene?.sync?.()
   }
   function words(){
-    return {cols,rows,columns:grid.columns,delays,names,short,mark:markText(),exit,everywhere,levels,
+    return {cols,rows,columns:grid.columns,delays,names,short,exit,everywhere,levels,zero:line,
       hover:hover?{text:hover.text,tone:hover.tone}:null}
   }
   function pick(cost,delay,full){
@@ -163,14 +177,15 @@ export function mountLandscape(ctx,r,apply){
     cost:()=>Math.min(most,mark.cost),
     pickCost(cost){pick(cost,mark.delay,!scrubbing)},
     pickGrid(pu,pv){pick(pu*colStep,pv==null?mark.delay:grid.rows[Math.round(pv)],!scrubbing)},
-    quiet(on){result.setAttribute('aria-live',on?'off':'polite')},
+    quiet(on){live.setAttribute('aria-live',on?'off':'polite')},
     grip(on){scrubbing=on;scene?.grip(on);if(on)preview(null)},
     settle(){refresh(true)},
-    // The finger-held chip reads the same verdict as the headline.
+    // The finger-held chip reads the same verdict as the headline, in two
+    // short lines, so it covers as little of the map as it can.
     read(){
       const s=said||verdict(read,grid,mark,use,{noun})
-      return {what:costText(mark.cost)+' '+noun+' · '+delayText(mark.delay)+' delay',value:s.avg==null?'No scored signals':multiple(s.avg)+' per signal',
-        money:s.here?'in use':s.diff==null?'':multiple(s.diff)+' vs in use',sign:s.avg==null?0:s.avg}
+      return {what:costText(mark.cost)+' · '+delayText(mark.delay),value:s.avg==null?'No scored signals':multiple(s.avg),
+        money:'',sign:s.avg==null?0:s.avg}
     },
     preview
   }
@@ -193,8 +208,15 @@ export function mountLandscape(ctx,r,apply){
     const j=row(),next=Math.min(rows-1,Math.max(0,(grid.rows.includes(mark.delay)?j:d>0?Math.floor(v(mark.delay)):Math.ceil(v(mark.delay)))+d))
     if(grid.rows[next]!==mark.delay){preview(null);pick(mark.cost,grid.rows[next],true)}
   }
+  // Spread steps to the next half bps, as the arrow keys on the map do; the marker keeps its delay.
+  const stepCost=d=>{
+    const half=Math.round(mark.cost/KEY_STEP*1e6)/1e6,next=(d>0?Math.floor(half)+1:Math.ceil(half)-1)*KEY_STEP
+    preview(null);pick(next,mark.delay,true)
+  }
   down.onclick=()=>stepDelay(-1)
   up.onclick=()=>stepDelay(1)
+  less.onclick=()=>stepCost(-1)
+  more.onclick=()=>stepCost(1)
   const take=from=>{if(commit.getAttribute('aria-disabled')!=='true')apply({...r.settings,[axis]:mark.cost,delay:mark.delay},from)}
   commit.onclick=()=>take('lab-apply')
   // On the map: up and down step the delay, Enter uses the marked costs.
@@ -234,6 +256,12 @@ export function mountLandscape(ctx,r,apply){
   if(sheetOpen)open(true,false)
   if(jump){reach(jump);jump=''}
   leave=()=>{scene.destroy();scene=null}
+}
+
+// A stepper's value as number and unit, so a narrow bar can set one over the other.
+function parts(text){
+  const at=text.indexOf(' ')
+  return '<span>'+escape(text.slice(0,at))+'</span> <small>'+escape(text.slice(at+1))+'</small>'
 }
 
 function reach(target){

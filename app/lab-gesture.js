@@ -14,7 +14,7 @@ export const KEY_STEP=.5
 // and the safe box are read once each time it appears, then the kit's own
 // chipAt() gives the place on every frame, so no frame reads layout.
 export function heldChip(host){
-  const box={x:0,y:0,w:0,h:0,soft:true},doc=host.ownerDocument
+  const box={x:0,y:0,w:0,h:0,soft:false},doc=host.ownerDocument
   let seen=null,chip=null
   return {
     at(fx,fy){

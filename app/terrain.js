@@ -1,23 +1,22 @@
 import { createStage, ease } from './stage-kit.js'
 import { phone, daylight, materials, ground, ClayMaterial } from './clay-world.js'
-import { BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, SphereGeometry, CylinderGeometry, PlaneGeometry, Color, Vector2, Raycaster, DoubleSide } from '../lib/three.js'
+import { BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, SphereGeometry, CylinderGeometry, Color, Vector2, Raycaster, DoubleSide } from '../lib/three.js'
 import { slab } from './lab-ticks.js'
 import { flatBoard } from './lab-flat.js'
 import { mapLabels, mapSpec } from './lab-labels.js'
 import { markScrub, heldChip } from './lab-gesture.js'
 
-// The cost map as a clay relief in a porcelain tray, filled with still water
-// up to break-even. Spread cost runs left to right, entry delay from the
-// front (none) to the back, and height is the average result per signal in R
-// on one linear scale. Ground that rises out of the water makes money; ground
-// under it loses money, and the shore is the break-even line. The front wall
-// is the cut through the map at no delay, with its result levels engraved
-// and numbered. The marker is the costs being tested: a cobalt pin whose row
-// and column are drawn on the surface and down the walls to the numbered
-// ticks. Text states every value; this places it.
+// The cost map as a clay relief on a porcelain base. Spread cost runs left
+// to right, entry delay from the front (none) to the back, and height is the
+// average result per signal in R on one linear scale. Green ground makes
+// money, terracotta ground loses it, and the white line between them is
+// break-even. The front wall is the cut through the map at no delay, its
+// result levels engraved and numbered beside it. The marker is the costs
+// being tested: a cobalt pin whose row and column are drawn on the surface
+// and down the walls to the axes. Text states every value; this places it.
 const S=10,SINK=.16,THICK=.3,PIN=.62
 // Footprint, height of the whole result span and camera tilt per screen.
-const frame=small=>small?{W:7.2,D:12,rim:.3,span:2.8,tilt:.8,turn:0,pin:1.3}:{W:13,D:8.2,rim:.36,span:3,tilt:.54,turn:0,pin:1.4}
+const frame=small=>small?{W:7.2,D:12,rim:.3,span:2.8,tilt:.8,turn:0,pin:1.3}:{W:13,D:8.2,rim:.36,span:3,tilt:.66,turn:0,pin:1.4}
 const hex=value=>new Color(value)
 
 // Matte clay whose colour is the result: pale near zero, deeper with size,
@@ -28,8 +27,10 @@ class ReliefMaterial extends ClayMaterial{
   constructor(parameters){
     super(parameters)
     this.relief={reliefHigh:{value:1},reliefLow:{value:-1},levelStep:{value:.1},markAt:{value:new Vector2(-9,-9)},reliefGrow:{value:0},
-      gainPale:{value:hex('#cfe6da')},gainMid:{value:hex('#58a688')},gainDeep:{value:hex('#2a6c56')},
-      lossPale:{value:hex('#ecc3ae')},lossMid:{value:hex('#cd8565')},lossDeep:{value:hex('#963b2c')},
+      // Both sides start saturated at zero, so the break-even line meets a
+      // clear green on one side and a clear terracotta on the other.
+      gainPale:{value:hex('#9dd0b6')},gainMid:{value:hex('#4f9e80')},gainDeep:{value:hex('#23614c')},
+      lossPale:{value:hex('#eaa78a')},lossMid:{value:hex('#cc7253')},lossDeep:{value:hex('#923828')},
       inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')},noneColor:{value:hex('#c9ced8')}}
   }
   onBeforeCompile(shader){
@@ -68,23 +69,21 @@ diffuseColor.rgb=rTone*mix(1.,vShade,reliefGrow);`).replace('#include <emissivem
 
 // The walls of the relief: plain pale clay with a thin groove at zero all
 // round, tinted toward gain between zero and the surface, and the marker's
-// row and column running down them to the ticks.
+// row and column running down them to the axes.
 class WallMaterial extends MeshStandardMaterial{
   constructor(parameters){
     super(parameters)
-    this.wall={wallScale:{value:1},wallHigh:{value:1},wallLevel:{value:1},gainTint:{value:hex("#58a688")},waterTone:{value:hex('#a9c9e2')},markX:{value:-99},markZ:{value:-99},inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')}}
+    this.wall={wallScale:{value:1},wallHigh:{value:1},wallLevel:{value:1},gainTint:{value:hex("#4f9e80")},markX:{value:-99},markZ:{value:-99},inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')}}
   }
   onBeforeCompile(shader){
     Object.assign(shader.uniforms,this.wall)
     shader.vertexShader='attribute float side,top;\nvarying vec3 vWall;\nvarying float vSide,vTop;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWall=(modelMatrix*vec4(transformed,1.)).xyz;vSide=side;vTop=top;')
-    shader.fragmentShader='varying vec3 vWall;\nvarying float vSide,vTop;\nuniform float markX,markZ,wallScale,wallHigh,wallLevel;\nuniform vec3 inkColor,glazeColor,gainTint,waterTone;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    shader.fragmentShader='varying vec3 vWall;\nvarying float vSide,vTop;\nuniform float markX,markZ,wallScale,wallHigh,wallLevel;\nuniform vec3 inkColor,glazeColor,gainTint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 float wy=vWall.y;
 float wr=wy/wallScale;
-// The cut through dry ground is tinted like the ground it belongs to, deeper with height.
+// The cut through ground that makes money is tinted like it, deeper with height.
 vec3 wTone=mix(diffuseColor.rgb,gainTint,step(0.,wy)*step(wy,vTop)*(.32+.42*clamp(wr/max(wallHigh,1e-4),0.,1.)));
-// Above losing ground the cut is water, up to break-even.
-wTone=mix(wTone,waterTone,step(vTop,wy)*step(wy,0.)*.85);
-// Engraved result levels, numbered beside the wall, and the waterline at zero.
+// Engraved result levels, numbered beside the wall, and the groove at zero.
 float wq=wy/wallLevel,ww=max(fwidth(wq),1e-4);
 wTone=mix(wTone,inkColor,.16*step(wy,vTop+.001)*(1.-smoothstep(.4,1.2,abs(fract(wq+.5)-.5)/ww)));
 wTone=mix(wTone,inkColor,.6*(1.-smoothstep(.6,1.4,abs(wy)/max(fwidth(wy),1e-6))));
@@ -96,24 +95,18 @@ diffuseColor.rgb=wTone;`)
 }
 
 function model(host,targets,handlers){
-  const {glaze,porcelain,line,sheet}=materials()
+  const {glaze,porcelain,line}=materials()
   const surface=new ReliefMaterial({roughness:.48,metalness:0})
   const walls=new WallMaterial({color:'#eceef3',roughness:.74,metalness:0,side:DoubleSide})
   const veil=new MeshStandardMaterial({color:'#ffffff',roughness:.4,metalness:0,transparent:true,opacity:.86})
-  // Still water up to break-even: a pale film that veils the ground losing
-  // money, lit at its edge where it meets the tray and the shore.
-  const water=sheet.clone()
-  water.color.set('#b8d2e8');water.opacity=.42;water.roughness=.1;water.envMapIntensity=.8
-  water.rimColor='#f4f8fb';water.rimStrength=.5
   const labels=mapLabels(host)
-  const body=new BufferGeometry(),sides=new BufferGeometry(),lake=new PlaneGeometry(1,1).rotateX(-Math.PI/2)
+  const body=new BufferGeometry(),sides=new BufferGeometry()
   const stem=new CylinderGeometry(.034,.034,1,12),head=new SphereGeometry(.16,32,20),bead=new SphereGeometry(.1,20,14),cap=new CylinderGeometry(.15,.15,.07,32),dot=new SphereGeometry(.06,16,12)
   stem.translate(0,.5,0)
   const meshes={
     body:new Mesh(body,surface),sides:new Mesh(sides,walls),
     stem:new Mesh(stem,glaze),head:new Mesh(head,glaze),bead:new Mesh(bead,line),
-    ghostStem:new Mesh(stem,line),ghost:new Mesh(cap,porcelain),hover:new Mesh(dot,veil),
-    lake:new Mesh(lake,water)
+    ghostStem:new Mesh(stem,line),ghost:new Mesh(cap,porcelain),hover:new Mesh(dot,veil)
   }
   // No shadow falls on the relief or the pins: a cast shadow across the surface
   // would read as a region of the data, and the pin's lay beside it as a dark
@@ -121,7 +114,6 @@ function model(host,targets,handlers){
   // receiver into the map as a caster too, so nothing here receives either.
   for(const mesh of Object.values(meshes))mesh.frustumCulled=false
   meshes.sides.castShadow=true
-  meshes.lake.renderOrder=2
   let stage=null,data=null,dims=frame(false),small=false,flat=false,chart=null,set=null,plinth=null
   let field=null,scale=1,floor=-1,nu=0,nv=0
   let from=null,goal=null,now=null,grow=1,gripped=0,held=false,wall=null,finger=null
@@ -129,7 +121,7 @@ function model(host,targets,handlers){
   let box=null,avoid=[],what=null,quiet=null
   const x=u=>(u/(field.cols-1)-.5)*dims.W
   const z=v=>(.5-v/(field.rows-1))*dims.D
-  // The static set for this data and layout: plinth, water, floor and shadow.
+  // The static set for this data and layout: plinth, floor and shadow.
   function dress(){
     set?.release()
     if(plinth){stage.scene.remove(plinth);plinth.geometry.dispose()}
@@ -137,10 +129,6 @@ function model(host,targets,handlers){
     plinth=new Mesh(slab(x0,x1,z0,z1,floor,THICK,.2,.045),porcelain)
     plinth.castShadow=plinth.receiveShadow=true
     stage.add(plinth)
-    // The water fills the map up to zero and never above it.
-    meshes.lake.scale.set(f.W,1,f.D)
-    meshes.lake.position.set(0,0,0)
-    meshes.lake.visible=field.low<0
     const top=Math.max(floor+.2,field.value.reduce((a,b)=>a+b,0)/field.value.length*scale)
     set=ground(stage,{boxes:[[x0,floor-THICK,z0,x1,floor,z1],[-f.W/2,floor,-f.D/2,f.W/2,top,f.D/2]]})
   }
@@ -238,9 +226,8 @@ function model(host,targets,handlers){
     const wp=sides.getAttribute('position').array,wt=sides.getAttribute('top').array
     for(const [a,b,o] of wall){
       const k=b*row+a,px=-f.W/2+a*dx,pz=f.D/2-b*dz
-      // The tray's wall rises to the water wherever the ground is under it, so the
-      // cut shows the ground's profile with the water standing over it.
-      wp[o*3]=px;wp[o*3+1]=Math.max(now[k],0);wp[o*3+2]=pz
+      // The wall is the cut: it rises exactly to the ground's edge.
+      wp[o*3]=px;wp[o*3+1]=now[k];wp[o*3+2]=pz
       wp[o*3+3]=px;wp[o*3+4]=floor;wp[o*3+5]=pz
       wt[o]=wt[o+1]=now[k]
     }
@@ -287,8 +274,7 @@ function model(host,targets,handlers){
     if(view.bead!=null){meshes.bead.position.set(x(view.bead),at(view.bead,mark.v)+.02,pz);meshes.bead.scale.setScalar(k)}
     const h=view.hover
     meshes.hover.visible=Boolean(h)
-    // Over losing ground the hover dot floats on the water, never under it.
-    if(h)meshes.hover.position.set(x(h.u),(field&&field.low<0?Math.max(at(h.u,h.v),0):at(h.u,h.v))+.06,z(h.v))
+    if(h)meshes.hover.position.set(x(h.u),at(h.u,h.v)+.06,z(h.v))
     stage.focus([px,py,pz])
   }
   function step(dt){
@@ -353,7 +339,22 @@ function model(host,targets,handlers){
       const r=node.getBoundingClientRect()
       return {x:r.left-rect.left,y:r.top-rect.top,w:r.width,h:r.height}
     }
-    const result=near(targets.result),bar=near(targets.bar),button=near(host.parentElement.querySelector('.stage-explore'))
+    const result=near(targets.result),node=host.parentElement.querySelector('.stage-explore')
+    let bar=near(targets.bar),button=near(node)
+    // On a wide screen Explore sits at the end of the bar, the two centred as
+    // one group; set here, on a resize, never per frame.
+    const deck=host.parentElement.style
+    if(bar&&button&&!phone(size)&&size.width>size.height*.9&&size.height>610){
+      const gap=12,shift=Number(deck.getPropertyValue('--lab-bar-shift').replace('px',''))||0,want=(button.w+gap)/2
+      bar={...bar,x:bar.x+shift-want}
+      button={...button,x:bar.x+bar.w+gap,y:bar.y+(bar.h-button.h)/2}
+      deck.setProperty('--lab-bar-shift',want+'px')
+      deck.setProperty('--stage-explore-right',Math.round(size.width-button.x-button.w)+'px')
+      deck.setProperty('--stage-explore-bottom',Math.round(size.height-button.y-button.h)+'px')
+    }else if(deck.getPropertyValue('--lab-bar-shift')){
+      for(const name of ['--lab-bar-shift','--stage-explore-right','--stage-explore-bottom'])deck.removeProperty(name)
+      bar=near(targets.bar);button=near(node)
+    }
     avoid=[result,bar,button].filter(Boolean)
     // The what-if line keeps its room in the headline. While it is empty the
     // labels may use that room, so the break-even tag sits close under the words.
@@ -367,27 +368,29 @@ function model(host,targets,handlers){
     if(result&&bar&&bar.x+bar.w<size.width*.5&&size.width>size.height*1.5)return {top:72,bottom:28,left:Math.max(result.x+result.w,bar.x+bar.w)+24,right:92}
     // The fitted box reaches the pin's height over the back row, so the box's top
     // stays under the headline and a pin at the longest delay never covers words.
-    if(phone(size))return {top:top-6,bottom:size.height-below+50,left:14,right:46}
-    return {top:top-36,bottom:size.height-below+60,left:Math.max(40,size.width*.04),right:Math.max(110,size.width*.08)}
+    // Under the base: the caret, the cost numbers and the axis name.
+    if(phone(size))return {top:top-6,bottom:size.height-below+62,left:16,right:48}
+    return {top:top-36,bottom:size.height-below+70,left:Math.max(96,size.width*.07),right:Math.max(110,size.width*.08)}
   }
-  // Host px of a map point. 'top' is on the ground, or on the water where the
-  // ground is under it; 'right' sits at that height just past the right edge,
-  // so each delay tick lines up with its row's end; 'front' is the foot of the
-  // front wall, the cost axis under the cut; 'level' is height u (in R) at the
-  // front wall's left edge.
+  // Host px of a map point. 'top' is on the ground; 'front' is the foot of
+  // the base under the front edge, the cost axis; 'foot' is where the front
+  // wall meets the base; 'right' is the base's top right edge, the delay
+  // axis, so each tick lines up with its row; 'level' is height u (in R) over
+  // the base's front left corner, so its number clears the base's rim.
   function spot(u,v,where){
     const f=dims
     let p=null
-    if(where==='top')p=stage.project(x(u),Math.max(at(u,v),field.low<0?0:-1e9),z(v))
-    else if(where==='front')p=stage.project(x(u),floor,f.D/2+f.rim)
-    else if(where==='back')p=stage.project(x(u),Math.max(0,at(u,field.rows-1)),-f.D/2-f.rim)
-    else if(where==='left')p=stage.project(-f.W/2-f.rim,Math.max(0,at(0,v)),z(v))
-    else if(where==='right')p=stage.project(f.W/2+f.rim*.6,Math.max(0,at(field.cols-1,v)),z(v))
+    if(where==='top')p=stage.project(x(u),at(u,v),z(v))
+    else if(where==='front')p=stage.project(x(u),floor-THICK,f.D/2+f.rim)
+    else if(where==='foot')p=stage.project(x(u),floor,f.D/2)
+    else if(where==='back')p=stage.project(x(u),at(u,field.rows-1),-f.D/2-f.rim)
+    else if(where==='left')p=stage.project(-f.W/2-f.rim,at(0,v),z(v))
+    else if(where==='right')p=stage.project(f.W/2+f.rim,floor,z(v))
     else if(where==='level'){
       // Numbered on the face of the cut, only where the wall reaches that high.
       const y=u*scale*grow
       if(y>at(0,0)-.08||y<floor+.08)return null
-      p=stage.project(-f.W/2,y,f.D/2)
+      p=stage.project(-f.W/2-f.rim,y,f.D/2+f.rim)
     }
     return p?[p[0],p[1]]:null
   }
@@ -405,7 +408,10 @@ function model(host,targets,handlers){
     const keep=near?[...rest,Object.assign(pinBox,{x:near[0]-r,y:near[1]-r,w:r*2,h:r*2})]:[...rest]
     // While the chip shows the tags keep out of it, and a later frame puts them
     // back once the kit has faded it.
-    const over=finger&&chip.at(finger[0],finger[1])
+    // A key moves the marker with no finger down: the kit floats the chip over the pin's head then.
+    const from=finger||(near&&[near[0],near[1]])
+    const over=from&&chip.at(from[0],from[1])
+    if(!over)finger=null
     if(over){keep.push(over);clearTimeout(recheck);recheck=setTimeout(()=>stage?.invalidate(false),300)}
     labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost,spans:view.spans},spot,{width:stage.width,height:stage.height,avoid:keep}))
   }
@@ -508,7 +514,7 @@ function model(host,targets,handlers){
       clearTimeout(recheck)
       labels.release()
       scrap()
-      for(const item of [body,sides,lake,stem,head,bead,cap,dot,surface,walls,veil,water])item.dispose()
+      for(const item of [body,sides,stem,head,bead,cap,dot,surface,walls,veil])item.dispose()
       host.classList.remove('lab-live')
 
     }

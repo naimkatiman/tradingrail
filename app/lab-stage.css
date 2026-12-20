@@ -32,13 +32,20 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-leads .lab-marks { stroke:#3a4763; stroke-opacity:.8; stroke-width:1.5; stroke-linecap:butt }
 .lab-leads .lab-room { stroke:#1c7559; stroke-opacity:1; stroke-width:2; stroke-linecap:round; filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) }
 .lab-leads .lab-room.lab-past { stroke:#a83d27 }
+.lab-leads .lab-pinlead { stroke:#1a45cc; stroke-opacity:.9; stroke-width:1.5; stroke-linecap:butt }
+/* The marker on the cost axis: a cobalt caret pointing up at the base. */
+.lab-l-caret { height:9px; padding:0 }
+.lab-l-caret::before { content:""; position:absolute; left:50%; top:0; translate:-50% 0; border-inline:6px solid transparent; border-bottom:9px solid #1a45cc }
+.lab-big .lab-l-caret { height:10px }
+.lab-big .lab-l-caret::before { border-inline-width:7px; border-bottom-width:10px }
+.lab-l-tick[data-tone=mark] { color:#1a45cc; font-weight:760 }
 .lab-l-span { height:22px; line-height:20px; padding:0 8px; border-radius:6px; font-size:13px; font-weight:680; color:#1c7559; background:#fff; border:1px solid #1c755933; box-shadow:0 2px 8px #1b2a4a1f }
 .lab-l-span[data-tone=loss] { color:#a83d27; border-color:#a83d2733 }
-.lab-l-level { height:16px; line-height:16px; padding:0 4px; font-size:12px; font-weight:620; color:#1b2947; text-shadow:0 0 3px #ffffffd0,0 0 1px #fff }
+.lab-l-level { height:16px; line-height:16px; padding:0 4px; font-size:13px; font-weight:640; color:#26324d }
 .lab-big .lab-l-span { height:24px; line-height:22px; padding:0 9px; font-size:14px }
-.lab-big .lab-l-level { height:18px; line-height:18px; font-size:13px }
+.lab-big .lab-l-level { height:18px; line-height:18px; font-size:14px }
 .lab-l { position:absolute; left:0; top:0; box-sizing:border-box; white-space:nowrap; text-align:center; font-variant-numeric:tabular-nums; will-change:transform }
-.lab-l-tick { height:16px; line-height:16px; padding:0 3px; font-size:13px; font-weight:620; color:#26324d }
+.lab-l-tick { height:16px; line-height:16px; padding:0 3px; font-size:13px; font-weight:640; color:#26324d }
 .lab-l-name { height:16px; line-height:16px; padding:0 4px; font-size:13px; font-weight:620; color:#3a4763; letter-spacing:.01em }
 .lab-l-chip { height:22px; line-height:22px; padding:0 8px; border-radius:11px; font-size:13px; font-weight:680; color:#fff; background:#1a45cc; box-shadow:0 3px 10px #1a45cc40 }
 .lab-l-side { height:24px; line-height:22px; padding:0 9px; border-radius:12px; font-size:13px; font-weight:640; background:#ffffffeb; border:1px solid #fff; box-shadow:0 2px 8px #1b2a4a1f }
@@ -48,7 +55,7 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-l-side[data-tone=gain]::before { border-bottom:7px solid currentColor }
 .lab-l-side[data-tone=loss]::before { border-top:7px solid currentColor }
 .lab-l-line { height:24px; line-height:24px; padding:0 9px; border-radius:12px; font-size:13px; font-weight:680; color:#fff; background:#1b2947 }
-.lab-l-ghost { height:20px; line-height:18px; padding:0 7px; border-radius:10px; font-size:12px; font-weight:640; color:#1b2947; background:#fff; border:1px solid #c3cbdb }
+.lab-l-ghost { height:22px; line-height:20px; padding:0 7px; border-radius:11px; font-size:13px; font-weight:640; color:#1b2947; background:#fff; border:1px solid #c3cbdb }
 .lab-l-hover { height:24px; line-height:22px; padding:0 9px; border-radius:8px; font-size:13px; font-weight:650; color:#131f38; background:#fff; border:1px solid #fff; box-shadow:0 6px 18px #1b2a4a2e }
 .lab-big .lab-l-tick { height:18px; line-height:18px; padding:0 4px; font-size:14px }
 .lab-big .lab-l-name { height:18px; line-height:18px; padding:0 5px; font-size:14px }
@@ -56,7 +63,7 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-big .lab-l-side,.lab-big .lab-l-hover { height:28px; line-height:26px; padding:0 11px; border-radius:14px; font-size:15px }
 .lab-big .lab-l-hover { border-radius:9px }
 .lab-big .lab-l-line { height:28px; line-height:28px; padding:0 11px; border-radius:14px; font-size:15px }
-.lab-big .lab-l-ghost { height:22px; line-height:20px; padding:0 8px; border-radius:11px; font-size:13px }
+.lab-big .lab-l-ghost { height:24px; line-height:22px; padding:0 8px; border-radius:12px; font-size:14px }
 .lab-l-hover[data-tone=gain] { color:#1c7559 }
 .lab-l-hover[data-tone=loss] { color:#a83d27 }
 
@@ -73,17 +80,28 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-figure>b { font-size:clamp(18px,1.7vw,24px); font-weight:640; color:#3a4763; letter-spacing:-.01em }
 .lab-figure>b span { font-size:clamp(14px,1.15vw,17px); font-weight:560; color:#56637c; letter-spacing:0 }
 .lab-result[data-tone=flat] .lab-figure>b { display:none }
-.lab-what { display:flex; align-items:center; gap:8px; margin-top:6px!important; font-size:13px; font-weight:600; color:#3a4763 }
+/* The what-if line: the difference from the costs in use, as printed, and Use. */
+.lab-what { display:flex; align-items:center; gap:8px; white-space:nowrap; height:36px; margin-top:8px; font-size:14px; font-weight:600; color:#3a4763; font-variant-numeric:tabular-nums }
 .lab-what:not(.on) { visibility:hidden }
-.lab-what span { padding:2px 9px; border-radius:999px; background:#1a45cc; color:#fff; font-weight:660 }
-.lab-what b { font-weight:620; font-variant-numeric:tabular-nums }
-.lab-say { margin-top:10px!important; max-width:30em; font-size:17px; line-height:1.4; font-weight:560; color:#26324d }
+.lab-what .lab-if { padding:3px 10px; border-radius:999px; background:#1a45cc14; color:#1a45cc; font-size:13px; font-weight:680 }
+.lab-what>b { font-size:15px; font-weight:720 }
+.lab-what>b[data-tone=gain] { color:#1c7559 }
+.lab-what>b[data-tone=loss] { color:#a83d27 }
+.lab-what>b[data-tone=flat]::before { display:none }
+.lab-vs b { font-weight:640; color:#26324d }
+.lab-spoken { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.lab-apply { position:relative; pointer-events:auto; display:flex; align-items:center; justify-content:center; gap:6px; height:36px; margin-left:4px; padding:0 14px 0 16px; border-radius:999px; background:#1a45cc; color:#fff; font-size:14px; font-weight:660; white-space:nowrap; box-shadow:0 6px 16px #1a45cc33 }
+/* A 44 px target around the 36 px pill. */
+.lab-apply::after { content:""; position:absolute; inset:-4px -2px }
+.lab-apply:hover { background:#1538b0 }
+.lab-apply[aria-disabled=true] { background:#e6eaf2; color:#56637c; box-shadow:none; cursor:default }
+.lab-say { margin-top:10px!important; max-width:30em; font-size:17px; line-height:1.4; font-weight:560; color:#26324d; text-wrap:pretty }
 
 .lab-note { display:inline-block; margin-top:8px!important; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:620; color:#7a4e0c; background:#faf1da }
 .lab-note[hidden] { display:none }
 
 /* One bar: the strategy sheet, the entry delay and Use. */
-.lab-bar { position:absolute; z-index:4; left:50%; bottom:28px; translate:-50% 0; display:flex; align-items:center; gap:6px; padding:6px; border-radius:999px;
+.lab-bar { position:absolute; z-index:4; left:50%; bottom:28px; translate:calc(-50% - var(--lab-bar-shift,0px)) 0; display:flex; align-items:center; gap:6px; padding:6px; border-radius:999px;
   background:#ffffffe6; border:1px solid #fff; -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25); box-shadow:var(--clay-shadow,0 8px 24px #1b2a4a26) }
 .lab-rules { display:flex; align-items:center; gap:9px; min-height:44px; max-width:260px; padding:0 16px 0 12px; border-radius:999px; font-size:14px; font-weight:600; color:#3a4763; white-space:nowrap }
 .lab-rules span { overflow:hidden; text-overflow:ellipsis }
@@ -93,14 +111,10 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-step button { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; color:#1a45cc }
 .lab-step button:hover { background:#fff }
 .lab-step button[aria-disabled=true] { color:#9aa5b9; cursor:default; background:none }
-.lab-wait { display:grid; justify-items:center; min-width:72px; margin:0; line-height:1.1 }
-.lab-wait span { font-size:12px; font-weight:600; color:#56637c }
-.lab-wait b { font-size:15px; font-weight:680; color:#131f38; font-variant-numeric:tabular-nums }
-.lab-apply { display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px; min-width:104px; padding:0 18px; border-radius:999px; background:#1a45cc; color:#fff; font-size:14px; font-weight:640; white-space:nowrap; box-shadow:0 6px 18px #1a45cc33 }
-.lab-apply:hover { background:#1538b0 }
-.lab-apply.held,.lab-apply.held:hover { background:#e7f2ec; color:#1c5c47; box-shadow:none; cursor:default }
-.lab-apply.held svg { color:#1c7559 }
-.lab-apply[aria-disabled=true]:not(.held) { background:#e6eaf2; color:#56637c; box-shadow:none; cursor:default }
+.lab-wait { display:grid; justify-items:center; min-width:76px; margin:0; line-height:1.1 }
+.lab-wait>span { font-size:12px; font-weight:600; color:#56637c }
+.lab-wait b { font-size:15px; font-weight:680; color:#131f38; font-variant-numeric:tabular-nums; white-space:nowrap }
+.lab-wait small { font-size:inherit; font-weight:inherit }
 
 /* The sheet: one at a time, over a scrim that takes the closing press. */
 .lab-scrim { position:absolute; inset:0; z-index:7; background:#131f3814 }
@@ -150,18 +164,27 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
   .lab-figure>b span { font-size:14px }
   /* Two lines kept, so a one-line verdict never moves the what-if line or the map. */
   .lab-say { margin-top:6px!important; font-size:15px; line-height:1.38; min-height:2.76em }
-  .lab-apply { flex:1; min-width:0; padding:0 12px }
-  .lab-wait { min-width:64px }
-  /* The delay axis is named beside the map; the stepper's own caption stays for screen readers. */
-  .lab-wait span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  /* Below the Explore button, so the line may use the full width. */
+  .lab-what { margin-top:6px; margin-right:-52px; gap:6px }
+  /* Two steppers share the bar; each names its axis by its unit, the axes by name. */
+  .lab-bar { gap:4px }
+  .lab-step { flex:1; min-width:0; justify-content:space-between }
+  .lab-wait { min-width:0 }
+  .lab-wait b { font-size:14px }
+  .lab-wait>span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   .lab-stage { --stage-explore-bottom:calc(100% - var(--top-h,64px) - 56px) }  .lab-stage .stage-explore { padding:0; justify-content:center }
   .lab-stage .stage-explore span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   .lab-result { right:calc(var(--gutter,16px) + 52px) }
 }
+@media screen and (max-width:379px) {
+  .lab-step button { width:40px }
+}
 @media screen and (max-width:359px) {
-  .lab-bar { gap:4px; padding:5px }
-  .lab-wait { min-width:56px }
-  .lab-apply { padding:0 8px }
+  .lab-bar { gap:3px; padding:5px }
+  .lab-step button { width:36px }
+  /* The value over its unit, so 12.0 bps fits between the buttons. */
+  .lab-wait b { display:grid; justify-items:center; font-size:14px; line-height:1.05 }
+  .lab-wait small { font-size:12px; font-weight:600; color:#3a4763 }
 }
 /* A landscape phone: the reading and the bar in a column on the left, the map on the right. */
 @media screen and (max-height:610px) and (orientation:landscape) {
@@ -170,7 +193,11 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
   .lab-figure strong { font-size:clamp(44px,7vw,60px) }
   .lab-figure>b { font-size:17px }
   .lab-say { font-size:14px }
-  .lab-bar { left:var(--gutter,16px); right:auto; bottom:12px; translate:none; width:auto }
+  /* The two steppers stacked under the strategy button, inside the left column. */
+  .lab-bar { left:var(--gutter,16px); right:auto; bottom:12px; translate:none; width:auto; display:grid; grid-template-columns:44px auto; gap:4px; border-radius:24px }
+  .lab-bar .lab-rules { grid-row:1 / 3; align-self:center }
+  .lab-step { flex:none }
+  .lab-wait { min-width:76px }
   .lab-rules { width:44px; padding:0; justify-content:center }
   .lab-rules span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   .lab-sheet { left:var(--gutter,16px); right:auto; width:min(420px,calc(100% - 32px)); bottom:12px; max-height:calc(100% - var(--top-h,64px) - 20px) }

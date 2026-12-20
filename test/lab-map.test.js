@@ -44,11 +44,25 @@ test('the delay limit names the last measured delay that still makes money',()=>
   assert.deepEqual(delayLimit(read,rows,10),{state:'loss'})
 })
 
+// The defect: 'Profitable up to 11.0 bps spread, or at any delay tested.' read
+// as either condition being enough, and 'and' would claim both hold at once.
+// Each limit is measured along its own axis through the marked point, so the
+// delay limit names the spread it holds at, and the spread limit names its
+// delay whenever there is one.
+test('each limit in the sentence names the cost it is measured at, so neither reads as holding with the other',()=>{
+  const cross={state:'cross',last:5.5,first:5.6,rising:false}
+  const at={cost:1.2,delay:0}
+  assert.equal(answer(.3,cross,{state:'gain'},{at}),'Profitable up to 5.5 bps spread, and at every delay tested with 1.2 bps.')
+  assert.equal(answer(.3,cross,{state:'cross',last:900,first:1800},{at:{cost:8,delay:0}}),'Profitable up to 5.5 bps spread, and up to 15 min delay with 8.0 bps.')
+  assert.equal(answer(.3,cross,{state:'cross',last:2700,first:3600},{at:{cost:1.2,delay:900}}),'Profitable up to 5.5 bps spread at 15 min delay, and up to 45 min delay with 1.2 bps.')
+  assert.equal(answer(.3,cross,{state:'loss'},{at:{cost:1.2,delay:900}}),'Profitable up to 5.5 bps spread at 15 min delay.')
+  for(const d of [{state:'gain'},{state:'cross',last:900,first:1800}])assert.ok(!answer(.3,cross,d,{at}).includes(' or '))
+})
+
 test('the sentence states both limits and never contradicts the sign',()=>{
   const cross={state:'cross',last:5.5,first:5.6,rising:false}
-  assert.equal(answer(.3,cross,{state:'cross',last:900,first:1800}),'Profitable up to 5.5 bps spread, or up to 15 min delay.')
-  assert.equal(answer(.3,cross,{state:'gain'}),'Profitable up to 5.5 bps spread, or at any delay tested.')
-  assert.equal(answer(.3,{state:'gain'},{state:'gain'}),'Profitable at every spread and delay tested.')
+  // Two limits that never cross are still two separate readings, not a claim for every pair.
+  assert.equal(answer(.3,{state:'gain'},{state:'gain'},{at:{cost:1.2,delay:0}}),'Profitable at every spread tested, and at every delay tested with 1.2 bps.')
   assert.equal(answer(-.2,cross,{state:'loss'}),'Loses money here. Needs under 5.6 bps spread.')
   assert.equal(answer(-.2,{state:'loss'},{state:'loss'}),'Loses money at every spread with this delay.')
   assert.equal(answer(null,cross,{state:'gain'}),'No scored signals at these costs.')
@@ -68,9 +82,19 @@ test('one marked point always reads the same, whatever led to it',()=>{
   for(let c=0;c<=40;c++)verdict(first,grid,{cost:c/10,delay:0},use)
   const a=verdict(first,grid,{cost:0,delay:0},use),b=verdict(second,grid,{cost:0,delay:0},use)
   assert.equal(a.say,b.say)
-  assert.equal(a.say,'Profitable up to 5.5 bps spread, or up to 15 min delay.')
+  assert.equal(a.say,'Profitable up to 5.5 bps spread, and up to 15 min delay with 0.0 bps.')
   assert.equal(a.avg,b.avg)
   assert.deepEqual(a.spans,b.spans)
+})
+
+// The defect: the finger readout said '-0.23R vs in use' beside +0.12R and
+// in use +0.36R, a difference nobody can get from the two printed numbers.
+test('the difference from the costs in use is the difference of the two printed results',()=>{
+  const run=(inputs,market,o)=>({n:40,avg:o.spread===7.9?.1249:.3551})
+  const read=reader({market:{},inputs:[],settings:{spread:1.2,delay:0},grid,current:{n:40,avg:.3551},run})
+  const v=verdict(read,grid,{cost:7.9,delay:0},{cost:1.2,delay:0})
+  assert.equal(v.diff,-.24)
+  assert.equal(verdict(read,grid,{cost:1.2,delay:0},{cost:1.2,delay:0}).diff,null)
 })
 
 test('the room left is measured from the marker to break-even on each axis',()=>{
@@ -85,7 +109,7 @@ test('the room left is measured from the marker to break-even on each axis',()=>
   assert.equal(past.tone,'loss')
   assert.deepEqual(past.spans.cost,{from:8,to:5.6,text:'2.4 bps past break-even',tone:'loss'})
   assert.equal(past.spans.delay,null)
-  assert.ok(Math.abs(past.diff-(value(8,0)-.5))<1e-9,'the difference is from the costs in use')
+  assert.ok(Math.abs(past.diff-(-.44-.5))<1e-9,'the difference is from the costs in use, as printed')
   // At the limit itself there is no room left to draw.
   assert.equal(verdict(read,grid,{cost:5.5,delay:0},use).spans.cost,null)
 })
@@ -210,31 +234,64 @@ test('a phone keeps every other tick on a 0 to 12 bps axis, a wide map all of th
 // A flat projection for mapSpec: u along x, v up the page, every edge a fixed offset.
 const flatAt=(u,v,where)=>where==='level'?[20,400-u*500]:[40+u*50,400-v*60]
 const specText={cols:7,rows:7,columns:[0,2,4,6,8,10,12],delays:[0,15,30,45,60,75,90],
-  names:['spread cost (bps)','entry delay (min)'],short:['spread (bps)','delay (min)'],
+  names:['spread (bps)','delay (min)'],short:['spread','delay'],
   mark:{cost:'1.2 bps',tick:'1.2',delay:'0 min',u:.6,v:0},exit:null,everywhere:'gain',
   levels:[{value:-.2,text:'-0.20R'},{value:0,text:'0.00R'},{value:.2,text:'+0.20R'}],hover:null,ghost:null}
 const textsOf=spec=>spec.labels.map(l=>String(l.text))
 
-test('a phone names each axis once, short, with the marker chip as a highlighted tick and two levels',()=>{
-  const phone=textsOf(mapSpec(specText,flatAt,{width:390,height:844}))
-  assert.ok(phone.includes('spread (bps)')&&phone.includes('delay (min)'))
-  assert.ok(!phone.includes('entry delay (min)')&&!phone.includes('0 min'))
-  assert.ok(phone.includes('1.2')&&!phone.includes('1.2 bps'))
-  assert.deepEqual(phone.filter(t=>t.endsWith('R')),['0.00R','+0.20R'])
-  assert.deepEqual(['0','45','90'].filter(t=>phone.includes(t)),['0','45','90'])
-  assert.ok(!phone.includes('30')&&!phone.includes('60'))
-  const wide=textsOf(mapSpec(specText,flatAt,{width:1440,height:960}))
-  assert.ok(wide.includes('spread cost (bps)')&&wide.includes('entry delay (min)')&&wide.includes('1.2 bps')&&wide.includes('0 min'))
-  assert.equal(wide.filter(t=>t.endsWith('R')).length,3)
+// The defects: the '1.2' chip covered the 0 tick, the '0 min' chip sat on the
+// delay axis and repeated the stepper, the R levels on the front face fought
+// the pin's line on a phone, and the delay axis read only 90, 45 and 0.
+test('the marker is a caret on the cost axis and a highlighted delay tick, so no tick is ever covered',()=>{
+  const phoneSpec=mapSpec(specText,flatAt,{width:390,height:844}),phone=textsOf(phoneSpec)
+  assert.ok(phone.includes('spread')&&phone.includes('delay'))
+  assert.ok(!phone.includes('1.2')&&!phone.includes('1.2 bps')&&!phone.includes('0 min'))
+  assert.equal(phone.filter(t=>t.endsWith('R')).length,0,'no result levels on a phone')
+  assert.deepEqual(['0','4','8','12'].filter(t=>phone.includes(t)),['0','4','8','12'])
+  assert.deepEqual(['0','30','60','90'].filter(t=>phoneSpec.labels.some(l=>/^r\d/.test(l.key)&&String(l.text)===t)),['0','30','60','90'])
+  const caret=phoneSpec.labels.find(l=>l.key==='mark-cost')
+  assert.equal(caret.kind,'caret')
+  assert.equal(caret.text,'')
+  assert.equal(phoneSpec.labels.find(l=>l.key==='r0').tone,'mark','the delay in use is the highlighted tick')
+  assert.ok(!phoneSpec.labels.find(l=>l.key==='r6').tone)
+  const wideSpec=mapSpec(specText,flatAt,{width:1440,height:960}),wide=textsOf(wideSpec)
+  assert.ok(wide.includes('spread (bps)')&&wide.includes('delay (min)')&&!wide.includes('1.2 bps')&&!wide.includes('0 min'))
+  assert.equal(wideSpec.labels.filter(l=>l.key.startsWith('c')).length,7)
+  assert.equal(wideSpec.labels.filter(l=>/^r\d/.test(l.key)).length,7)
+  // The result levels are a scale beside the front wall, never printed on it.
+  const levels=wideSpec.labels.filter(l=>l.kind==='level')
+  assert.equal(levels.length,3)
+  for(const l of levels)assert.ok(l.align==='right'&&l.at[0]<flatAt(l.value??0,0,'level')[0],l.text)
 })
 
-test('the cost axis name sits below the marker chip at full height, wherever the marker is',()=>{
-  // Chip heights 22 (phone) and 26 (wide), a 4 px gap: the name never has to step away.
-  for(const [width,chip] of [[390,22],[1440,26]])for(const u of [0,3,6]){
+test('the cost axis name sits below the tick numbers, and the caret above them leaves the 0 tick showing',()=>{
+  for(const [width,tick] of [[390,16],[1440,18]])for(const u of [0,3,6]){
     const spec=mapSpec({...specText,mark:{...specText.mark,u}},flatAt,{width,height:900})
-    const name=spec.labels.find(l=>l.key==='name-cost'),mark=spec.labels.find(l=>l.key==='mark-cost')
-    assert.ok(name.at[1]-mark.at[1]>=chip+4,width+' '+u)
+    const name=spec.labels.find(l=>l.key==='name-cost'),c0=spec.labels.find(l=>l.key==='c0'),caret=spec.labels.find(l=>l.key==='mark-cost')
+    assert.ok(name.at[1]-c0.at[1]>=tick+4,width+' '+u)
+    // The caret's height plus the gap between labels: a tick under it still shows.
+    assert.ok(c0.at[1]-caret.at[1]>=(width<700?9:10)+4,'the caret sits above the tick numbers')
   }
+})
+
+// The defect: 'delay (min)' sat under the reading chip at the longest cost.
+test('an axis name that must stay moves out from under the reading chip',()=>{
+  const host=labelDom(),labels=mapLabels(host)
+  labels.place({width:400,height:300,avoid:[{x:80,y:80,w:120,h:60,soft:false}],labels:[{key:'n',kind:'name',text:'delay',at:[100,100],keep:true,tries:[[0,-60]]}]})
+  const node=host.children[0].children.find(n=>n.tag==='span')
+  const y=Number(/translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(node.style.transform)[2])
+  assert.ok(y+16<=80,'placed at '+y)
+  delete globalThis.getComputedStyle
+})
+
+// The defect: '3.0 bps to spare' sat on the break-even line it measures to.
+test('a label that keeps clear of the data never crosses a drawn line, and steps aside instead',()=>{
+  const host=labelDom(),labels=mapLabels(host)
+  labels.place({width:400,height:300,lines:[[100,0,100,300]],labels:[{key:'s',kind:'span',text:'abc',at:[100,150],tries:[[60,0]],clear:true}]})
+  const node=host.children[0].children.find(n=>n.tag==='span')
+  const x=Number(/translate\((-?[\d.]+)px/.exec(node.style.transform)[1])
+  assert.ok(x>100,'placed at '+x)
+  delete globalThis.getComputedStyle
 })
 
 test('the tags step out of the reading chip where the kit really draws it, measured once per press',()=>{
@@ -246,7 +303,8 @@ test('the tags step out of the reading chip where the kit really draws it, measu
   // A finger at host (195,400) is client (195,500): the chip sits 56 px above it, centred.
   const a={...held.at(195,400)}
   assert.ok(Math.abs(a.x-(195-108-6))<1e-9&&Math.abs(a.y-(500-56-97.2-100-6))<1e-9,JSON.stringify(a))
-  assert.ok(Math.abs(a.w-228)<1e-9&&a.soft)
+  // Hard, not soft: an axis name that stays on the map steps aside from it too.
+  assert.ok(Math.abs(a.w-228)<1e-9&&!a.soft)
   // Near the top it moves beside the finger, as the kit does, and nothing is read again.
   const before=reads,b=held.at(60,-60)
   assert.ok(b.x>60,JSON.stringify(b))

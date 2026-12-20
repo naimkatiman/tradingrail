@@ -67,16 +67,18 @@ export const costText=n=>(Math.round(n*10)/10).toFixed(1)+' bps'
 
 // One short plain sentence that answers: how much cost and delay can this
 // strategy absorb before it stops making money? It speaks of the marked
-// point: the cost limit at its delay and the delay limit at its cost. It is
-// a pure function of those two limits, so one point always reads the same,
-// held, dragged or released.
-export function answer(value,cost,delay,{noun='spread'}={}){
+// point: the cost limit at its delay and the delay limit at its cost. Each
+// limit is measured alone, so each names the cost it is measured at (the
+// spread limit only when there is a delay), and neither reads as holding
+// together with the other. It is a pure function of those two limits and
+// the point, so one point always reads the same, held, dragged or released.
+export function answer(value,cost,delay,{noun='spread',at={cost:0,delay:0}}={}){
   if(value==null)return 'No scored signals at these costs.'
   if(value>0){
-    const c=cost.state==='cross'&&!cost.rising?'up to '+costText(cost.last)+' '+noun:cost.state==='gain'?'at any '+noun+' tested':null
-    const d=delay.state==='cross'?'up to '+delayText(delay.last)+' delay':delay.state==='gain'?'at any delay tested':null
-    if(cost.state==='gain'&&delay.state==='gain')return 'Profitable at every '+noun+' and delay tested.'
-    if(c&&d)return 'Profitable '+c+', or '+d+'.'
+    const when=at.delay>0?' at '+delayText(at.delay)+' delay':''
+    const c=cost.state==='cross'&&!cost.rising?'up to '+costText(cost.last)+' '+noun+when:cost.state==='gain'?'at every '+noun+' tested'+when:null
+    const d=delay.state==='cross'?'up to '+delayText(delay.last)+' delay with '+costText(at.cost):delay.state==='gain'?'at every delay tested with '+costText(at.cost):null
+    if(c&&d)return 'Profitable '+c+', and '+d+'.'
     if(c||d)return 'Profitable '+(c||d)+'.'
     return cost.state==='many'?'Crosses break-even more than once at this delay.':'Some tested costs have no scored signals.'
   }
@@ -112,6 +114,11 @@ export function verdict(read,grid,mark,use,{noun='spread'}={}){
   const here=Math.abs(mark.cost-use.cost)<1e-9&&mark.delay===use.delay
   const tone=p.avg==null?'flat':p.avg>0?'gain':'loss'
   return {avg:p.avg,n:p.n,tone,here,cost,delay,
-    base:base.avg,diff:p.avg!=null&&base.avg!=null&&!here?p.avg-base.avg:null,
-    say:answer(p.avg,cost,delay,{noun}),spans:p.avg==null?{cost:null,delay:null}:spare(mark,cost,delay)}
+    base:base.avg,diff:p.avg!=null&&base.avg!=null&&!here?(printed(p.avg)-printed(base.avg))/100:null,
+    say:answer(p.avg,cost,delay,{noun,at:mark}),spans:p.avg==null?{cost:null,delay:null}:spare(mark,cost,delay)}
 }
+// A result as it is printed, to 0.01R, so a difference of two printed results
+// is the difference a reader gets from them. Scaled to whole hundredths first,
+// so -0.44-0.5 stays -0.94 and not -0.9400000000000001.
+// Halves round away from zero, as the printed numbers do.
+const printed=n=>Math.sign(n)*Math.round(Math.abs(n)*100)
