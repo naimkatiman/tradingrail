@@ -161,9 +161,8 @@ test('a trade that closed this step is the one trade on the desk: its own levels
     assert.match(html,/class="rp-pin rp-level rp-handle rp-target"[^>]*hidden/)
     assert.match(html,/class="rp-pin rp-level rp-handle rp-stop"[^>]*hidden/)
     // The scale covers the candles and the closed trade, not the hidden draft.
-    const far=Math.max(m.plan.target,m.plan.stop)
-    const top=Math.max(...m.points.map(p=>p.h),row.target,row.stop,row.entry)
-    if(far>top+(top-m.min)*.2)assert.ok(m.max<far,'the draft does not stretch the scale')
+    const wide=deskModel({...ctx,practiceStop:150,practiceReward:5},r,narrow)
+    assert.ok(wide.rest&&wide.max<Math.max(wide.plan.target,wide.plan.stop)&&wide.min>Math.min(wide.plan.target,wide.plan.stop),'a far draft does not stretch the scale')
   }
   // Touching the plan in the settings shows it at once on this step.
   const touched={...ctx,practicePlan:closed}
