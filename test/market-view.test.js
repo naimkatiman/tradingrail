@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { span, reached, horizons, ceilingOf, keepEnd, periods, lost, tally, countLine, limitValue } from '../app/reference-windows.js'
 import { windowTable } from '../app/reference-table.js'
 import { sizes, field, modeOf, extent, ranked } from '../app/reference-parts.js'
@@ -376,10 +376,63 @@ test('the frame keeps vertical panning for the page without a WebGL stage, so a 
   assert.match(rule,/touch-action:pan-y/)
 })
 
-test('a vertical drag scrolls the page and stays where the finger left it, and the plate reads out the press itself',()=>{
-  const css=readFileSync(new URL('../app/reference-market.css',import.meta.url),'utf8')
-  // no snapping: a short vertical drag on the plate must not spring back to the first screen
+// A Lite chart on a 390 by 600 phone host with the real EUR/USD 5-day windows,
+// and enough of the DOM for its layout, its labels and the scrubber.
+function phoneChart(t){
+  const frames=[],was={ResizeObserver:globalThis.ResizeObserver,innerWidth:globalThis.innerWidth,innerHeight:globalThis.innerHeight}
+  Object.assign(globalThis,{ResizeObserver:class{observe(){}disconnect(){}},innerWidth:390,innerHeight:844})
+  t.after(()=>Object.assign(globalThis,was))
+  const box=(top,bottom)=>()=>({left:0,right:390,top,bottom,width:390,height:bottom-top})
+  const el=(text='',w=80)=>Object.assign(new EventTarget(),{...node(text,w),classList:{add(){},remove(){}},removeAttribute(){},getBoundingClientRect:box(0,600)})
+  const host=Object.assign(el(),{clientWidth:390,clientHeight:600,tabIndex:-1,setPointerCapture(){},querySelector:()=>({innerHTML:''}),
+    ownerDocument:{defaultView:{requestAnimationFrame:f=>frames.push(f)}}})
+  const targets={marks:[el('Worst'),el('Best'),el('Latest')],knob:el('Limit 1%',46),when:el('10–17 Dec',70),title:el('Best to worst',100),ties:[el(),el(),el()],
+    head:{getBoundingClientRect:box(0,120)},bar:{getBoundingClientRect:box(540,600)}}
+  const picked=[]
+  let at=58
+  const chart=flatChart(host,targets,{select:i=>{at=i;picked.push(i)},preview(){},quiet(){},current:()=>at})
+  const w=horizons(rows,'EUR/USD',10000,1).all[5],values=w.map(p=>p.change),r=extent(values,.01)
+  chart.set({values,steps:5,dates:rows.map(row=>row[0]),lo:r.lo,hi:r.hi,top:Math.max(0,...values),bottom:Math.min(0,...values),limit:.01,indices:[0,1,58]})
+  chart.point(58)
+  const fire=(type,x,y,props={})=>{
+    const event=new Event(type,{cancelable:true})
+    Object.assign(event,{pointerId:1,isPrimary:true,pointerType:'touch',button:type==='pointermove'?-1:0,buttons:1,clientX:x,clientY:y,touches:[{}],...props})
+    host.dispatchEvent(event)
+    return event
+  }
+  // A finger drag in steps; returns whether the page was kept out of any step.
+  function drag(x0,y0,x1,y1,steps=12){
+    fire('pointerdown',x0,y0)
+    let held=false
+    for(let k=1;k<=steps;k++){
+      const x=x0+(x1-x0)*k/steps,y=y0+(y1-y0)*k/steps
+      fire('pointermove',x,y)
+      held=fire('touchmove',x,y).defaultPrevented||held
+      for(const f of frames.splice(0))f()
+    }
+    fire('pointerup',x1,y1)
+    return held
+  }
+  return {drag,picked,host}
+}
+
+test('on a phone a vertical drag on the plate of any length is the page\'s, and a sideways drag scrubs and never scrolls',t=>{
+  const {drag,picked,host}=phoneChart(t)
+  // nothing on the page snaps a scroll back, in any stylesheet (the frame's pan-y is held above)
+  const css=readdirSync(new URL('../app/',import.meta.url)).filter(f=>f.endsWith('.css')).map(f=>readFileSync(new URL('../app/'+f,import.meta.url),'utf8')).join('\n')
   assert.doesNotMatch(css,/scroll-snap-type/)
-  // the dates over the cursor and the headline read out a press, so the kit's finger chip, which would cover the bars, is hidden on this view only
+  // vertical drags, short and slow or a full swipe, a little off true: the page scrolls, the selection stays
+  for(const [dy,lean] of [[-180,4],[-460,-12],[240,6]]){
+    assert.equal(drag(200,300,200+lean,300+dy),false,'page kept out of a '+dy+' px drag')
+    assert.equal(host.dataset.gesture,undefined)
+  }
+  assert.deepEqual(picked,[])
+  // a sideways drag scrubs the windows and keeps the page still the whole way
+  assert.equal(drag(300,300,110,306),true)
+  assert.ok(picked.length>3&&picked.at(-1)<58,String(picked))
+})
+
+test('the plate reads out a press itself, so the kit\'s finger chip that would cover the bars is hidden on this view',()=>{
+  const css=readFileSync(new URL('../app/reference-market.css',import.meta.url),'utf8')
   assert.match(css,/body\[data-view=market\] \.stage-chip \{ display:none \}/)
 })
