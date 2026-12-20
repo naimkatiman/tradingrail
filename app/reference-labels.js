@@ -78,8 +78,12 @@ export function labelLayer(host,targets){
     const low=Math.max(EDGE,geo.timeline.left),high=Math.min(geo.width-EDGE,geo.stack?geo.timeline.right:geo.ranked.right)-w
     const own=lane==='top'?bar.gain:!bar.gain
     for(const k of spare?[lane,lane==='top'?'bottom':'top']:[lane]){
-      const x=high<low?null:slot(bar.x-w/2,w,low,high,k)
-      if(x===null)continue
+      // Further than its own width from the bar, its leader would run across
+      // the data: over the cursor rather than that, else the other lane, or no chip.
+      const far=x=>x===null||Math.abs(x+w/2-bar.x)>w*1.1
+      let x=high<low?null:slot(bar.x-w/2,w,low,high,k)
+      if(far(x)&&high>=low)x=slot(bar.x-w/2,w,low,high,k,true)
+      if(far(x))continue
       const y=k==='top'?geo.lanes.top-STEM-h:geo.lanes.bottom+STEM,box={x,y,w,h,lane:k}
       placed.push(box)
       put(node,x,y)

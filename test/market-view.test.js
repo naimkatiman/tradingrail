@@ -215,6 +215,27 @@ test('Latest takes the other lane when its own is full, so it never vanishes on 
   assert.match(ties[0].attrs.d,/V248/)
 })
 
+test('a chip that would sit far from its bar takes the other lane or steps aside, so no leader runs across the data',()=>{
+  const marks=[node('Worst',120),node('Best',110),node('Latest',120)],knob=node('Limit',44),ties=[node(''),node(''),node('')]
+  const layer=labelLayer({},{marks,knob,ties})
+  // A stacked phone: Best (bar 190) fills the top lane's room, Worst (bar 216) the bottom lane's
+  // right side; Latest's bar is the last one, at 318.
+  const geo={...geometry(20),width:390,height:640,compact:true,stack:true,twin:200,
+    timeline:{left:14,right:326},ranked:{left:14,right:376},rank:{top:330,bottom:440},top:40,bottom:300,
+    plate:{top:6,bottom:470,right:383},lanes:{top:70,bottom:270},limit:200,
+    bar:i=>({x:i===58?318:i===10?216:i===30?190:20+i*5,tip:i===30?70:i===10?270:220,root:150,gain:i===30})}
+  layer.place(geo)
+  for(const [k,want] of [[0,216],[1,190],[2,318]]){
+    const m=marks[k]
+    if(m.style.visibility==='hidden')continue
+    const x=at(m)[0],w=m.offsetWidth
+    assert.ok(Math.abs(x+w/2-want)<=w*1.1,'chip '+k+' at '+x)
+  }
+  // Best and Worst always stay
+  assert.notEqual(marks[0].style.visibility,'hidden')
+  assert.notEqual(marks[1].style.visibility,'hidden')
+})
+
 test('a scrub silences the headline until it settles and picks one window per stop; a tap picks without a press',()=>{
   const said=[],picked=[]
   let at=58
