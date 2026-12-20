@@ -45,7 +45,7 @@ TradingRail audit · XAUUSD · signals · synthetic data
   Bootstrap 5th pct +24.7% return over 126 signals
 ```
 
-Then point it at your own files:
+Then point it at your own files (`npx -y github:naimkatiman/holygrail template signals` prints the column layout):
 
     npx -y github:naimkatiman/holygrail audit --prices quotes.csv --signals ideas.csv --spread 2.0 --slip 0.5 --format text
 
@@ -69,6 +69,10 @@ jobs:
           slip: '0.5'
           fail-if-net-lte: '0'
 ```
+
+Or let the CLI add it for you, with synthetic sample files you then swap for your own:
+
+    npx -y github:naimkatiman/holygrail init
 
 Every run writes the after-cost table to the job summary and sets the `net`, `gross`, `passed` and `report` outputs. Try it with `demo: XAUUSD` before you have files.
 

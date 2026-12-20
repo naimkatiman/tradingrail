@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, stat, mkdir, writeFile, access } from 'node:fs/promises'
+import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { decode, FILE_LIMIT, number, readMarket } from '../lib/files.js'
-import { example } from '../lib/examples.js'
+import { example, template, templates } from '../lib/examples.js'
 import { loadFiles, available } from '../lib/workspace.js'
 import { report, checkReport } from '../lib/reports.js'
 import { spreadStats } from '../lib/spreads.js'
@@ -18,6 +19,9 @@ const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url
 const usage = `TradingRail v${pkg.version} · local execution-cost verification, spread index & MCP server
 
 Usage:
+  tradingrail init [--dir <path>] [--force]
+                                        Add a cost-gate workflow and sample files to a strategy repo
+  tradingrail template <kind> [SYMBOL]  Print a synthetic sample file (${Object.keys(templates).join(', ')})
   tradingrail audit [options]           Replay signals, stress strategies, or check reports (+ CI gates)
   tradingrail spreads [options]         Measure observed MT5/tick spreads by UTC hour or emit a signed receipt
   tradingrail index verify <files...>   Verify tradingrail-spread/0.1 receipts
@@ -209,6 +213,68 @@ async function runIndex(args) {
   console.log(format === 'markdown' ? formatIndexMarkdown(index).trimEnd() : JSON.stringify(index, null, 2))
 }
 
+const WORKFLOW = `# Added by "tradingrail init". Fails the build when the strategy loses after costs.
+# Replace the sample files in tradingrail/ with your own candles and signals, then tune the costs.
+name: TradingRail cost gate
+on:
+  push:
+  pull_request:
+jobs:
+  cost-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: naimkatiman/holygrail@main
+        with:
+          prices: tradingrail/prices.csv
+          signals: tradingrail/signals.csv
+          spread: '1.2'    # round-trip spread in basis points
+          slip: '0.4'      # per-side slippage in basis points
+          fee: '0.5'       # round-trip fee in basis points
+          fail-if-net-lte: '0'
+`
+
+async function exists(path) {
+  try { await access(path); return true } catch { return false }
+}
+
+async function runInit(args) {
+  const { values: v } = parseArgs({ args, allowPositionals: false, options: {
+    help: { type: 'boolean', short: 'h' }, force: { type: 'boolean' }, dir: { type: 'string' }
+  } })
+  if (v.help) return console.log(usage)
+  const root = v.dir ?? process.cwd()
+  const files = [
+    [join(root, '.github', 'workflows', 'tradingrail.yml'), WORKFLOW],
+    [join(root, 'tradingrail', 'prices.csv'), template('prices')],
+    [join(root, 'tradingrail', 'signals.csv'), template('signals')]
+  ]
+  const taken = []
+  for (const [path] of files) if (await exists(path)) taken.push(relative(root, path))
+  if (taken.length && !v.force) throw Error('Already exists: ' + taken.join(', ') + '. Re-run with --force to overwrite.')
+  for (const [path, body] of files) {
+    await mkdir(join(path, '..'), { recursive: true })
+    await writeFile(path, body)
+  }
+  console.log([
+    'Added:',
+    ...files.map(([path]) => '  ' + relative(root, path)),
+    '',
+    'The sample files are synthetic gold data. Try them now:',
+    '  npx -y github:naimkatiman/holygrail audit --prices tradingrail/prices.csv --signals tradingrail/signals.csv --format text',
+    '',
+    'Then replace them with your own candles and signals, commit, and push.',
+    'If your .gitignore skips *.csv, add: !tradingrail/*.csv'
+  ].join('\n'))
+}
+
+function runTemplate(args) {
+  const [kind, symbol = 'XAUUSD'] = args
+  if (!kind || !(kind in templates)) throw Error('Choose a template: ' + Object.keys(templates).join(', ') + '.')
+  if (!['XAUUSD', 'BTCUSDT'].includes(symbol)) throw Error('Sample symbols are XAUUSD and BTCUSDT.')
+  process.stdout.write(template(kind, symbol))
+}
+
 function runRecords(args) {
   const script = fileURLToPath(new URL('../records.js', import.meta.url))
   const res = spawnSync(process.execPath, [script, ...args], { stdio: 'inherit' })
@@ -216,10 +282,14 @@ function runRecords(args) {
   process.exitCode = res.status ?? 1
 }
 
+process.stdout.on('error', err => { if (err.code === 'EPIPE') process.exit(0); throw err })
+
 async function main() {
   const [command, ...rest] = process.argv.slice(2)
   if (!command || command === '--help' || command === '-h') return console.log(usage)
   if (command === '--version' || command === '-v') return console.log(pkg.version)
+  if (command === 'init') return runInit(rest)
+  if (command === 'template') return runTemplate(rest)
   if (command === 'audit') return runAudit(rest)
   if (command === 'spreads') return runSpreads(rest)
   if (command === 'index') return runIndex(rest)

@@ -83,3 +83,25 @@ test('MCP registry metadata stays in step with package.json', async () => {
   assert.equal(server.packages[0].version, pkg.version)
   assert.ok(server.description.length <= 100)
 })
+
+test('init scaffolds a working cost gate and refuses to overwrite', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tr-init-'))
+  const first = runCli('init', '--dir', dir)
+  assert.equal(first.status, 0, first.stderr)
+  const workflow = readFileSync(join(dir, '.github/workflows/tradingrail.yml'), 'utf8')
+  assert.match(workflow, /uses: naimkatiman\/holygrail@main/)
+  assert.match(workflow, /prices: tradingrail\/prices\.csv/)
+  const audit = runCli('audit', '--prices', join(dir, 'tradingrail/prices.csv'), '--signals', join(dir, 'tradingrail/signals.csv'), '--quiet', '--fail-if-net-lte', '0')
+  assert.equal(audit.status, 0, audit.stderr)
+  const again = runCli('init', '--dir', dir)
+  assert.equal(again.status, 1)
+  assert.match(again.stderr, /Already exists/)
+  assert.equal(runCli('init', '--dir', dir, '--force').status, 0)
+})
+
+test('template prints synthetic sample files and rejects unknown kinds', () => {
+  const ticks = spawnSync(process.execPath, ['bin/tradingrail.js', 'template', 'ticks', 'BTCUSDT'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  assert.equal(ticks.status, 0)
+  assert.match(ticks.stdout, /^time,symbol,bid,ask\n.+,BTCUSDT,/)
+  assert.equal(runCli('template', 'nope').status, 1)
+})
