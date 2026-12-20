@@ -71,8 +71,8 @@ body:not([data-view]) #content:empty { min-height:100svh }
 /* Chips on the plate: one style. */
 .fx-pin { position:absolute; left:0; top:0; z-index:2; will-change:transform }
 /* The shown window's dates, on the plate over its cursor. */
-.fx-when { display:flex; align-items:center; height:24px; padding:0 9px 1px; border-radius:12px; background:#131f38; color:#fff; font-size:13px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; pointer-events:none }
-.fx-when:empty { display:none }
+.fx-dates { display:flex; align-items:center; height:24px; padding:0 9px 1px; border-radius:12px; background:#131f38; color:#fff; font-size:13px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; pointer-events:none }
+.fx-dates:empty { display:none }
 /* The ranked well's name, on the plate under it. */
 .fx-title { display:flex; align-items:center; gap:6px; height:18px; font-size:13px; font-weight:680; color:#131f38; white-space:nowrap; pointer-events:none }
 .fx-title svg { color:#56637c; flex:none }
@@ -174,7 +174,7 @@ body[data-view=market] .stage-chip { display:none }
 @media screen and (min-width:960px) {
   .fx-scene .stage-axis span { font-size:14px; line-height:19px }
   .fx-periods span { font-size:14px }
-  .fx-when { height:26px; padding:0 10px 1px; border-radius:13px; font-size:14px }
+  .fx-dates { height:26px; padding:0 10px 1px; border-radius:13px; font-size:14px }
   .fx-title { font-size:14px; height:19px }
 }
 @media screen and (max-width:1180px) {

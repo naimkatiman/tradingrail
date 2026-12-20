@@ -14,7 +14,7 @@ export const AIR=40
 // screens seat the plate under the headline. The limit handle rides in the
 // gutter on its right, or on a portrait phone in the plate's own column. In explore mode the headline and the bar step aside:
 // the plate fills the screen between Close and the strip.
-export const KNOB={compact:0,short:56,wide:118}
+const KNOB={compact:0,short:56,wide:118}
 export function frameOf(host,targets,size,mode,exploring=false){
   const base=host.getBoundingClientRect(),head=targets.head.getBoundingClientRect(),bar=targets.bar.getBoundingClientRect()
   const wide=mode==='wide'

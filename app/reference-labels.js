@@ -97,7 +97,7 @@ export function labelLayer(host,targets){
   }
   // The dates of the shown window on the plate above its cursor, and a thin
   // line from them to the same window in the ranked well.
-  function cursor(geo,path){
+  function cursor(geo){
     const node=targets.when,bar=geo.shown>=0?geo.bar(geo.shown):null
     if(!node)return ''
     if(!bar){show(node,false);return ''}

@@ -54,6 +54,15 @@ test('the ranked row runs from the best change to the worst, and the windows pas
   assert.ok(order.slice(0,-hits).every(i=>!reached(w[i],1)))
 })
 
+test('the plate\'s date pill and the spoken dates in the status carry different names',()=>{
+  const ids=new Set([...view.matchAll(/id="(fx-[\w-]+)"/g)].map(m=>m[1]))
+  // the first pin on the plate is the date pill over the cursor
+  const pill=view.match(/<div class="fx-marks"><span class="([^"]*)"/)[1].split(/\s+/)
+  assert.ok(pill.includes('fx-dates'),pill.join(' '))
+  assert.deepEqual(pill.filter(name=>ids.has(name)),[])
+  assert.ok(ids.has('fx-when'))
+})
+
 test('"How this works" describes only what the chart draws, in words true on a desktop and on a phone',()=>{
   const said=view.match(/<summary>How this works<\/summary>\s*<p>([\s\S]*?)<\/p>/)[1]
   const drawn=['flat','scene'].map(f=>readFileSync(new URL('../app/reference-'+f+'.js',import.meta.url),'utf8')).join('\n')
