@@ -207,13 +207,16 @@ test('the journal page signs every amount the same way as the Checkup',()=>{
 test('a file without a currency is never captioned with one, and each place says so the same way',()=>{
   const data=exampleWithCharges(),r=analyze('journal',data)
   const page=(d,journalMode)=>trader({data:d,view:'journal',journalMode,controls:{costs:defaults},page:0,review:null},r)
+  const file={...data,demo:false}
   assert.equal(inCurrency(null),unnamed+'.')
+  assert.equal(inCurrency(null,true),'Example amounts, no currency.')
   for(const mode of ['review','week']){
-    const html=page(data,mode)
+    const html=page(file,mode)
     assert.doesNotMatch(html,/account currency/i,mode)
     assert.ok(html.includes('<small>'+unnamed+'</small>'),mode+': the net metric')
+    assert.ok(page(data,mode).includes('<small>Example amounts, no currency</small>'),mode+': the example says what it is')
   }
-  assert.ok(page(data,'week').includes(' · '+unnamed.toLowerCase()+'</span>'),'the week pane')
+  assert.ok(page(file,'week').includes(' · '+unnamed.toLowerCase()+'</span>'),'the week pane')
   // Settled deals always name their currency: that path is unchanged.
   const broker={currency:'USD',system:'hedging',from:0,to:7*86400000,pending:0}
   assert.equal(inCurrency(broker),'All amounts in USD.')
@@ -285,12 +288,6 @@ test('a value under its well has room for its own line above the bucket names',a
   assert.ok(ROOM>=20+6+2*2,'room '+ROOM)
 })
 
-test('the unchosen losses rest quieter so the chosen loss is the saturated focus',()=>{
-  const css=readFileSync(new URL('../app/journal-stage.css',import.meta.url),'utf8')
-  assert.match(css,/\.dna-col\.loss:not\(\.now\):not\(\.over\):not\(\.tile\) \{ fill:#/)
-  const scene=readFileSync(new URL('../app/journal-scene.js',import.meta.url),'utf8')
-  assert.match(scene,/now\|\|over\?LOSS:RESTING/)
-})
 
 test('the stage sheet leaves the shell its layout and gives phones a landscape layout',()=>{
   const css=readFileSync(new URL('../app/journal-stage.css',import.meta.url),'utf8')
@@ -305,6 +302,105 @@ test('the stage sheet leaves the shell its layout and gives phones a landscape l
   assert.doesNotMatch(css,/cursor:grab/)
   // The empty content keeps the first screen, so the footer does not paint at the top and jump.
   assert.match(css,/#content:empty \{ min-height:100svh \}/)
+})
+
+test('break-even is named on the plinth face where no well cuts it, at the right end when it can be',async()=>{
+  const {zeroAt,side}=await import('../app/journal-layout.js')
+  const size=measure({up:220,down:80},wide,6,.3,.12,.05)
+  // The example: the last bucket gains, so the name ends at the plinth's right end.
+  const at=zeroAt([-8.66,-78.94,216,219,180,80],wide,size,1)
+  close(at.x,side(wide)-.12)
+  assert.equal(at.side,'left')
+  // Every free run is the face between the wells: the name never crosses one.
+  const values=[200,-80,30,-5,-40,-60],narrow=measure({up:200,down:80},slim,6,.3,.12,.05)
+  const spot=zeroAt(values,slim,narrow,1.1)
+  const wells=pockets(values,slim,narrow)
+  assert.ok(spot,'a run wide enough exists')
+  assert.ok(wells.every(p=>spot.x<=p.x0-.04||spot.x-1.1>=p.x1+.04),'clear of every well')
+  // No run wide enough: no name rather than one over a well.
+  assert.equal(zeroAt([-1,-1,-1,-1,-1,-1],slim,narrow,1.1),null)
+})
+
+test('each tray row leaves room past its end for its own total',async()=>{
+  for(const form of [wide,slim])assert.ok(form.tray<=.8,'the longer row stops short of the tray end')
+  const {wire}=await import('../app/journal-flat.js')
+  const added=[],node=()=>({})
+  const targets={pin:node(),tag:node(),names:[],captions:[],values:[],totals:[node(),node()],zero:node()}
+  const size=measure({up:1,down:1},wide,4)
+  const t=tray({up:[30,20],upAt:[0,1],down:[-60,-40],downAt:[2,3]},wide,size)
+  const s={bars:[],n:0,selected:0,tray:t,pinned:-1,hovered:null,grow:1,pit:size.pit,size,unit:90,data:{values:[-50]},known:()=>true}
+  wire({add:(n,spec)=>{added.push([n,spec]);return {...spec,w:80,h:16}}},targets,()=>s)
+  const out=[0,0,0],spec=n=>added.find(([m])=>m===n)[1]
+  assert.equal(spec(targets.totals[0]).at(out),true)
+  assert.ok(out[0]>t.ends.win&&Math.abs(out[1]-t.rows.win)<1e-9,'the won total starts past the won row')
+  assert.equal(spec(targets.totals[1]).at(out),true)
+  assert.ok(out[0]>t.ends.loss&&Math.abs(out[1]-t.rows.loss)<1e-9,'the lost total starts past the lost row')
+})
+
+test('the headline reads the selected bucket, scoped, and the account total sits under it',async()=>{
+  const {heroFor,overall}=await import('../app/trade-review.js')
+  const data=exampleWithCharges(),r=analyze('journal',data),t=tradeReview(r.rows)
+  assert.deepEqual(heroFor('timing',t.timing[1]),{figure:'-78.94',scope:'04–08 net',tone:'negative'})
+  assert.deepEqual(heroFor('timing',t.timing[2]),{figure:'+216.66',scope:'08–12 net',tone:'positive'})
+  assert.equal(heroFor('size',t.size[2]).scope,'1.5× cap')
+  assert.equal(heroFor('costs',t.costs[0]).scope,'Commission')
+  assert.equal(heroFor('timing',t.timing[1],{currency:'USD'}).scope,'04–08 net · USD')
+  assert.equal(heroFor('timing',{...t.timing[1],value:null}).figure,'–')
+  assert.equal(overall(r.net),'Overall <b class="tone" data-tone="gain">+609.44</b>')
+  assert.equal(overall(-.004),'Overall <b class="tone" data-tone="flat">0.00</b>')
+})
+
+test('the lens tabs are plain names: no finding printed in them, and the scrub needs no floating chip',async()=>{
+  assert.doesNotMatch(reviewPanel(''),/dna-leak/)
+  const {scrubbing}=await import('../app/journal-flat.js')
+  const s=scrubbing({count:()=>6,current:()=>1,select(){},quiet(){},label:()=>'Entry window',read:()=>({what:'x'})},()=>{},()=>{},()=>null)
+  assert.equal('read' in s,false)
+})
+
+test('every bucket is solid clay at its true value; the chosen one steps forward under its light',()=>{
+  const scene=readFileSync(new URL('../app/journal-scene.js',import.meta.url),'utf8')
+  assert.doesNotMatch(scene,/ghost|glass|SheetMaterial/i)
+  const css=readFileSync(new URL('../app/journal-stage.css',import.meta.url),'utf8')
+  assert.doesNotMatch(css,/\.dna-col\.gain \{ fill:#e2eee9/)
+  assert.doesNotMatch(css,/\.dna-held \.dna-value/)
+})
+
+test('labels keep a clear space from their neighbours, not a hairline',()=>{
+  const node=(w,h)=>({style:{},offsetWidth:w,offsetHeight:h})
+  const at=(x,y)=>out=>{out[0]=x;out[1]=y;out[2]=0;return true}
+  const layer=labelLayer(),a=node(50,18),b=node(50,18)
+  layer.add(a,{side:'above',gap:6,space:6,at:at(100,100)})
+  layer.add(b,{side:'above',gap:6,space:6,at:at(154,100),alt:{side:'above',gap:30,at:at(154,100)}})
+  layer.measure()
+  layer.place((x,y,z,out)=>{out[0]=x;out[1]=y;return out},400,400)
+  assert.ok(layer.box(b).y+18<=layer.box(a).y,'four pixels apart is a clash: the second steps up')
+})
+
+test('the value axis names round levels only; break-even has its own label on the face',async()=>{
+  const {axisSpec}=await import('../app/journal-flat.js')
+  const {side}=await import('../app/journal-layout.js')
+  const data={values:[-8,-79,216,219,180,80],level:{up:219,down:79}},size=measure(data.level,wide,6)
+  for(const narrow of [false,true]){
+    const spec=axisSpec(data,size,narrow?slim:wide,narrow)
+    assert.equal(spec.value.format(0),'')
+    assert.equal(spec.value.format(200),'+200')
+  }
+  // On a desk the levels end at the plinth's right end, inside it, on their lines.
+  const desk=axisSpec(data,size,wide,false)
+  assert.equal(desk.value.side,'left')
+  assert.ok(desk.value.at(100)[0]<side(wide))
+  // In the hand a level the first bar would cover is left unnamed.
+  const tall=axisSpec({values:[210,-79,216,219,180,80],level:{up:219,down:79}},measure({up:219,down:79},slim,6),slim,true)
+  assert.equal(tall.value.format(100),'')
+})
+
+test('small fixes: one position is singular, a zero drawdown is not red, the example says it is an example',()=>{
+  const pos=(i,net)=>({id:String(i),symbol:'XAUUSD',open:i*3600000,t:i*3600000+2000,net,lots:1,hasStop:true,charges:{commission:-1,fee:null,swap:.5}})
+  assert.doesNotMatch(weekPanel({},journal([pos(1,12)]).rows),/\b1 positions\b/)
+  const data=exampleWithCharges(),r=analyze('journal',data)
+  const html=trader({data,view:'journal',journalMode:'week',controls:{costs:defaults},page:0,review:null},{...r,drawdown:0})
+  assert.match(html,/<span>Max drawdown<\/span><div class="metric-number "><strong>0\.00<\/strong>/)
+  assert.doesNotMatch(html,/in the file/,'the bundled example is not a file')
 })
 
 test('the selected bucket keeps its value on the model',async()=>{

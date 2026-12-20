@@ -18,8 +18,9 @@ export const SEAT=.028
 // A wide plinth for a desk, a short one in the hand. share: block width per
 // slot; most: the tallest the value scale may get, in model units; tray: the
 // share of the tray the longer row takes, the rest holds its caption.
-export const wide={length:13,block:1.45,share:.56,most:6.4,margin:.34,cap:.36,tray:1,narrow:false}
-export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,tray:1,narrow:true}
+// The longer row stops short of the tray's end, so each row's total sits past it.
+export const wide={length:13,block:1.45,share:.56,most:6.4,margin:.34,cap:.36,tray:.8,narrow:false}
+export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,tray:.72,narrow:true}
 export const side=form=>form.length/2+form.margin+form.cap
 
 // The levels of one lens: the highest gain and the deepest loss among bucket totals.
@@ -54,8 +55,8 @@ export function budget(view,inset,form){
   const free=(view.height-inset.top-inset.bottom)/unit-fixed-2*(ROOM/unit)
   return {unit,value:Math.max(1.6,Math.min(form.most,free))}
 }
-// The face under the tray carries the tray's sum on one line: room for it.
-export const baseOf=unit=>Math.max(BASE,36/unit)
+// The lip of face under the tray: a few pixels of porcelain, never less than BASE.
+export const baseOf=unit=>Math.max(BASE,16/unit)
 export const bottom=size=>-(size.pit+LIP+CHANNEL+(size.base??BASE))
 // The roof over a well: at least 4 CSS px, so it reads as the plane's own edge.
 export const roofOf=unit=>Math.max(.05,4/unit)
@@ -78,10 +79,17 @@ export function pockets(values,form,size){
   })
   return out
 }
-// Index of the slot under model x.
-export function slotAt(list,x){
-  for(let i=0;i<list.length;i++)if(x<list[i].x1)return i
-  return list.length-1
+// Where break-even is named: on the face just under its top edge, in the
+// rightmost stretch no well cuts that holds width model units with pad on
+// each side. Returns the name's right end ({x, side:'left'}), or null when
+// no stretch is wide enough (then it is not named rather than named over a well).
+export function zeroAt(values,form,size,width,pad=.12){
+  const s=side(form),cuts=pockets(values,form,size).sort((a,b)=>a.x0-b.x0),runs=[]
+  let from=-s
+  for(const p of cuts){runs.push([from,p.x0]);from=p.x1}
+  runs.push([from,s])
+  for(let k=runs.length-1;k>=0;k--){const [a,b]=runs[k];if(b-a-2*pad>=width)return {x:b-pad,side:'left'}}
+  return null
 }
 
 // The two tray rows, wins (row 1) over losses (row -1).

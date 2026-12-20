@@ -1,4 +1,4 @@
-import { reviewPanel, bucketTable, money, trend, unnamed } from './trade-review.js'
+import { reviewPanel, bucketTable, money, trend, noCurrency } from './trade-review.js'
 import { tradeReview } from '../lib/trade-review.js'
 import { vaultPanel, settled } from './vault.js'
 import { patternPanel } from './position-review.js'
@@ -24,10 +24,11 @@ export function trader(ctx,r) {
   // The Checkup is a full stage that carries the mode switch. The other panes sit under it.
   const visual=pane==='review'?reviewPanel(switches):switches+(pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows))
   // Signed like the Checkup above, so one amount never reads two ways.
-  const m = metric(broker?'Settled P&L':'Reported net',money(r.net),broker?.currency??unnamed,trend(r.net))+
+  // A drawdown that prints 0.00 carries no sign and no loss colour.
+  const m = metric(broker?'Settled P&L':'Reported net',money(r.net),broker?.currency??noCurrency(ctx.data.demo),trend(r.net))+
     metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+(broker?' deals':' positions'))+
     metric(broker?'Flagged deals':'Flagged positions',r.flagged,'Each counted once')+
-    metric('Max drawdown',amount(-r.drawdown),broker?'Settled deals only':'Closed positions only','down')
+    metric('Max drawdown',money(-r.drawdown),broker?'Settled deals only':'Closed positions only',trend(-r.drawdown))
   const graph = card('Cumulative P&L',legend(chartData(ctx,r))+frame)
   const flags=card('Patterns to review',r.flags.map(x=>`<div class="flag">
     <strong>${flagLabels[x.key]}</strong> ${badge(x.coverage?x.n+' of '+x.coverage:'No evidence','neutral')}
