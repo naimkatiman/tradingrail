@@ -6,15 +6,16 @@
 .fx-scene.fx-live svg,.fx-scene:not(.fx-live) canvas { display:none }
 .fx-ties { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:visible }
 .fx-ties path { fill:none; stroke:#131f38; stroke-opacity:.5; stroke-width:1.25; stroke-linecap:round; stroke-linejoin:round }
-.fx-ties path+path { fill:#131f38; fill-opacity:.8; stroke:none }
+.fx-ties path:nth-child(2) { fill:#131f38; fill-opacity:.8; stroke:none }
+/* The cursor's wire: from its dates down to the well, and over to the same window ranked. */
+.fx-ties .fx-wire { stroke:#131f38; stroke-opacity:.42; stroke-width:1.2 }
 
 /* Flat chart: the same frame drawn straight on. */
-.fx-case { fill:#f7f8fb; stroke:#d5dbe7 }
-.fx-field { fill:#eceff5 }
+.fx-case { fill:#f6f7fa; stroke:#d9dee8 }
+.fx-field { fill:#e9ecf2; stroke:#d9dee8 }
 .fx-grid { stroke:#d3d9e4; stroke-width:1; fill:none }
 .fx-under { fill:#d9694a; fill-opacity:.07 }
-.fx-rod { stroke:#2348d0; stroke-width:1.5 }
-.fx-mark { fill:#2348d0 }
+.fx-rod { stroke:#1b2947; stroke-width:1.25 }
 .fx-col.gain { fill:#4d9c82 }
 .fx-col.loss { fill:#c98466 }
 .fx-col.deep { fill:#9c3f30 }
@@ -22,10 +23,10 @@
 .fx-deck { fill:#fff; stroke:#9aa5bb; stroke-width:1 }
 .fx-sheet-line { stroke:#e7805c; stroke-width:2.5; fill:none; stroke-linecap:round }
 .fx-level { font-size:12px; font-weight:620; fill:#3a4763; font-variant-numeric:tabular-nums }
+@media screen and (min-width:960px) { .fx-level,.fx-date { font-size:14px } }
 .fx-level.zero { fill:#131f38; font-weight:700 }
 .fx-date { font-size:12px; font-weight:600; fill:#3a4763 }
-.fx-lane { fill:#dfe6fb }
-.fx-clamp { stroke:#2348d0; stroke-width:2; fill:none; stroke-linejoin:round; stroke-linecap:round }
+.fx-lane { fill:#dbe1ec }
 
 /* The FX heading is empty in the staged shell; its base margin would push
    the stage 16 to 24px below the first screen. */
@@ -47,17 +48,14 @@ body:not([data-view]) #content:empty { min-height:100svh }
 .fx-figure b { font-size:18px; font-weight:620; color:#56637c }
 .fx-line { display:flex; align-items:baseline; flex-wrap:wrap; margin-top:8px; font-size:16px; color:#3a4763; white-space:pre }
 .fx-line>b { font-weight:680; font-variant-numeric:tabular-nums }
-/* The key to the shown bar: the cobalt rod with its rim tab, as it stands in the frame. */
-.fx-dot { position:relative; align-self:center; width:3px; height:13px; margin:0 9px 0 10px; border-radius:1px; background:#2348d0 }
-.fx-dot::before { content:""; position:absolute; left:-2.5px; top:-1px; width:8px; height:3px; border-radius:1px; background:#2348d0 }
-#fx-when { font-weight:650; color:var(--text,#131f38); font-variant-numeric:tabular-nums }
-#fx-rates { font-variant-numeric:tabular-nums; margin-left:14px; color:#56637c }
+.fx-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+#fx-rates { font-variant-numeric:tabular-nums; margin-left:16px; color:#3a4763 }
 .fx-row { display:flex; align-items:center; gap:8px; min-width:0; margin-top:14px }
-.fx-count { margin-top:10px; font-size:16px; color:#3a4763; white-space:nowrap }
-.fx-count b { font-weight:700; font-variant-numeric:tabular-nums; color:var(--text,#131f38) }
+.fx-count { margin-top:12px; font-size:20px; line-height:1.2; color:#3a4763; white-space:nowrap; letter-spacing:-.005em }
+.fx-count b { font-weight:720; font-variant-numeric:tabular-nums; color:var(--text,#131f38) }
 #fx-hit { color:#8f3526 }
 /* The two tones of a loss bar: the part past the limit is the dark one the count counts. */
-.fx-swatch { display:inline-block; vertical-align:-2px; width:7px; height:16px; margin-right:8px; border-radius:2px; background:linear-gradient(#c98466 0 45%,#9c3f30 45%) }
+.fx-swatch { display:inline-block; vertical-align:-3px; width:8px; height:20px; margin-right:9px; border-radius:2px; background:linear-gradient(#c98466 0 45%,#9c3f30 45%) }
 .fx-invalid .fx-result,.fx-invalid .fx-count,.fx-invalid .fx-marks,.fx-invalid .fx-knob,.fx-invalid .fx-ties { visibility:hidden!important }
 
 .fx-position,.fx-source,.fx-marks [data-fx=jump],.fx-bar,.fx-sheet {
@@ -70,8 +68,14 @@ body:not([data-view]) #content:empty { min-height:100svh }
 .fx-source { display:flex; align-items:center; gap:8px; min-height:44px; min-width:44px; padding:0 14px 0 11px; border-radius:999px; font-size:14px; color:#3a4763; white-space:nowrap }
 .fx-source svg { color:#2348d0; flex:none }
 
-/* Chips on the frame: one style. */
+/* Chips on the plate: one style. */
 .fx-pin { position:absolute; left:0; top:0; z-index:2; will-change:transform }
+/* The shown window's dates, on the plate over its cursor. */
+.fx-when { display:flex; align-items:center; height:24px; padding:0 9px 1px; border-radius:12px; background:#131f38; color:#fff; font-size:13px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; pointer-events:none }
+.fx-when:empty { display:none }
+/* The ranked well's name, on the plate under it. */
+.fx-title { display:flex; align-items:center; gap:6px; height:18px; font-size:13px; font-weight:680; color:#131f38; white-space:nowrap; pointer-events:none }
+.fx-title svg { color:#56637c; flex:none }
 .fx-marks [data-fx=jump] { display:flex; align-items:center; gap:7px; height:30px; padding:0 12px 1px; border-radius:999px; font-size:14px; color:#3a4763; white-space:nowrap; font-variant-numeric:tabular-nums }
 .fx-marks [data-fx=jump] b { font-size:14px; font-weight:700 }
 .fx-marks [data-fx=jump]:before { content:""; position:absolute; inset:-7px -3px }
@@ -136,11 +140,17 @@ body:not([data-view]) #content:empty { min-height:100svh }
 .fx-stage :focus-visible,.fx-below :focus-visible { outline:3px solid #2348d0; outline-offset:2px }
 .fx-stage .fx-amount input:focus-visible { outline:0 }
 
-/* Numbered levels: a step larger on a desktop, and lit for a moment when a
-   new period brings its own scale. */
-.fx-scene .stage-axis span { transition:color .7s,background-color .7s }
-.fx-rescaled .fx-scene .stage-axis span:not(.zero) { color:#fff; background:#2348d0; transition:none }
+/* Numbered levels and months are printed on the plate: plain type, no
+   pills. A step larger on a desktop, and lit for a moment when a new period
+   brings its own scale. */
+.fx-scene .stage-axis span { padding:0; background:none; color:#3a4763; transition:color .7s }
+.fx-scene .stage-axis span.zero { color:#131f38 }
+.fx-rescaled .fx-scene .stage-axis span:not(.zero) { color:#2348d0; transition:none }
 .fx-rescaled .fx-level:not(.zero) { fill:#2348d0 }
+/* The plate shows the reading itself: the dates over the cursor and the
+   headline. The kit's finger chip would cover the bars being compared, so
+   it stays hidden here; its status line still speaks. */
+body[data-view=market] .stage-chip { display:none }
 
 /* Every window, under the first screen. */
 .fx-below { box-sizing:border-box; width:100%; min-width:0; max-width:760px; margin:0 auto; padding:40px var(--gut) 12px; color:#3a4763; font-size:14px }
@@ -164,15 +174,15 @@ body:not([data-view]) #content:empty { min-height:100svh }
 @media screen and (min-width:960px) {
   .fx-scene .stage-axis span { font-size:14px; line-height:19px }
   .fx-periods span { font-size:14px }
+  .fx-when { height:26px; padding:0 10px 1px; border-radius:13px; font-size:14px }
+  .fx-title { font-size:14px; height:19px }
 }
 @media screen and (max-width:1180px) {
   .fx-periods button { min-width:84px; padding:4px 11px }
 }
-/* Touch screens: a vertical drag that starts on the frame belongs to the
-   page, and a short one springs back to the first screen. */
+/* Touch screens: a vertical drag that starts on the plate belongs to the
+   page and stays where the finger leaves it; a sideways one scrubs. */
 @media screen and (max-width:959px) {
-  html:has(body[data-view=market]) { scroll-snap-type:y mandatory; scroll-padding:0 }
-  .fx-stage,.fx-below { scroll-snap-align:start }
   .fx-stage { --rest:calc(var(--dock-h,0px) + 10px) }
   .fx-bar { top:auto; right:auto; left:var(--gut); bottom:var(--rest) }
 }
@@ -184,9 +194,6 @@ body:not([data-view]) #content:empty { min-height:100svh }
   .fx-figure strong { font-size:clamp(44px,14.6vw,60px) }
   .fx-figure b { font-size:15px }
   .fx-line { margin-top:3px; font-size:15px }
-  .fx-dot { margin:0 8px 0 7px }
-  /* The shown period's percentage sits in its chip just below the frame. */
-  #fx-pct { display:none }
   #fx-rates { display:none }
   .fx-row { margin-top:9px }
   .fx-position { flex:1 1 auto; justify-content:flex-start; gap:8px; padding:0 12px 0 14px; font-size:14px }
@@ -194,17 +201,20 @@ body:not([data-view]) #content:empty { min-height:100svh }
   .fx-position>svg { margin-left:auto }
   .fx-source { flex:none; width:44px; padding:0; justify-content:center }
   .fx-source span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-  .fx-count { margin-top:9px; font-size:14px; padding-left:2px }
-  .fx-swatch { height:14px; margin-right:7px }
-  .fx-bar { right:calc(var(--gut) + 66px); padding:4px; border-radius:20px }
+  .fx-count { margin-top:10px; font-size:18px; padding-left:2px }
+  .fx-swatch { height:18px; margin-right:8px }
+  .fx-bar { right:var(--gut); padding:4px; border-radius:20px }
   .fx-periods { gap:2px }
   .fx-periods button { flex:1; min-width:0; justify-items:center; row-gap:1px; padding:5px 2px; min-height:52px; border-radius:16px; text-align:center }
   .fx-periods b { font-size:14px }
-  .fx-stage { --stage-explore-right:var(--gut); --stage-explore-bottom:var(--rest) }
-  .fx-stage .stage-explore { flex-direction:column; justify-content:center; gap:1px; padding:0; width:60px; min-height:60px; border-radius:20px; font-size:12px; font-weight:650 }
+  /* Explore waits beside the headline figure, out of the thumb's row of periods. */
+  .fx-stage { --stage-explore-right:var(--gut); --stage-explore-bottom:calc(100% - var(--top-h,64px) - 54px) }
+  .fx-figure { padding-right:52px }
+  .fx-stage .stage-explore { width:44px; height:44px; min-height:0; padding:0; justify-content:center; border-radius:50% }
+  .fx-stage .stage-explore span { display:none }
   .fx-marks [data-fx=jump] { height:28px; padding:0 10px 1px; gap:5px; font-size:13px }
   .fx-marks [data-fx=jump] b { font-size:13px }
-  .fx-knob { flex-direction:column; justify-content:center; gap:0; height:50px; width:54px; padding:0; border-radius:16px; font-size:12px; line-height:1.15 }
+  .fx-knob { flex-direction:column; justify-content:center; gap:0; height:50px; width:46px; padding:0; border-radius:15px; font-size:12px; line-height:1.15 }
   .fx-knob b { font-size:15px }
   /* Sheets rise above the dock; the headline stays in view. */
   .fx-sheet,#fx-more { left:8px; right:8px; top:auto; width:auto; bottom:calc(var(--dock-h,0px) + 8px); max-height:calc(100svh - var(--dock-h,0px) - 190px); z-index:8; padding:24px 18px 18px; border-radius:24px; background:#fff; box-shadow:0 -18px 60px #131f3833 }
@@ -215,8 +225,7 @@ body:not([data-view]) #content:empty { min-height:100svh }
   /* The sign carries gain and loss here; the arrow would not fit. */
   .fx-periods b { font-size:13px }
   .fx-periods b::before { display:none }
-  .fx-bar { right:calc(var(--gut) + 60px) }
-  .fx-stage .stage-explore { width:54px }
+  .fx-count { font-size:16px }
 }
 /* A short portrait phone gives the frame the height a smaller headline frees. */
 @media screen and (max-width:699px) and (max-height:700px) {
@@ -225,7 +234,6 @@ body:not([data-view]) #content:empty { min-height:100svh }
   .fx-row { margin-top:6px }
   .fx-count { margin-top:5px }
   .fx-periods button { min-height:48px; padding:3px 2px }
-  .fx-stage .stage-explore { min-height:56px }
 }
 /* Landscape phone: headline and periods in a column, the frame beside them. */
 @media screen and (max-height:610px) and (max-width:959px) and (orientation:landscape) {
@@ -234,26 +242,26 @@ body:not([data-view]) #content:empty { min-height:100svh }
   .fx-figure strong { font-size:clamp(36px,5.6vw,48px) }
   .fx-figure b { font-size:14px }
   .fx-line { margin-top:2px; font-size:14px }
-  .fx-dot { margin:0 7px 0 6px }
   #fx-rates { display:none }
   .fx-row { margin-top:8px }
   .fx-position { flex:1 1 auto; font-size:13px; padding:0 10px 0 12px; gap:7px }
   .fx-position>svg { margin-left:auto }
   .fx-source { width:44px; padding:0; justify-content:center }
   .fx-source span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-  .fx-count { margin-top:6px; font-size:13px }
-  .fx-swatch { height:13px; margin-right:6px }
+  .fx-count { margin-top:6px; font-size:15px }
+  .fx-swatch { height:15px; margin-right:6px }
   .fx-bar { left:var(--gut); width:min(280px,36vw); padding:3px; border-radius:18px }
   .fx-periods { gap:2px }
   .fx-periods button { flex:1; min-width:0; justify-items:center; padding:3px 2px; min-height:46px; border-radius:15px; text-align:center }
   .fx-periods b { font-size:13px }
   .fx-marks [data-fx=jump] { height:28px; padding:0 10px 1px; gap:5px; font-size:13px }
   .fx-marks [data-fx=jump] b { font-size:13px }
-  .fx-knob { flex-direction:column; justify-content:center; gap:0; height:46px; width:52px; padding:0; border-radius:15px; font-size:12px; line-height:1.1 }
+  .fx-knob { flex-direction:column; justify-content:center; gap:0; height:46px; width:46px; padding:0; border-radius:15px; font-size:12px; line-height:1.1 }
   .fx-sheet,#fx-more { left:var(--gut); top:12px; bottom:12px; max-height:none; width:min(360px,60vw) }
   /* Explore waits in the column, above the periods, clear of the frame. */
   .fx-stage { --stage-explore-bottom:calc(var(--rest) + 60px); --stage-explore-right:calc(100% - var(--gut) - min(280px,36vw)) }
-  .fx-stage .stage-explore { padding:0 14px 0 10px; min-height:44px }
+  .fx-stage .stage-explore { width:auto; height:auto; padding:0 14px 0 10px; min-height:44px; border-radius:999px }
+  .fx-stage .stage-explore span { display:inline }
 }
 @media (prefers-reduced-motion:no-preference) {
   .fx-marks [data-fx=jump],.fx-periods button,.fx-position,.fx-source { transition:background-color .16s,color .16s }

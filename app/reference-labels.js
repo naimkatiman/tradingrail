@@ -1,13 +1,16 @@
-// Chips on the exposure frame. Best sits just above its bar and Worst just
+// Chips on the exposure plate. Best sits just above its bar and Worst just
 // below its bar, in the air the scale keeps above the highest and below the
 // lowest change, so a chip never covers a bar and its leader is a short stem.
 // Latest takes the lane on its own side of zero. Lanes are fixed, so chips
-// never trade places during a scrub; they step aside while a finger is down
-// and when their window is the shown one (the headline names it then). The
-// limit handle rides the limit in the gutter right of the frame, clear of the
-// data and of the screen edge. The model and the flat chart both call place()
-// with the same description of where things are, in host pixels.
-const EDGE=8,GAP=8,STEM=5
+// never trade places during a scrub; a chip steps aside when its window is
+// the shown or the selected one (the headline names it then), and slides
+// clear of the cursor and of the numbered levels between the wells. The
+// shown window's dates sit on the plate above its cursor, joined by a thin
+// line to the same window in the ranked well. The limit handle rides the
+// limit in the gutter right of the plate, clear of the data and of the
+// screen edge. The model and the flat chart both call place() with the same
+// description of where things are, in host pixels.
+const EDGE=6,GAP=8,STEM=5,ROW=11
 
 export function labelLayer(host,targets){
   // Every write is skipped when its value is the one already there, so a
@@ -24,7 +27,7 @@ export function labelLayer(host,targets){
     return box
   }
   function show(node,on){
-    if(shown.get(node)===on)return
+    if(!node||shown.get(node)===on)return
     shown.set(node,on)
     node.style.visibility=on?'':'hidden'
   }
@@ -34,20 +37,21 @@ export function labelLayer(host,targets){
     moved.set(node,t)
     node.style.transform=t
   }
-  function draw(path,d){if(moved.get(path)!==d){moved.set(path,d);path.setAttribute('d',d)}}
+  function draw(path,d){if(path&&moved.get(path)!==d){moved.set(path,d);path.setAttribute('d',d)}}
   const clash=(a,x,w)=>x<a.x+a.w+GAP&&x+w+GAP>a.x
   // The free x in one lane nearest to want, or null when the lane is full.
-  function slot(want,w,low,high,lane){
+  // Soft places (the cursor and its rank) are given up before a chip is.
+  function slot(want,w,low,high,lane,hard=false){
     const clamp=v=>Math.max(low,Math.min(high,v))
     let x=clamp(want)
-    const taken=placed.filter(a=>a.lane===lane)
+    const taken=placed.filter(a=>a.lane===lane&&!(hard&&a.soft))
     if(!taken.some(a=>clash(a,x,w)))return x
     let best=null
     for(const a of taken)for(const c of [a.x-w-GAP,a.x+a.w+GAP]){
       if(c<low||c>high||taken.some(b=>clash(b,c,w)))continue
       if(best===null||Math.abs(c-want)<Math.abs(best-want))best=c
     }
-    return best
+    return best===null&&!hard?slot(want,w,low,high,lane,true):best
   }
   const mark=(x,y)=>'M'+(x-2.5)+' '+y+'a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0Z'
   // A stem from the chip's near edge to the bar tip: straight when the chip
@@ -68,8 +72,8 @@ export function labelLayer(host,targets){
     const {w,h}=size(node,geo)
     if(!w){show(node,false);return null}
     // The lanes lie above the highest and below the lowest bar, so a chip may
-    // slide over the ranked field too without covering data.
-    const low=Math.max(EDGE,geo.field.left),high=Math.min(geo.width-EDGE,geo.field.right)-w
+    // slide over the ranked well too without covering data.
+    const low=Math.max(EDGE,geo.timeline.left),high=Math.min(geo.width-EDGE,geo.ranked.right)-w
     const own=lane==='top'?bar.gain:!bar.gain
     for(const k of spare?[lane,lane==='top'?'bottom':'top']:[lane]){
       const x=high<low?null:slot(bar.x-w/2,w,low,high,k)
@@ -85,26 +89,58 @@ export function labelLayer(host,targets){
     show(node,false)
     return null
   }
+  // The dates of the shown window on the plate above its cursor, and a thin
+  // line from them to the same window in the ranked well.
+  function cursor(geo,path){
+    const node=targets.when,bar=geo.shown>=0?geo.bar(geo.shown):null
+    if(!node)return ''
+    if(!bar){show(node,false);return ''}
+    const {w,h}=size(node,geo)
+    if(!w){show(node,false);return ''}
+    const x=Math.max(geo.timeline.left,Math.min(geo.timeline.right-w,bar.x-w/2)),y=Math.max(2,geo.plate.top+(geo.top-geo.plate.top-h)/2)
+    put(node,x,y)
+    show(node,true)
+    let d='M'+bar.x+' '+(y+h)+'V'+geo.top
+    if(geo.twin!==null&&geo.twin>x+w)d+='M'+(x+w)+' '+(y+h/2)+'H'+(geo.twin-4)+'Q'+geo.twin+' '+(y+h/2)+' '+geo.twin+' '+(y+h/2+4)+'V'+geo.top
+    return d
+  }
   function place(geo){
     placed.length=dots.length=0
     const lines=[],[worst,best,latest]=geo.indices,at=geo.shown
-    // Fixed marks: hidden while a finger is down and when their window is shown.
+    // The cursor and the ranked twin are taken in both lanes; so is the
+    // column between the wells wherever a numbered level sits at a lane's height.
+    const lanes={top:[geo.lanes.top-STEM-32,geo.lanes.top-STEM],bottom:[geo.lanes.bottom+STEM,geo.lanes.bottom+STEM+32]}
+    for(const lane of ['top','bottom']){
+      if(at>=0){const bar=geo.bar(at);if(bar)placed.push({x:bar.x-2,w:4,lane,soft:true})}
+      if(geo.twin!==null)placed.push({x:geo.twin-2,w:4,lane,soft:true})
+      const [y0,y1]=lanes[lane]
+      if(geo.levels.some(y=>y+ROW>y0&&y-ROW<y1))placed.push({x:geo.timeline.right,w:geo.ranked.left-geo.timeline.right,lane})
+    }
+    // Fixed marks: aside when their window is the shown or the selected one.
     const side=i=>{const bar=i>=0?geo.bar(i):null;return bar&&bar.gain?'top':'bottom'}
     const want=[[0,worst,'bottom'],[1,best,'top'],[2,latest,side(latest)]]
     for(const [k,i,lane] of want){
       const node=targets.marks[k]
-      if(geo.held||i===at||node.hidden||i<0)show(node,false)
+      if(i===at||i===geo.selected||node.hidden||i<0)show(node,false)
       else chip(node,geo,i,lane,lines,k===2)
     }
-    // The limit handle sits in the gutter right of the frame, centred on the limit.
+    const wire=cursor(geo)
+    // The ranked well's name, on the plate under it.
+    const title=targets.title
+    if(title){
+      const {w,h}=size(title,geo)
+      if(w){put(title,geo.ranked.left,geo.bottom+(geo.plate.bottom-geo.bottom-h)/2);show(title,true)}else show(title,false)
+    }
+    // The limit handle sits in the gutter right of the plate, centred on the limit.
     const knob=targets.knob
     if(geo.limit!==null){
-      const {w,h}=size(knob,geo),x=Math.min(geo.width-EDGE-w,geo.frame.right+6),y=Math.max(geo.field.top-h/2,Math.min(geo.field.bottom-h/2,geo.limit-h/2))
+      const {w,h}=size(knob,geo),x=Math.min(geo.width-EDGE-w,geo.plate.right+GAP),y=Math.max(geo.top-h/2,Math.min(geo.bottom-h/2,geo.limit-h/2))
       put(knob,x,y)
       show(knob,true)
     }else show(knob,false)
     draw(targets.ties[0],lines.join(''))
     draw(targets.ties[1],dots.join(''))
+    draw(targets.ties[2],wire)
   }
   return {place}
 }

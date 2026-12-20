@@ -1,44 +1,60 @@
 import { BoxGeometry, ExtrudeGeometry, Shape } from '../lib/three.js'
 
-// Proportions of the exposure frame, in world units. The frame is a shallow
-// porcelain slab seen straight on. Its window holds two fields that share one
-// value scale: on the left every window stands in the slot of its last day,
-// on the right the same windows stand ranked from best to worst, so the limit
-// cuts the ranked row where the losses begin to count. The bottom lip carries
-// a bracket over the shown window's days. A phone shows the same frame with
-// thicker details, so nothing shrinks to a hair.
-export function sizes(mode,aspect=0){
-  const compact=mode==='compact'
-  const s=compact
-    ?{mode,compact,L:16,S:4.6,gap:.8,H:12,mx:.24,mt:.16,mb:.16,bw:.34,lip:.6,zb:-5,zf:.3,bevel:.12,deck:.14,depth:1.3,rod:.07,line:.06,sheet:.14,grid:.035,lift:.5,caret:.3}
-    :{mode,compact,L:16,S:3.8,gap:.6,H:6,mx:.22,mt:.1,mb:.1,bw:.24,lip:.32,zb:-1.7,zf:.26,bevel:.08,deck:.065,depth:.56,rod:.028,line:.026,sheet:.07,grid:.016,lift:.3,caret:.14}
-  if(mode==='short'){s.lip=.44;s.S=4.2}
-  // A portrait phone's frame is drawn at half scale, so the long lens can
+// Proportions of the exposure plate, in world units. The plate is a thin
+// porcelain tile standing on the floor, seen straight on. Two shallow wells
+// are pressed into it and share one value scale: on the left every window
+// stands in the slot of its last day, on the right the same windows stand
+// ranked from best to worst, so the limit cuts the ranked row where the
+// losses begin to count. The numbered levels sit on the plate between the
+// wells, where both read them; the month names and the ranked well's name
+// sit on the plate under the wells; the shown window's dates sit on the
+// plate above them. The bars stand out of the wells in relief.
+//
+// The margins are set in screen pixels, since they carry 12 to 14 px text,
+// and turned into world units for the room the plate is given (CSS px).
+const MARGIN={
+  compact:{edge:7,column:44,top:34,bottom:28,well:4,share:.3},
+  short:{edge:7,column:44,top:32,bottom:26,well:4,share:.26},
+  wide:{edge:14,column:58,top:40,bottom:32,well:6,share:.22}
+}
+const DEPTH={
+  compact:{deck:.07,depth:.15,rod:.026,line:.03,sheet:.07,grid:.02,lift:.22,recess:.06,thick:.34,bevel:.05},
+  short:{deck:.06,depth:.18,rod:.024,line:.026,sheet:.06,grid:.016,lift:.24,recess:.07,thick:.4,bevel:.06},
+  wide:{deck:.065,depth:.2,rod:.026,line:.026,sheet:.07,grid:.016,lift:.3,recess:.09,thick:.5,bevel:.08}
+}
+export function sizes(mode,room={width:1100,height:620}){
+  const compact=mode==='compact',m=MARGIN[mode]
+  // A portrait phone's plate is drawn at half scale, so the long lens can
   // frame its tall field from a camera distance the stage can reach.
-  if(compact)for(const key of ['L','S','gap','H','mx','mt','mb','bw','lip','zb','zf','bevel','deck','depth','rod','line','sheet','grid','lift','caret'])s[key]*=.5
-  // The field takes the height the screen offers: tall on a portrait phone,
-  // low on a landscape one, in quarter steps so a small resize keeps the set.
-  if(aspect>0){
-    const [low,high]=compact?[4,20]:mode==='short'?[3.4,14]:[4.2,18]
-    const want=(s.L+s.gap+s.S+2*(s.mx+s.bw))/aspect-(s.mt+s.mb+s.bw+s.lip)
-    s.H=Math.round(Math.max(low,Math.min(high,want))*(compact?8:4))/(compact?8:4)
-  }
-  s.t0=-(s.L+s.gap+s.S)/2;s.t1=s.t0+s.L
-  s.r0=s.t1+s.gap;s.r1=s.r0+s.S
-  s.in0=s.t0-s.mx;s.in1=s.r1+s.mx
-  s.x0=s.in0-s.bw;s.x1=s.in1+s.bw
-  s.top=s.H+s.mt
-  s.yb=-s.mb-s.lip;s.yt=s.top+s.bw
-  // Bars stand a little behind the face of the frame; the cursor and the
-  // gridlines are wires just behind the bars, so a level reads at a bar's
-  // tip from the camera's slight height (a groove on the back panel would
-  // sit visibly lower than the tip it names).
-  s.barZ=s.zf-.08-s.depth/2
-  s.rodZ=s.barZ-s.depth/2-s.rod*2
-  s.wireZ=s.barZ-s.depth/2-s.grid*1.5
+  const L=compact?8:16
+  const fields=Math.max(120,room.width-2*m.edge-4*m.well-m.column)
+  // k: screen px per world unit, rounded so a small resize keeps the set.
+  const k=Math.max(4,Math.round(fields*(1-m.share)/L*4)/4)
+  const s={mode,compact,k,L,...DEPTH[mode]}
+  s.S=Math.round(fields*m.share/4)*4/k
+  s.well=m.well/k;s.edge=m.edge/k;s.column=m.column/k;s.mt=m.top/k;s.mb=m.bottom/k
+  // The wells take the height the screen offers, in quarter steps.
+  const [low,high]=compact?[L*.3,L*2.8]:mode==='short'?[L*.16,L*.7]:[L*.2,L*.9]
+  const want=(room.height-m.top-m.bottom-2*m.well)/k
+  s.H=Math.round(Math.max(low,Math.min(high,want))*4)/4
+  const width=2*s.edge+4*s.well+s.column+L+s.S
+  s.x0=-width/2;s.t0=s.x0+s.edge+s.well;s.t1=s.t0+L
+  s.r0=s.t1+2*s.well+s.column;s.r1=s.r0+s.S;s.x1=s.r1+s.well+s.edge
+  // The wells: their edges, a little outside the data.
+  s.in0=s.t0-s.well;s.in1=s.r1+s.well;s.w1=s.t1+s.well;s.w2=s.r0-s.well
+  s.top=s.H+s.well;s.low=-s.well
+  s.yb=s.low-s.mb;s.yt=s.top+s.mt
+  // In z: the plate's face, the floor of its wells, its back. Bars stand on
+  // the well floor and come forward out of it; the gridlines are grooves in
+  // the well floor and the cursor a wire just in front of it.
+  s.zf=0;s.zp=-s.recess;s.zb=-s.thick
+  s.front=s.zp+s.depth;s.barZ=s.zp+s.depth/2+.004
+  s.rodZ=s.zp+s.rod*1.5
+  s.wireZ=s.zp+.004
   // The camera looks down a little, so the deck, the limit glass and the
   // bar tops show as surfaces; equal values stay equal through a long lens.
-  s.tilt=compact?.34:mode==='short'?.26:.3
+  s.tilt=compact?.28:mode==='short'?.22:.24
+  s.key=[mode,k,s.S,s.H].join(':')
   return s
 }
 
@@ -76,10 +92,10 @@ export function modeOf(size,screen=size){
   return size.width<700?'compact':'wide'
 }
 
-// The case: one bevelled porcelain slab around both fields, a back panel, a
-// rib between the dated and the ranked field.
+// The plate: one porcelain tile with rounded edges and two wells pressed
+// into it, and the floor of each well.
 export function frame(d){
-  const outline=new Shape(),hole=new Shape()
+  const outline=new Shape()
   const round=(path,x0,y0,x1,y1,radius)=>{
     path.moveTo(x0+radius,y0)
     path.lineTo(x1-radius,y0);path.absarc(x1-radius,y0+radius,radius,-Math.PI/2,0,false)
@@ -87,17 +103,34 @@ export function frame(d){
     path.lineTo(x0+radius,y1);path.absarc(x0+radius,y1-radius,radius,Math.PI/2,Math.PI,false)
     path.lineTo(x0,y0+radius);path.absarc(x0+radius,y0+radius,radius,Math.PI,Math.PI*1.5,false)
   }
-  round(outline,d.x0,d.yb,d.x1,d.yt,d.bevel*2.4)
-  round(hole,d.in0,-d.mb,d.in1,d.top,d.bevel*.7)
-  outline.holes.push(hole)
-  const back=d.zb-.1
-  const case_=new ExtrudeGeometry(outline,{depth:d.zf-back-d.bevel*2,bevelEnabled:true,bevelThickness:d.bevel,bevelSize:d.bevel,bevelOffset:-d.bevel,bevelSegments:8,curveSegments:16})
-  case_.translate(0,0,back+d.bevel)
-  const panel=new BoxGeometry(d.in1-d.in0+.1,d.top+d.mb+.1,.1)
-  panel.translate(0,(d.top-d.mb)/2,d.zb-.05)
-  const rib=new BoxGeometry(d.gap*.34,d.top+d.mb,d.zf-d.zb-.04)
-  rib.translate((d.t1+d.r0)/2,(d.top-d.mb)/2,(d.zf+d.zb-.04)/2)
-  return {case:case_,panel,rib,box:[d.x0,d.yb,back,d.x1,d.yt,d.zf]}
+  const corner=12/d.k,inner=5/d.k
+  round(outline,d.x0,d.yb,d.x1,d.yt,corner)
+  for(const [a,b] of [[d.in0,d.w1],[d.w2,d.in1]]){
+    const hole=new Shape()
+    round(hole,a,d.low,b,d.top,inner)
+    outline.holes.push(hole)
+  }
+  const plate=new ExtrudeGeometry(outline,{depth:d.zf-d.zb-d.bevel*2,bevelEnabled:true,bevelThickness:d.bevel,bevelSize:d.bevel,bevelOffset:-d.bevel,bevelSegments:6,curveSegments:14})
+  plate.translate(0,0,d.zb+d.bevel)
+  const wells=[[d.in0,d.w1],[d.w2,d.in1]].map(([a,b])=>{
+    const g=new BoxGeometry(b-a+2*d.bevel,d.top-d.low+2*d.bevel,.02)
+    g.translate((a+b)/2,(d.top+d.low)/2,d.zp-.01)
+    return g
+  })
+  return {plate,wells,box:[d.x0,d.yb,d.zb,d.x1,d.yt,d.zf]}
+}
+
+// A box template with flat faces for blocks that touch side by side (the
+// ranked row), so neighbours join into one surface instead of a comb of
+// rounded edges. Use it with a fillet of 0.
+export function flatBox(){
+  const box=new BoxGeometry(1,1,1)
+  const at=box.getAttribute('position'),normal=box.getAttribute('normal')
+  const sign=new Float32Array(at.count*3),round=new Float32Array(normal.array)
+  for(let i=0;i<at.count*3;i++)sign[i]=Math.sign(at.array[i])
+  const index=Array.from(box.getIndex().array),count=at.count
+  box.dispose()
+  return {sign,round,index,count}
 }
 
 const month=day=>new Date(day+'T00:00Z').toLocaleDateString('en-GB',{month:'short',timeZone:'UTC'})

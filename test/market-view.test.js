@@ -5,7 +5,7 @@ import { span, reached, horizons, ceilingOf, keepEnd, periods, lost, tally, coun
 import { windowTable } from '../app/reference-table.js'
 import { sizes, field, modeOf, extent, ranked } from '../app/reference-parts.js'
 import { labelLayer } from '../app/reference-labels.js'
-import { scrubbing, LINGER, flatChart, headline } from '../app/reference-flat.js'
+import { scrubbing, flatChart, headline, frameOf, roomOf, KNOB } from '../app/reference-flat.js'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const rows=JSON.parse(html.match(/<template id="ecb-fixings"[^>]*>([\s\S]*?)<\/template>/)[1])
@@ -66,15 +66,25 @@ test('a change of period keeps the shown end date, and a first visit opens on th
   assert.equal(keepEnd(twenty,five[0].end),0)
 })
 
-test('the frame keeps every bar and the air for its chips inside the field at any proportion',()=>{
-  for(const mode of ['compact','wide','short'])for(const aspect of [.4,.8,1.6,2.4,4]){
-    const d=sizes(mode,aspect),pad=d.H*.1,f=field(d,64,-.04,.012,pad)
-    assert.ok(Math.abs(f.y(-.04)-pad)<1e-9&&Math.abs(f.y(.012)-(d.H-pad))<1e-9,mode+' '+aspect)
-    assert.ok(d.H>0&&d.lip>0)
-    // the dated field, the rib and the ranked field sit side by side inside the window
-    assert.ok(d.in0<d.t0&&d.t1<d.r0&&d.r1<d.in1)
-    assert.ok(f.rank(0,59)>d.r0&&f.rank(58,59)<d.r1&&f.x(63)<d.t1)
+test('the plate fills the room it is given, keeps every bar inside its wells and leaves the levels room between them',()=>{
+  const rooms={compact:[[330,420],[300,300],[378,560]],wide:[[1100,560],[900,380],[1700,700]],short:[[560,250],[700,300]]}
+  for(const mode of ['compact','wide','short'])for(const [width,height] of rooms[mode]){
+    const d=sizes(mode,{width,height}),pad=d.H*.1,f=field(d,64,-.04,.012,pad),name=mode+' '+width+'x'+height
+    assert.ok(Math.abs(f.y(-.04)-pad)<1e-9&&Math.abs(f.y(.012)-(d.H-pad))<1e-9,name)
+    assert.ok(d.H>0&&d.mt>0&&d.mb>0,name)
+    // the dated well, the column of levels and the ranked well sit side by side on the plate
+    assert.ok(d.x0<d.in0&&d.in0<d.t0&&d.t1<d.w1&&d.w1<d.w2&&d.w2<d.r0&&d.r1<d.in1&&d.in1<d.x1,name)
+    assert.ok(f.rank(0,59)>d.r0&&f.rank(58,59)<d.r1&&f.x(63)<d.t1,name)
+    // the plate is as wide as the room, within a pixel or two of rounding
+    assert.ok(Math.abs((d.x1-d.x0)*d.k-width)<width*.02,name+' '+(d.x1-d.x0)*d.k)
+    // the column between the wells holds a 12 px "−2.5%" with air on both sides, and the margins hold a line of text
+    assert.ok((d.w2-d.w1)*d.k>=43.9,name)
+    assert.ok(d.mt*d.k>=29.9&&d.mb*d.k>=25.9,name)
+    // the bars stand forward of the well floor, out of the plate
+    assert.ok(d.zb<d.zp&&d.zp<d.zf&&d.front>d.zf,name)
   }
+  // a small resize keeps the same set
+  assert.equal(sizes('wide',{width:1100,height:560}).key,sizes('wide',{width:1100.4,height:560.4}).key)
   // the landscape phone is the shell's: up to 959 by 610 and wider than tall
   assert.equal(modeOf({width:768,height:390},{width:844,height:390}),'short')
   assert.equal(modeOf({width:390,height:844}),'compact')
@@ -113,18 +123,19 @@ function node(text,w=80){
 }
 const at=n=>n.style.transform.match(/-?[\d.]+/g).map(Number)
 // Worst at 10 (tip 440), Best at 30 (tip 150), Latest at 58 (a loss, tip 330).
-function geometry(shown,held){
+// The dated well runs 80 to 600, the ranked well 650 to 690, the plate ends at 700.
+function geometry(shown,selected=shown){
   const xs=i=>100+i*10
-  return {width:800,height:600,compact:false,shown,held,indices:[10,30,58],limit:300,
+  return {width:800,height:600,compact:false,shown,selected,twin:660,indices:[10,30,58],limit:300,
     bar:i=>({x:xs(i),tip:i===30?150:i===10?440:330,root:250,gain:i===30}),
-    field:{left:80,right:720,top:120,bottom:480},plot:{left:90,right:690},frame:{right:730},lanes:{top:150,bottom:440}}
+    timeline:{left:80,right:600},ranked:{left:650,right:690},top:120,bottom:480,plate:{top:84,bottom:512,right:700},levels:[],lanes:{top:150,bottom:440}}
 }
 
-test('Best sits just above its bar and Worst just below its bar, in fixed lanes, and all step aside while a finger is down',()=>{
-  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',90),ties=[node(''),node('')]
+test('Best sits just above its bar and Worst just below its bar, in fixed lanes, and they stay while a finger is down',()=>{
+  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',90),ties=[node(''),node(''),node('')]
   const layer=labelLayer({},{marks,knob,ties})
   for(const shown of [0,12,24,40,57]){
-    layer.place(geometry(shown,false))
+    layer.place(geometry(shown))
     const [worst,best,latest]=marks.map(m=>m.style.visibility==='hidden'?null:at(m))
     // a short stem: the chip edge is within 6 px of the bar tip
     assert.equal(best[1],150-5-28)
@@ -133,31 +144,49 @@ test('Best sits just above its bar and Worst just below its bar, in fixed lanes,
     assert.equal(latest[1],440+5)
     // chips stay inside the frame's window (their lanes are clear of every
     // bar, ranked ones included) and never overlap each other
-    for(const p of [worst,best,latest])assert.ok(p[0]>=80&&p[0]+80<=720)
+    for(const p of [worst,best,latest])assert.ok(p[0]>=80&&p[0]+80<=690)
     assert.ok(Math.abs(worst[0]-latest[0])>=80)
+    // no chip sits on the cursor: its x is clear of every chip
+    for(const p of [worst,best,latest])assert.ok(p[0]>xs(shown)+2||p[0]+80<xs(shown)-2,'cursor '+shown)
   }
-  // a finger down hides Best, Worst and Latest; the handle stays
-  layer.place(geometry(20,true))
-  for(const m of marks)assert.equal(m.style.visibility,'hidden')
-  assert.notEqual(knob.style.visibility,'hidden')
-  // the limit handle sits in the gutter right of the frame, centred on the limit
-  assert.deepEqual(at(knob),[702,300-14])
-  assert.ok(at(knob)[0]>=730-30)
+  // the limit handle sits in the gutter right of the plate, centred on the limit, inside the screen
+  assert.deepEqual(at(knob),[800-6-90,300-14])
+  assert.ok(at(knob)[0]>=700)
 })
+const xs=i=>100+i*10
 
-test('a chip whose window is the shown one steps aside, since the headline names that window',()=>{
-  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit',60),ties=[node(''),node('')]
+test('a chip whose window is the shown or the selected one steps aside, since the headline names that window',()=>{
+  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit',60),ties=[node(''),node(''),node('')]
   const layer=labelLayer({},{marks,knob,ties})
-  layer.place(geometry(58,false))
+  layer.place(geometry(58))
   assert.equal(marks[2].style.visibility,'hidden')
   assert.notEqual(marks[0].style.visibility,'hidden')
+  // a mouse resting on another window does not bring Latest back while the latest is selected
+  layer.place(geometry(20,58))
+  assert.equal(marks[2].style.visibility,'hidden')
+})
+
+test('the shown window\'s dates sit on the plate over its cursor, inside the dated well, joined to its rank',()=>{
+  const when=node('10–17 Dec',70),marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit',60),ties=[node(''),node(''),node('')]
+  const layer=labelLayer({},{marks,knob,ties,when})
+  for(const shown of [0,30,58]){
+    layer.place(geometry(shown))
+    const [x,y]=at(when)
+    // above the well, below the plate's top edge, never past the dated well's ends
+    assert.ok(y>=84&&y+28<=120,'y '+y)
+    assert.ok(x>=80&&x+70<=600,'x '+x)
+    // a wire runs from the dates down to the top of the well, and over to the ranked twin
+    assert.match(ties[2].attrs.d,new RegExp('^M'+xs(shown)+' '+(y+28)+'V120'))
+    assert.match(ties[2].attrs.d,/V120$/)
+    assert.match(ties[2].attrs.d,/Q660 /)
+  }
 })
 
 test('Latest takes the other lane when its own is full, so it never vanishes on a phone',()=>{
-  const marks=[node('Worst',300),node('Best',80),node('Latest',120)],knob=node('Limit',60),ties=[node(''),node('')]
+  const marks=[node('Worst',300),node('Best',80),node('Latest',120)],knob=node('Limit',60),ties=[node(''),node(''),node('')]
   const layer=labelLayer({},{marks,knob,ties})
-  // A 440 px window: Worst (bar at 200) and Latest (bar at 680) cannot share the bottom lane.
-  layer.place({...geometry(20,false),width:500,field:{left:80,right:480,top:120,bottom:480},frame:{right:490},
+  // A 400 px plate: Worst (bar at 200) and Latest (bar at 440) cannot share the bottom lane.
+  layer.place({...geometry(20),width:500,timeline:{left:80,right:400},ranked:{left:410,right:480},plate:{top:84,bottom:512,right:490},twin:450,
     bar:i=>({x:i===58?440:i===10?200:i===30?300:250,tip:i===30?150:i===10?440:330,root:250,gain:i===30})})
   const latest=marks[2]
   assert.notEqual(latest.style.visibility,'hidden')
@@ -167,32 +196,19 @@ test('Latest takes the other lane when its own is full, so it never vanishes on 
   assert.match(ties[0].attrs.d,/V248/)
 })
 
-test('Best, Worst and Latest stay aside until the finger chip has gone, after a scrub and after a tap',t=>{
-  t.mock.timers.enable({apis:['setTimeout']})
-  const seen=[]
+test('a scrub silences the headline until it settles and picks one window per stop; a tap picks without a press',()=>{
+  const said=[],picked=[]
   let at=58
-  const s=scrubbing({quiet(){},hold:on=>seen.push(on),current:()=>at,select:i=>{at=i},read:()=>null},()=>59,()=>{},()=>null)
-  s.start(.5);s.move(.4);s.end(.4)
-  assert.deepEqual(seen,[true])
-  t.mock.timers.tick(LINGER-1)
-  assert.deepEqual(seen,[true])
-  t.mock.timers.tick(1)
-  assert.deepEqual(seen,[true,false])
-  // a tap shows the chip too
-  s.tap(.1)
-  assert.equal(seen.at(-1),true)
-  // a second press inside the linger keeps them aside without a flicker
-  t.mock.timers.tick(LINGER/2)
-  s.start(.2)
-  t.mock.timers.tick(LINGER)
-  assert.deepEqual(seen,[true,false,true,true])
-  s.end(.2)
-  t.mock.timers.tick(LINGER)
-  assert.equal(seen.at(-1),false)
-  assert.ok(LINGER>1600)
+  const s=scrubbing({quiet:on=>said.push(on),current:()=>at,select:i=>{at=i;picked.push(i)},read:()=>null},()=>59,()=>{},()=>null)
+  s.start(.5);s.move(.5);s.move(.4);s.end(.4)
+  assert.deepEqual(said,[true,false])
+  assert.deepEqual(picked,[29,23])
+  s.tap(0)
+  assert.deepEqual(said,[true,false])
+  assert.equal(at,0)
 })
 
-test('leaving the view inside the linger leaves no timer to lay out the detached Lite chart',t=>{
+test('leaving the view mid key burst leaves no timer to lay out the detached Lite chart',t=>{
   t.mock.timers.enable({apis:['setTimeout']})
   const was=globalThis.ResizeObserver
   globalThis.ResizeObserver=class{observe(){}disconnect(){}}
@@ -206,23 +222,15 @@ test('leaving the view inside the linger leaves no timer to lay out the detached
   let at=0
   const chart=flatChart(host,{marks:[],knob:{},ties:[]},{select:i=>{at=i},preview(){},quiet(){},current:()=>at})
   chart.set({values:[.01,-.02,.03],steps:1,dates:['a','b','c','d']})
-  // A key step is a scrub that settles 450 ms later; the marks then wait LINGER.
+  // A key step is a scrub that settles 450 ms later.
   const key=new Event('keydown',{cancelable:true})
   key.key='ArrowRight'
   host.dispatchEvent(key)
   assert.equal(at,1)
-  t.mock.timers.tick(450)
   chart.destroy()
   const before=reads
-  t.mock.timers.tick(LINGER)
+  t.mock.timers.tick(2000)
   assert.equal(reads,before)
-  // and a scrubbing whose view is gone never calls hold again
-  const seen=[],s=scrubbing({quiet(){},hold:on=>seen.push(on),current:()=>0,select(){},read:()=>null},()=>59,()=>{},()=>null)
-  s.start(.5);s.end(.5)
-  s.release()
-  s.tap(.2)
-  t.mock.timers.tick(LINGER)
-  assert.deepEqual(seen,[true])
 })
 
 test('a mouse hover previews windows silently; the selection it returns to and a later commit speak once',()=>{
@@ -250,11 +258,14 @@ test('a mouse hover previews windows silently; the selection it returns to and a
   assert.equal(attrs['aria-live'],'off')
 })
 
-test('the limit handle never leaves a narrow screen',()=>{
-  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',54),ties=[node(''),node('')]
+test('the limit handle never leaves a narrow screen and never touches the plate',()=>{
+  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',46),ties=[node(''),node(''),node('')]
   const layer=labelLayer({},{marks,knob,ties})
-  layer.place({...geometry(0,false),width:320,frame:{right:300}})
-  assert.ok(at(knob)[0]+54<=320-8)
+  // the plate leaves the phone's gutter for the handle
+  const right=320-KNOB.compact
+  layer.place({...geometry(0),width:320,timeline:{left:20,right:200},ranked:{left:240,right:right-8},plate:{top:84,bottom:512,right}})
+  assert.ok(at(knob)[0]+46<=320-6)
+  assert.ok(at(knob)[0]>=right+4)
 })
 
 test('a frame that moves nothing writes nothing to the chips, the handle or the leaders',()=>{
@@ -265,14 +276,14 @@ test('a frame that moves nothing writes nothing to the chips, the handle or the 
     n.setAttribute=(k,v)=>writes.push(text+'@'+k)
     return n
   }
-  const marks=[watched('Worst'),watched('Best'),watched('Latest')],knob=watched('Limit'),ties=[watched('a'),watched('b')]
-  const layer=labelLayer({},{marks,knob,ties})
-  layer.place(geometry(20,false))
+  const marks=[watched('Worst'),watched('Best'),watched('Latest')],knob=watched('Limit'),ties=[watched('a'),watched('b'),watched('c')],when=watched('1–8 Dec')
+  const layer=labelLayer({},{marks,knob,ties,when})
+  layer.place(geometry(20))
   assert.ok(writes.length>0)
   writes.length=0
-  layer.place(geometry(20,false))
+  layer.place(geometry(20))
   assert.deepEqual(writes,[])
-  layer.place({...geometry(20,false),limit:340})
+  layer.place({...geometry(20),limit:340})
   assert.deepEqual(writes,['Limit.transform'])
 })
 
@@ -285,16 +296,16 @@ test('dragging the limit reads layout once per distinct handle text, never every
     Object.defineProperty(n,'offsetHeight',{get(){reads.push(n.textContent);return 28}})
     return n
   }
-  const marks=[measured('Worst',80),measured('Best',80),measured('Latest',80)],knob=measured('Limit1%',90),ties=[node(''),node('')]
+  const marks=[measured('Worst',80),measured('Best',80),measured('Latest',80)],knob=measured('Limit1%',90),ties=[node(''),node(''),node('')]
   const layer=labelLayer({},{marks,knob,ties})
-  layer.place(geometry(20,false))
+  layer.place(geometry(20))
   reads.length=0
   // A drag that steps the limit down and back: each text is new once.
   const steps=['1.1%','1.2%','1.3%','1.2%','1.1%','1%','1.1%','1.2%','1.3%']
-  steps.forEach((v,k)=>{knob.textContent='Limit'+v;layer.place({...geometry(20,false),limit:300+k*4})})
+  steps.forEach((v,k)=>{knob.textContent='Limit'+v;layer.place({...geometry(20),limit:300+k*4})})
   assert.deepEqual(reads,['Limit1.1%','Limit1.1%','Limit1.2%','Limit1.2%','Limit1.3%','Limit1.3%'])
   // the handle still follows the limit with its measured size
-  assert.deepEqual(at(knob),[702,300+8*4-14])
+  assert.deepEqual(at(knob),[800-6-90,300+8*4-14])
 })
 
 test('the frame keeps vertical panning for the page without a WebGL stage, so a sideways finger drag in Lite scrubs',()=>{
@@ -303,4 +314,12 @@ test('the frame keeps vertical panning for the page without a WebGL stage, so a 
   const css=readFileSync(new URL('../app/reference-market.css',import.meta.url),'utf8')
   const rule=css.match(/^\.fx-scene \{[^}]*\}/m)[0]
   assert.match(rule,/touch-action:pan-y/)
+})
+
+test('a vertical drag scrolls the page and stays where the finger left it, and the plate reads out the press itself',()=>{
+  const css=readFileSync(new URL('../app/reference-market.css',import.meta.url),'utf8')
+  // no snapping: a short vertical drag on the plate must not spring back to the first screen
+  assert.doesNotMatch(css,/scroll-snap-type/)
+  // the dates over the cursor and the headline read out a press, so the kit's finger chip, which would cover the bars, is hidden on this view only
+  assert.match(css,/body\[data-view=market\] \.stage-chip \{ display:none \}/)
 })
