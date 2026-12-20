@@ -21,8 +21,8 @@ import { relief } from './risk-relief.js'
 export function sizes(compact,aspect=compact?1.3:.4){
   // front is the tablet's face, wall the plane the relief rises from, over the plane the cursor floats in.
   const d=compact
-    ?{compact,L:5.9,post:1.3,end:.46,foot:.62,roof:.16,front:.02,back:-.3,over:.36,wall:.032,ink:.05,cord:.03,thin:.03,full:.29}
-    :{compact,L:11.8,post:1.0,end:.22,foot:.42,roof:.18,front:.02,back:-.3,over:.36,wall:.032,ink:.034,cord:.02,thin:.03,full:.29}
+    ?{compact,L:5.9,post:1.3,end:.46,foot:.62,roof:.16,front:.02,back:-.15,over:.36,wall:.032,ink:.05,cord:.03,thin:.03,full:.29}
+    :{compact,L:11.8,post:1.0,end:.22,foot:.42,roof:.18,front:.02,back:-.15,over:.36,wall:.032,ink:.034,cord:.02,thin:.03,full:.29}
   const room=(d.L+d.post+d.end)*aspect-d.foot-d.roof-.1
   d.deep=Math.round(Math.max(compact?3:2.4,Math.min(compact?8.2:5.4,room))*20)/20
   return d
