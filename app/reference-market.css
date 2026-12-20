@@ -214,14 +214,16 @@ body[data-view=market] .stage-chip { display:none }
   .fx-stage .stage-explore span { display:none }
   .fx-marks [data-fx=jump] { height:28px; padding:0 10px 1px; gap:5px; font-size:13px }
   .fx-marks [data-fx=jump] b { font-size:13px }
-  .fx-knob { flex-direction:column; justify-content:center; gap:0; height:50px; width:46px; padding:0; border-radius:15px; font-size:12px; line-height:1.15 }
+  /* The handle rides in the plate's column of levels: short, so the levels
+     beside the limit stay, and without the arrows, which crossed them. */
+  .fx-knob { flex-direction:column; justify-content:center; gap:0; height:38px; width:44px; padding:0; border-radius:13px; font-size:12px; line-height:1.1 }
   .fx-knob b { font-size:15px }
+  .fx-knob::before,.fx-knob::after { display:none }
   /* Sheets rise above the dock; the headline stays in view. */
   .fx-sheet,#fx-more { left:8px; right:8px; top:auto; width:auto; bottom:calc(var(--dock-h,0px) + 8px); max-height:calc(100svh - var(--dock-h,0px) - 190px); z-index:8; padding:24px 18px 18px; border-radius:24px; background:#fff; box-shadow:0 -18px 60px #131f3833 }
   .fx-sheet:before { content:""; position:absolute; left:50%; top:9px; width:40px; height:5px; margin-left:-20px; border-radius:3px; background:#c9d1df }
 }
 @media screen and (max-width:360px) {
-  .fx-count { font-size:13px }
   /* The sign carries gain and loss here; the arrow would not fit. */
   .fx-periods b { font-size:13px }
   .fx-periods b::before { display:none }
@@ -257,6 +259,7 @@ body[data-view=market] .stage-chip { display:none }
   .fx-marks [data-fx=jump] { height:28px; padding:0 10px 1px; gap:5px; font-size:13px }
   .fx-marks [data-fx=jump] b { font-size:13px }
   .fx-knob { flex-direction:column; justify-content:center; gap:0; height:46px; width:46px; padding:0; border-radius:15px; font-size:12px; line-height:1.1 }
+  .fx-knob::before,.fx-knob::after { display:block }
   .fx-sheet,#fx-more { left:var(--gut); top:12px; bottom:12px; max-height:none; width:min(360px,60vw) }
   /* Explore waits in the column, above the periods, clear of the frame. */
   .fx-stage { --stage-explore-bottom:calc(var(--rest) + 60px); --stage-explore-right:calc(100% - var(--gut) - min(280px,36vw)) }

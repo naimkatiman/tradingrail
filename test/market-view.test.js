@@ -5,7 +5,7 @@ import { span, reached, horizons, ceilingOf, keepEnd, periods, lost, tally, coun
 import { windowTable } from '../app/reference-table.js'
 import { sizes, field, modeOf, extent, ranked } from '../app/reference-parts.js'
 import { labelLayer } from '../app/reference-labels.js'
-import { scrubbing, flatChart, headline, frameOf, roomOf, KNOB } from '../app/reference-flat.js'
+import { scrubbing, flatChart, headline, frameOf, roomOf } from '../app/reference-flat.js'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const rows=JSON.parse(html.match(/<template id="ecb-fixings"[^>]*>([\s\S]*?)<\/template>/)[1])
@@ -66,19 +66,38 @@ test('a change of period keeps the shown end date, and a first visit opens on th
   assert.equal(keepEnd(twenty,five[0].end),0)
 })
 
-test('the plate fills the room it is given, keeps every bar inside its wells and leaves the levels room between them',()=>{
+test('the plate fills the room it is given, keeps every bar inside its wells and leaves the levels room beside them',()=>{
   const rooms={compact:[[330,420],[300,300],[378,560]],wide:[[1100,560],[900,380],[1700,700]],short:[[560,250],[700,300]]}
   for(const mode of ['compact','wide','short'])for(const [width,height] of rooms[mode]){
     const d=sizes(mode,{width,height}),pad=d.H*.1,f=field(d,64,-.04,.012,pad),name=mode+' '+width+'x'+height
     assert.ok(Math.abs(f.y(-.04)-pad)<1e-9&&Math.abs(f.y(.012)-(d.H-pad))<1e-9,name)
     assert.ok(d.H>0&&d.mt>0&&d.mb>0,name)
-    // the dated well, the column of levels and the ranked well sit side by side on the plate
-    assert.ok(d.x0<d.in0&&d.in0<d.t0&&d.t1<d.w1&&d.w1<d.w2&&d.w2<d.r0&&d.r1<d.in1&&d.in1<d.x1,name)
+    if(mode==='compact'){
+      // a portrait phone stacks the ranked well under the dated one, both the plate's full width,
+      // with the levels in a column on their right and the month names in the gap between them
+      assert.ok(d.stack,name)
+      assert.ok(d.x0<d.in0&&d.in0<d.t0&&d.t1<d.w1&&d.w1<d.x1,name)
+      // the ranked well also takes the width under the column, which holds no level beside it
+      assert.ok(d.w2===d.in0&&d.r0===d.t0&&d.r1>d.t1&&d.in1>d.w1&&Math.abs((d.x1-d.in1)-(d.in0-d.x0))<1e-9,name)
+      assert.ok(d.yb<d.rlow&&d.rlow<d.rtop&&d.rtop<d.low&&d.top<d.yt,name)
+      assert.ok((d.x1-d.w1)*d.k>=47.9,name)
+      assert.ok((d.low-d.rtop)*d.k>=29.9,name)
+      // the ranked bars are wide enough to read one by one, and stand inside their well
+      assert.ok(d.S/59*d.k>=3.9,name+' '+d.S/59*d.k)
+      assert.ok(f.ry(-.04)>d.rlow&&f.ry(.012)<d.rtop&&f.ry(0)>f.ry(-.04),name)
+      assert.ok((d.rtop-d.rlow)*d.k>=(d.top-d.low)*d.k*.3,name)
+    }else{
+      // the dated well, the column of levels and the ranked well sit side by side on the plate
+      assert.ok(!d.stack,name)
+      assert.ok(d.x0<d.in0&&d.in0<d.t0&&d.t1<d.w1&&d.w1<d.w2&&d.w2<d.r0&&d.r1<d.in1&&d.in1<d.x1,name)
+      assert.ok(d.rlow===d.low&&d.rtop===d.top&&f.ry(.01)===f.y(.01),name)
+      // the column between the wells holds a 12 px "−2.5%" with air on both sides
+      assert.ok((d.w2-d.w1)*d.k>=43.9,name)
+    }
     assert.ok(f.rank(0,59)>d.r0&&f.rank(58,59)<d.r1&&f.x(63)<d.t1,name)
     // the plate is as wide as the room, within a pixel or two of rounding
     assert.ok(Math.abs((d.x1-d.x0)*d.k-width)<width*.02,name+' '+(d.x1-d.x0)*d.k)
-    // the column between the wells holds a 12 px "−2.5%" with air on both sides, and the margins hold a line of text
-    assert.ok((d.w2-d.w1)*d.k>=43.9,name)
+    // the margins hold a line of text
     assert.ok(d.mt*d.k>=29.9&&d.mb*d.k>=25.9,name)
     // the bars stand forward of the well floor, out of the plate
     assert.ok(d.zb<d.zp&&d.zp<d.zf&&d.front>d.zf,name)
@@ -258,14 +277,34 @@ test('a mouse hover previews windows silently; the selection it returns to and a
   assert.equal(attrs['aria-live'],'off')
 })
 
-test('the limit handle never leaves a narrow screen and never touches the plate',()=>{
-  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',46),ties=[node(''),node(''),node('')]
-  const layer=labelLayer({},{marks,knob,ties})
-  // the plate leaves the phone's gutter for the handle
-  const right=320-KNOB.compact
-  layer.place({...geometry(0),width:320,timeline:{left:20,right:200},ranked:{left:240,right:right-8},plate:{top:84,bottom:512,right}})
-  assert.ok(at(knob)[0]+46<=320-6)
-  assert.ok(at(knob)[0]>=right+4)
+test('on a phone the limit handle rides the limit in the column on the plate, and the ranked well is named under it',()=>{
+  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',46),title=node('Ranked',70),when=node('10–17 Dec',70),ties=[node(''),node(''),node('')]
+  const layer=labelLayer({},{marks,knob,ties,title,when})
+  // A 390 px phone: the dated well 14 to 326 over the ranked well (330 to 440), the levels' column to 383.
+  const geo={...geometry(20),width:390,height:640,compact:true,stack:true,twin:200,
+    timeline:{left:14,right:326},ranked:{left:14,right:376},rank:{top:330,bottom:440},top:40,bottom:300,
+    plate:{top:6,bottom:470,right:383},lanes:{top:70,bottom:270},limit:200,
+    bar:i=>({x:20+i*5,tip:i===30?70:i===10?270:220,root:150,gain:i===30})}
+  for(const limit of [200,60,290]){
+    layer.place({...geo,limit})
+    const [x,y]=at(knob)
+    // inside the plate, right of the dated well, clear of the screen edge, centred on the limit within the well
+    assert.ok(x>=326+1&&x+46<=383,'x '+x)
+    assert.ok(x+46<=390-6)
+    assert.equal(y,Math.max(40-14,Math.min(300-14,limit-14)))
+  }
+  // the ranked well's name sits on the plate under the ranked well, not under the dated one
+  const [tx,ty]=at(title)
+  assert.equal(tx,14)
+  assert.ok(ty>=440&&ty+28<=470,'title '+ty)
+  // the cursor's wire stops at the dated well: the twin is marked in its own well below
+  assert.doesNotMatch(ties[2].attrs.d,/Q/)
+  // no chip is pushed aside by the twin, which is in the other well, and none slides into the column of levels
+  for(const shown of [0,20,39,57]){
+    layer.place({...geo,shown,selected:shown,bar:i=>({x:i===10?300:i===30?320:i===58?310:20+i*5,tip:i===30?70:i===10?270:220,root:150,gain:i===30})})
+    assert.notEqual(marks[1].style.visibility,'hidden')
+    for(const m of marks)if(m.style.visibility!=='hidden')assert.ok(at(m)[0]+80<=326,'shown '+shown+' '+at(m)[0])
+  }
 })
 
 test('a frame that moves nothing writes nothing to the chips, the handle or the leaders',()=>{

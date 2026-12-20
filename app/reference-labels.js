@@ -6,9 +6,10 @@
 // the shown or the selected one (the headline names it then), and slides
 // clear of the cursor and of the numbered levels between the wells. The
 // shown window's dates sit on the plate above its cursor, joined by a thin
-// line to the same window in the ranked well. The limit handle rides the
-// limit in the gutter right of the plate, clear of the data and of the
-// screen edge. The model and the flat chart both call place() with the same
+// line to the same window in the ranked well beside it (stacked on a phone,
+// the twin is marked in its own well). The limit handle rides the limit in
+// the gutter right of the plate, or on a phone in the plate's column of
+// levels, clear of the data and of the screen edge. The model and the flat chart both call place() with the same
 // description of where things are, in host pixels.
 const EDGE=6,GAP=8,STEM=5,ROW=11
 
@@ -72,8 +73,9 @@ export function labelLayer(host,targets){
     const {w,h}=size(node,geo)
     if(!w){show(node,false);return null}
     // The lanes lie above the highest and below the lowest bar, so a chip may
-    // slide over the ranked well too without covering data.
-    const low=Math.max(EDGE,geo.timeline.left),high=Math.min(geo.width-EDGE,geo.ranked.right)-w
+    // slide over the ranked well beside it too without covering data; over
+    // the dated well only when the ranked one is under it.
+    const low=Math.max(EDGE,geo.timeline.left),high=Math.min(geo.width-EDGE,geo.stack?geo.timeline.right:geo.ranked.right)-w
     const own=lane==='top'?bar.gain:!bar.gain
     for(const k of spare?[lane,lane==='top'?'bottom':'top']:[lane]){
       const x=high<low?null:slot(bar.x-w/2,w,low,high,k)
@@ -101,7 +103,7 @@ export function labelLayer(host,targets){
     put(node,x,y)
     show(node,true)
     let d='M'+bar.x+' '+(y+h)+'V'+geo.top
-    if(geo.twin!==null&&geo.twin>x+w)d+='M'+(x+w)+' '+(y+h/2)+'H'+(geo.twin-4)+'Q'+geo.twin+' '+(y+h/2)+' '+geo.twin+' '+(y+h/2+4)+'V'+geo.top
+    if(!geo.stack&&geo.twin!==null&&geo.twin>x+w)d+='M'+(x+w)+' '+(y+h/2)+'H'+(geo.twin-4)+'Q'+geo.twin+' '+(y+h/2)+' '+geo.twin+' '+(y+h/2+4)+'V'+geo.top
     return d
   }
   function place(geo){
@@ -112,6 +114,7 @@ export function labelLayer(host,targets){
     const lanes={top:[geo.lanes.top-STEM-32,geo.lanes.top-STEM],bottom:[geo.lanes.bottom+STEM,geo.lanes.bottom+STEM+32]}
     for(const lane of ['top','bottom']){
       if(at>=0){const bar=geo.bar(at);if(bar)placed.push({x:bar.x-2,w:4,lane,soft:true})}
+      if(geo.stack)continue
       if(geo.twin!==null)placed.push({x:geo.twin-2,w:4,lane,soft:true})
       const [y0,y1]=lanes[lane]
       if(geo.levels.some(y=>y+ROW>y0&&y-ROW<y1))placed.push({x:geo.timeline.right,w:geo.ranked.left-geo.timeline.right,lane})
@@ -126,15 +129,17 @@ export function labelLayer(host,targets){
     }
     const wire=cursor(geo)
     // The ranked well's name, on the plate under it.
-    const title=targets.title
+    const title=targets.title,under=geo.stack?geo.rank.bottom:geo.bottom
     if(title){
       const {w,h}=size(title,geo)
-      if(w){put(title,geo.ranked.left,geo.bottom+(geo.plate.bottom-geo.bottom-h)/2);show(title,true)}else show(title,false)
+      if(w){put(title,geo.ranked.left,under+(geo.plate.bottom-under-h)/2);show(title,true)}else show(title,false)
     }
-    // The limit handle sits in the gutter right of the plate, centred on the limit.
+    // The limit handle sits in the gutter right of the plate, or stacked in
+    // the plate's column right of the wells, centred on the limit.
     const knob=targets.knob
     if(geo.limit!==null){
-      const {w,h}=size(knob,geo),x=Math.min(geo.width-EDGE-w,geo.plate.right+GAP),y=Math.max(geo.top-h/2,Math.min(geo.bottom-h/2,geo.limit-h/2))
+      const {w,h}=size(knob,geo)
+      const x=Math.min(geo.width-EDGE-w,geo.stack?(geo.timeline.right+geo.plate.right-w)/2:geo.plate.right+GAP),y=Math.max(geo.top-h/2,Math.min(geo.bottom-h/2,geo.limit-h/2))
       put(knob,x,y)
       show(knob,true)
     }else show(knob,false)
