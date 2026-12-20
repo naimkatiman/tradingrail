@@ -80,7 +80,7 @@ export function reading(mode,point,row){
     const dd=settled(row.dd)
     if(dd==null)return {figure:'–',unit:'below peak',rate:'',sign:0}
     const figure=dd?share(-dd):'0.0%'
-    return {figure,unit:dd?'below peak':'at peak',rate:'',sign:printed(figure)?-dd:0}
+    return {figure,unit:printed(figure)?'below peak':'at peak',rate:'',sign:printed(figure)?-dd:0}
   }
   const gap=point.equity-point.balance,figure=signed(gap),zero=!printed(figure)
   return {figure,unit:zero?'equity = balance':gap<0?'below balance':'above balance',

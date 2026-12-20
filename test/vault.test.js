@@ -327,6 +327,8 @@ test('a measure that prints as zero carries no sign and no gain or loss colour, 
  const near=reading('recovery',{balance:10000,equity:9999.6},{dd:4e-5})
  assert.equal(near.figure,'0.0%')
  assert.equal(near.sign,0)
+ // The word follows the printed figure too: "0.0% below peak" would contradict itself.
+ assert.equal(near.unit,'at peak')
  const rows=sheetRows({t:0,balance:10000,equity:9999.999,flow:0},{dd:4e-5})
  assert.equal(rows.float,'0.00')
  assert.equal(rows.share,'0.0%')
