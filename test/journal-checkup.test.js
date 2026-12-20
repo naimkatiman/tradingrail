@@ -462,6 +462,13 @@ test('a crowded loss value never moves onto a neighbouring well: it steps a line
   // Beside the deep well stands a shallow one: its floor's corner is open face.
   assert.equal(alt(1).side(),'right')
   assert.equal(alt(1).gap,6)
+  // A crowded gain stays over its own column, a line up, even beside a lower
+  // neighbour: a corner there would sit over the neighbour's own value. Only
+  // the last gain, with open plinth to its right, takes the corner.
+  s.bars=[{x:-1,w:.8,h:3},{x:0,w:.8,h:1},{x:1,w:.8,h:2}];s.pockets=[]
+  assert.equal(alt(0).side(),'above')
+  assert.ok(alt(0).gap>20)
+  assert.equal(alt(2).side(),'right')
 })
 
 test('the selected bucket keeps its value on the model',async()=>{

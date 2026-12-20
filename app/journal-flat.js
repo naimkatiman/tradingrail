@@ -130,8 +130,8 @@ export function wire(layer,targets,get){
     }})
   })
   // A value sits just past its block's end. When something is there already
-  // it moves once: a gain takes the open corner beside its top when its right
-  // neighbour stands clearly lower, else steps one line up; a loss moves beside
+  // it moves once: the last gain takes the open corner beside its top, any
+  // other steps one line up, over its own column; a loss moves beside
   // its well's floor onto the face when no neighbouring well reaches there,
   // else steps one line down. Where the second place clashes too, it hides.
   const end=i=>out=>{
@@ -145,7 +145,7 @@ export function wire(layer,targets,get){
   const move=i=>{
     const s=get(),b=s.bars[i],next=i+1<s.n?s.bars[i+1]:null,u=s.px||s.unit
     if(!b)return 'up'
-    if(b.h>=0)return !next||!next.w||next.h<b.h-28/u?'corner':'up'
+    if(b.h>=0)return !next||!next.w?'corner':'up'
     const floor=Math.min(b.h,-(s.pockets?.[i]??0))+.12
     return !next||!next.w||next.h>=0||-(s.pockets?.[i+1]??-next.h)>floor+12/u?'beside':'down'
   }
