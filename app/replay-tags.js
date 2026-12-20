@@ -75,7 +75,7 @@ export function clear(g,x,w,h,side='above',gap=8){
   return pick?[left,pick[1]]:null
 }
 
-// The DOM side. targets: {ticks,times,tag,now,entry,exit,reward,risk,hidden,stop,target}.
+// The DOM side. targets: {ticks,times,tag,now,entry,exit,wasTarget,wasStop,tryTarget,tryStop,hidden,hint,stop,target}.
 export function tagLayer(targets){
   const size=new Map(),seen=new Map()
   const all=()=>[...targets.ticks,...targets.times,targets.tag,targets.now,targets.entry,targets.exit,targets.wasTarget,targets.wasStop,targets.tryTarget,targets.tryStop,targets.hidden,targets.hint,targets.stop,targets.target].filter(Boolean)
