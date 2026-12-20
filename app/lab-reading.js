@@ -1,5 +1,6 @@
 import { verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
+import { amount } from './ui.js'
 
 // Exact results anywhere on the cost map. Every reading is the replay that
 // lib/landscape.js runs for its cells (verifySignals, then summary), at one
@@ -127,8 +128,9 @@ export function verdict(read,grid,mark,use,{noun='spread'}={}){
 // A result as it is printed, to 0.01R, so a difference of two printed results
 // is the difference a reader gets from them. Scaled to whole hundredths first,
 // so -0.44-0.5 stays -0.94 and not -0.9400000000000001.
-// Halves round away from zero, as the printed numbers do.
-const printed=n=>Math.sign(n)*Math.round(Math.abs(n)*100)
+// Read back from the page's own formatter, so 1.005 prints 1.01 here as in
+// the results below (Intl rounds the shortest decimal, not the binary value).
+const printed=n=>Math.round(Number(amount(n).replaceAll(',',''))*100)
 // A result as printed, as a number: never -0, so a printed zero has no sign.
 export const rounded=n=>printed(n)/100||0
 // The tone of a result as printed: one that rounds to 0.00R is neither gain nor loss.

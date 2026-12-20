@@ -5,6 +5,7 @@ import { relief, shore, exitOf } from '../app/lab-relief.js'
 import { tickEvery, mapSpec, mapLabels, join } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
 import { heldChip, markScrub } from '../app/lab-gesture.js'
+import { multiple, amount } from '../app/ui.js'
 
 // A grid like lib/landscape.js returns, with a result that falls with cost
 // and with delay: avg = 1 - cost/5.55 - delay/1000.
@@ -139,6 +140,19 @@ test('a result that prints as 0.00R has no sign and no colour, and is called bre
     assert.equal(v.say,'Break-even here: the result rounds to 0.00R.')
     assert.equal(v.diff,-.36)
   }
+})
+
+// The defect: the lab rounded the binary value (1.005 is 1.00499...) while the
+// results below print through Intl, which rounds the shortest decimal, so the
+// headline read +1.00R over an Expectancy card of +1.01R; and -0.004 read
+// 0.00 and break-even in the lab but -0.00R in the panel.
+test('the lab rounds a result exactly as the results below print it, and a printed zero has no sign anywhere',()=>{
+  for(const n of [1.005,.575,1.255,2.675,.285,-1.005,-.575,.005,-.125,.3551,-.44,0,.0012])
+    assert.equal(multiple(rounded(n)),multiple(n),String(n))
+  assert.equal(rounded(1.005),1.01)
+  for(const n of [-.004,-.0049,-0])assert.equal(multiple(n),'0.00R',String(n))
+  assert.equal(amount(-.004),'0.00')
+  assert.equal(multiple(-.005),'-0.01R')
 })
 
 test('the room left is measured from the marker to break-even on each axis',()=>{
