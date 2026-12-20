@@ -90,8 +90,9 @@ export function signalChart(host,targets,handlers){
       body+=rect('sp-mark '+(v>=0?'gain':'loss')+(lit&&data.kind[i]!==lit?' dim':''),x(i+1)-half,Math.min(a,r.zero),half*2,Math.max(1,Math.abs(a-r.zero)),Math.min(half,1.5))
     }
     for(const r of rows)body+='<path class="sp-zero" d="M'+f(left-6)+' '+f(r.zero)+'H'+f(right+6)+'"/>'
-    // When the run began and ended, under the lane.
-    const ticks=dateTicks(data.t,n,2),placed=[]
+    // When the run began and ended, under the lane. A phone reads the date of
+    // a held exit in the headline, as on the model, so it prints none.
+    const ticks=small?[]:dateTicks(data.t,n,2),placed=[]
     for(const tick of ticks){
       const cx=x(tick.i),half=tick.text.length*3.4+4
       if(cx-half<2||cx+half>w-2||placed.some(([a,b])=>cx+half>a-6&&cx-half<b+6))continue
