@@ -32,7 +32,7 @@ export function mountMarket(el,lite,save){
     <div class="fx-head">
       <div class="fx-result" role="status" aria-live="polite" aria-atomic="true">
         <p class="fx-figure"><strong id="fx-pnl">0.00</strong><b id="fx-quote"></b></p>
-        <p class="fx-line"><span id="fx-say"></span><b class="tone" id="fx-pct">0%</b><span class="fx-dot" aria-hidden="true"></span><span id="fx-when"></span><span class="fx-say" id="fx-rates"></span></p>
+        <p class="fx-line"><span id="fx-say"></span><b class="tone" id="fx-pct">0%</b><span class="fx-sr" id="fx-when"></span><span id="fx-rates"></span></p>
       </div>
       <div class="fx-row">
         <button type="button" class="fx-position" aria-expanded="false" aria-controls="fx-setup">
@@ -43,8 +43,8 @@ export function mountMarket(el,lite,save){
       <p class="fx-count"><i class="fx-swatch" aria-hidden="true"></i><span id="fx-tally"></span></p>
     </div>
     <div class="fx-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
-    <svg class="fx-ties" aria-hidden="true" width="100%" height="100%"><path/><path/></svg>
-    <div class="fx-marks">${[1,0,2].map(k=>`<button type="button" class="fx-pin" data-fx="jump" value="${k}"></button>`).join('')}<button type="button" class="fx-knob fx-pin" role="slider" aria-orientation="vertical" aria-label="Loss limit" aria-valuemin="0.1"><span>Limit</span><b id="fx-knob-value"></b></button></div>
+    <svg class="fx-ties" aria-hidden="true" width="100%" height="100%"><path/><path/><path class="fx-wire"/></svg>
+    <div class="fx-marks"><span class="fx-pin fx-dates" aria-hidden="true"></span><span class="fx-pin fx-title" aria-hidden="true"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 20V4M9.3 20V8M14.6 20v-8M20 20v-4"/></svg>Best to worst</span>${[1,0,2].map(k=>`<button type="button" class="fx-pin" data-fx="jump" value="${k}"></button>`).join('')}<button type="button" class="fx-knob fx-pin" role="slider" aria-orientation="vertical" aria-label="Loss limit" aria-valuemin="0.1"><span>Limit</span><b id="fx-knob-value"></b></button></div>
     <div class="fx-bar">
       <div class="fx-periods" role="group" aria-label="Holding period, with each period's change for the shown end date">${periods.map(n=>`<button type="button" data-fx="steps" value="${n}"><span>${n}d</span><b class="tone"></b></button>`).join('')}</div>
     </div>
@@ -73,7 +73,7 @@ export function mountMarket(el,lite,save){
       </div>
       <p class="fx-attribution">Free daily rates from the ${link}<span>${day(rows[0][0])} to ${day(last)} · ${state}</span></p>
       <details><summary>How this works</summary>
-        <p>Each bar is one holding window. On the left it stands on the window's last ECB publication day; on the right the same windows stand ranked from best to worst. Its height is the change over that window: the deck is zero, gains rise from it and losses hang below it. Each holding period is drawn on its own scale, fitted to its windows and the loss limit; the numbered levels on the left say which. The period buttons show each period's change for the window ending on the shown day. Drag the limit handle to move the loss limit: the part of a bar below it turns dark, and the count describes this sample only. The line in the lip is the reference rate, with a bracket from the first to the last day of the shown window. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+        <p>Each bar is one holding window. In the dated well it stands on the window's last ECB publication day; in the Best to worst well the same windows stand ranked. Its height is the change over that window: the deck is zero, gains rise from it and losses hang below it. Each holding period is drawn on its own scale, fitted to its windows and the loss limit; the numbered levels beside the dated well say which. The dates over the cursor name the shown window, and the ranked well marks the same window. The period buttons show each period's change for the window ending on the shown day. Drag the limit handle to move the loss limit: the part of a bar below it turns dark, and the count describes this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
         <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
       </details>
     </div>
@@ -91,7 +91,7 @@ export function mountMarket(el,lite,save){
   const pair=q('#fx-pair')
   const table=windowTable(q('.fx-below'))
   pair.value=fx.pair
-  const targets={marks:jump,knob,head:q('.fx-head'),after:q('#fx-setup'),ties:Array.from(el.querySelectorAll('.fx-ties path')),bar:q('.fx-bar')}
+  const targets={marks:jump,knob,when:q('.fx-dates'),title:q('.fx-title'),head:q('.fx-head'),after:q('#fx-setup'),ties:Array.from(el.querySelectorAll('.fx-ties path')),bar:q('.fx-bar')}
   let span_=null,windows=[],indices=[],current=-1,ceiling=1,values=[],dragging=false
   // The headline and every period chip state the shown window: the
   // selection, or the window under a resting pointer.
@@ -104,7 +104,9 @@ export function mountMarket(el,lite,save){
     pct.textContent=signed(p.change*100)+'%'
     pct.dataset.tone=tone.tone
     write('say',fx.steps+'-day change ')
-    write('when',span(p.start,p.end))
+    // The dates are on the plate over the cursor; the status says them too.
+    write('when',', '+span(p.start,p.end))
+    targets.when.textContent=span(p.start,p.end)
     write('rates',rate(p.from)+' → '+rate(p.to))
     result.classList.toggle('loss',p.pnl<0)
     result.classList.toggle('gain',p.pnl>0)
@@ -136,7 +138,7 @@ export function mountMarket(el,lite,save){
   // A preview never changes the selection. It shows the window under the
   // pointer the way a finger shows it, and the selection comes back after.
   const {quiet,preview}=headline(result,show,()=>current)
-  const scene=referenceScene(q('.fx-scene'),lite,targets,{select:point,preview,read,quiet,hold(){},current:()=>current})
+  const scene=referenceScene(q('.fx-scene'),lite,targets,{select:point,preview,read,quiet,current:()=>current})
   // The limit changes the count and the colours. No window is recalculated.
   function count(){
     const size=windows.length,hits=windows.filter(p=>reached(p,fx.limit)).length,text=percent(fx.limit)

@@ -48,7 +48,7 @@ const hashView = () => location.hash==='#market' ? 'market' : views.includes(loc
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'periods', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, practiceSample:null, playing:false, speed:1,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, practiceSide:1, advanced:false
+  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'periods', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, practiceSample:null, practicePlan:null, playing:false, speed:1,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, practiceSide:1, advanced:false
 }
 let closeMarket, closeReview, desk, current, timer, notice, generation=0
 

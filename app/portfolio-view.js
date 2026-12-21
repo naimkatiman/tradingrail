@@ -1,4 +1,4 @@
-import { reviewPanel, bucketTable, money, trend, unnamed } from './trade-review.js'
+import { reviewPanel, bucketTable, money, trend, noCurrency } from './trade-review.js'
 import { tradeReview } from '../lib/trade-review.js'
 import { vaultPanel, settled } from './vault.js'
 import { patternPanel } from './position-review.js'
@@ -24,10 +24,11 @@ export function trader(ctx,r) {
   // The Checkup is a full stage that carries the mode switch. The other panes sit under it.
   const visual=pane==='review'?reviewPanel(switches):switches+(pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows))
   // Signed like the Checkup above, so one amount never reads two ways.
-  const m = metric(broker?'Settled P&L':'Reported net',money(r.net),broker?.currency??unnamed,trend(r.net))+
+  // A drawdown that prints 0.00 carries no sign and no loss colour.
+  const m = metric(broker?'Settled P&L':'Reported net',money(r.net),broker?.currency??noCurrency(ctx.data.demo),trend(r.net))+
     metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+(broker?' deals':' positions'))+
     metric(broker?'Flagged deals':'Flagged positions',r.flagged,'Each counted once')+
-    metric('Max drawdown',amount(-r.drawdown),broker?'Settled deals only':'Closed positions only','down')
+    metric('Max drawdown',money(-r.drawdown),broker?'Settled deals only':'Closed positions only',trend(-r.drawdown))
   const graph = card('Cumulative P&L',legend(chartData(ctx,r))+frame)
   const flags=card('Patterns to review',r.flags.map(x=>`<div class="flag">
     <strong>${flagLabels[x.key]}</strong> ${badge(x.coverage?x.n+' of '+x.coverage:'No evidence','neutral')}
@@ -50,14 +51,18 @@ export function trader(ctx,r) {
 }
 
 // Signed at the precision shown: a figure that rounds to zero carries no sign, a gain carries a plus.
-const signedAt=show=>n=>{const s=show(Math.abs(n));return Number.isFinite(n)&&/[1-9]/.test(s)?(n<0?'-':'+')+s:s}
+// A missing figure (null after a loss of capital) prints as missing, never as zero.
+const signedAt=show=>n=>{if(!Number.isFinite(n))return show(n);const s=show(Math.abs(n));return /[1-9]/.test(s)?(n<0?'-':'+')+s:s}
 const signedAmount=signedAt(amount),signedShare=signedAt(percent)
+// A figure that prints as zero carries no gain or loss colour either.
+const riskTone=(text,n)=>/[1-9]/.test(text)?tone(n):''
+const riskMetric=(label,show,n,detail)=>{const text=show(n);return metric(label,text,detail,riskTone(text,n))}
 
 export function risk(ctx,r) {
-  const m=metric('Equity change',percent(r.equityReturn),'Adjusted for cash flows',tone(r.equityReturn))+
-    metric('Equity drawdown',percent(-r.maxDD),'Largest observed decline','down')+
-    metric('Balance drawdown',percent(-r.balanceDD),'Closed balance only')+
-    metric('Largest open loss',signedAmount(-r.worstFloat),'Equity minus balance','down')
+  const m=riskMetric('Equity change',signedShare,r.equityReturn,'Adjusted for cash flows')+
+    riskMetric('Equity drawdown',signedShare,-r.maxDD,'Largest observed decline')+
+    metric('Balance drawdown',signedShare(-r.balanceDD),'Closed balance only')+
+    riskMetric('Largest open loss',signedAmount,-r.worstFloat,'Equity minus balance')
   const graph=card('Equity versus balance',legend(chartData(ctx,r))+frame)
   const flags=card('Exposure review',`<dl>
     <div><dt>Largest open loss, share of balance</dt><dd>${signedShare(-r.floatRate)}</dd></div>

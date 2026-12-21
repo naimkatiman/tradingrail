@@ -4,7 +4,8 @@ import { example } from '../lib/examples.js'
 import { begin,advance } from '../lib/practice.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults } from '../lib/proof.js'
-import { deskModel,windows,precision,formatter,levelLines,trial,opening,SAMPLE } from '../app/replay-model.js'
+import { deskModel,windows,precision,formatter,levelLines,levelR,trial,opening,SAMPLE } from '../app/replay-model.js'
+import { multiple } from '../app/ui.js'
 import { stack, clear } from '../app/replay-tags.js'
 import { replay } from '../app/desk.js'
 import { attemptReview } from '../app/attempt.js'
@@ -116,14 +117,14 @@ test('the closed trade is drawn between its fill and exit candles and marked fre
   assert.equal(m2.closed?.fresh??false,false)
 })
 
-test('a trade that closed this step leads the headline even when its fill has left the phone desk',()=>{
+test('a trade that closed this step leads the headline even when its fill has left the desk',()=>{
   const {closed}=states()
-  const ctx={...base,practice:closed}
+  const ctx={...base,practice:closed,candles:12}
   const r=analyze('replay',data,ctx.controls,closed)
   const row=closed.history.at(-1)
   assert.ok(r.cursor-row.observedCount===0)
   const m=deskModel(ctx,r,true)
-  assert.ok(m.points[0].t>row.entryAt,'the fill is off the 14-candle desk')
+  assert.ok(m.points[0].t>row.entryAt,'the fill is off a 12-candle desk')
   assert.equal(m.closed.from,0)
   assert.equal(m.closed.cut,true)
   const html=replay(ctx,r,true)
@@ -138,8 +139,100 @@ test('the plan keeps its true size on the scale: stop and target are inside the 
     for(const narrow of [false,true]){
       const m=deskModel(ctx,r,narrow)
       if(!m.plan)continue
-      assert.ok(m.min<=Math.min(m.plan.stop,m.plan.target)&&m.max>=Math.max(m.plan.stop,m.plan.target))
+      // The levels drawn: the plan, or the trade that closed this step.
+      const shown=m.rest?m.closed:m.plan
+      assert.ok(m.min<=Math.min(shown.stop,shown.target)&&m.max>=Math.max(shown.stop,shown.target))
     }
+  }
+})
+
+test('a trade that closed this step is the one trade on the desk: its own levels, no draft beside it',()=>{
+  const {closed}=states()
+  const ctx={...base,practice:closed}
+  const r=analyze('replay',data,ctx.controls,closed)
+  for(const narrow of [false,true]){
+    const m=deskModel(ctx,r,narrow),row=closed.history.at(-1)
+    assert.equal(m.rest,true,'the next order rests while the closed trade is shown')
+    const html=replay(ctx,r,narrow)
+    // The closed trade's stop and target are named at its own levels.
+    assert.match(html,new RegExp('rp-was-target[^>]*>[^]*?'+m.show(row.target).replace(/[.]/g,'\\.')))
+    assert.match(html,new RegExp('rp-was-stop[^>]*>[^]*?'+m.show(row.stop).replace(/[.]/g,'\\.')))
+    // The draft's handles are not on the board.
+    assert.match(html,/class="rp-pin rp-level rp-handle rp-target"[^>]*hidden/)
+    assert.match(html,/class="rp-pin rp-level rp-handle rp-stop"[^>]*hidden/)
+    // The scale covers the candles and the closed trade, not the hidden draft.
+    const wide=deskModel({...ctx,practiceStop:150,practiceReward:5},r,narrow)
+    assert.ok(wide.rest&&wide.max<Math.max(wide.plan.target,wide.plan.stop)&&wide.min>Math.min(wide.plan.target,wide.plan.stop),'a far draft does not stretch the scale')
+  }
+  // Touching the plan in the settings shows it at once on this step.
+  const touched={...ctx,practicePlan:closed}
+  assert.equal(deskModel(touched,r).rest,false)
+  // The next step brings the draft back.
+  const after=advance(closed,data.market,'next',control)
+  const m2=deskModel({...ctx,practice:after},analyze('replay',data,ctx.controls,after))
+  assert.equal(m2.rest,false)
+})
+
+// The example with every open a gap of 4 above the close before it, as an
+// imported file with gaps has: a fill then lies away from the planned close.
+function gapped(){
+  const copy=structuredClone(data),bars=copy.market.bars
+  for(let i=1;i<bars.length;i++){const b=bars[i],o=bars[i-1].c+4;b.o=o;b.h=Math.max(b.h,o);b.l=Math.min(b.l,o)}
+  return copy
+}
+// A level's R as lib/proof.js scores it: its distance from the fill in units
+// of the planned risk (planned entry to stop).
+const libR=(dir,planned,stop,fill,level)=>dir*(level-fill)/Math.abs(planned-stop)
+
+test('after a gapped fill the level pills measure R in the headline\'s unit',()=>{
+  const gaps=gapped(),ctl={...base,data:gaps}
+  let s=begin(gaps.market)
+  const ends=new Set()
+  for(let k=0;k<40&&ends.size<2;k++){
+    s=advance(s,gaps.market,'buy',control)
+    while(s.position)s=advance(s,gaps.market,'next',control)
+    const row=s.history.at(-1)
+    if(!['target','stop'].includes(row.state)||ends.has(row.state))continue
+    ends.add(row.state)
+    assert.ok(Math.abs(row.entry-row.planned)>3,'the fill gapped away from the planned close')
+    const ctx={...ctl,practice:s},r=analyze('replay',gaps,ctx.controls,s)
+    for(const narrow of [false,true]){
+      const html=replay(ctx,r,narrow)
+      const pill=kind=>html.match(new RegExp('rp-was-'+kind+'"[^>]*><i></i><span>[^<]*</span><b>[^<]*</b><em[^>]*>([^<]*)</em>'))[1]
+      for(const kind of ['target','stop'])assert.equal(pill(kind),multiple(libR(row.dir,row.planned,row.stop,row.entry,row[kind])),row.state+' '+kind)
+      // The level that was hit reads within the trade's costs of the headline.
+      const hit=libR(row.dir,row.planned,row.stop,row.entry,row[row.state])
+      assert.ok(Math.abs(hit-row.net)<=row.cost,row.state+': pill '+multiple(hit)+', headline '+multiple(row.net))
+    }
+  }
+  assert.equal(ends.size,2,'a target and a stop trade were played')
+  // The open position's handles and a tried plan use the same unit.
+  const open=advance(advance(begin(gaps.market),gaps.market,'buy',control),gaps.market,'next',control)
+  const r=analyze('replay',gaps,ctl.controls,open),m=deskModel({...ctl,practice:open},r)
+  const signal=open.position.signal
+  assert.ok(Math.abs(m.entry-signal.entry)>3)
+  for(const kind of ['stop','target'])assert.equal(levelR({...m.plan,entry:m.entry},m.plan[kind]),libR(signal.dir,signal.entry,signal.stop,m.entry,signal[kind]),'open '+kind)
+  const flat=begin(gaps.market),rf=analyze('replay',gaps,ctl.controls,flat),mf=deskModel({...ctl,practice:flat},rf)
+  let tried=0
+  for(let i=0;i<mf.points.length-1;i++){
+    const t=trial({...ctl,practice:flat},rf,mf,i)
+    if(t.entry==null)continue
+    for(const kind of ['stop','target'])assert.equal(levelR({...t,planned:t.plan},t[kind]),libR(t.dir,t.plan,t.stop,t.entry,t[kind]),'trial '+i+' '+kind)
+    tried++
+  }
+  assert.ok(tried>0)
+})
+
+test('the first screen names the sample once, says what to do, and shows the sample\'s own levels',()=>{
+  const {practice:state,sample:row}=opening(data.market,defaults)
+  for(const narrow of [false,true]){
+    const ctx={...base,practice:state,practiceSample:row}
+    const r=analyze('replay',data,ctx.controls,state)
+    const m=deskModel(ctx,r,narrow),html=replay(ctx,r,narrow)
+    assert.equal(m.rest,true)
+    assert.match(html,/Your turn: Buy or Sell\./)
+    assert.match(html,/rp-was-target[^>]*>[^]*?Target hit/,'the sample hit its target')
+    for(const kind of ['target','stop'])assert.match(html,new RegExp('class="rp-pin rp-level rp-handle rp-'+kind+'"[^>]*hidden><i>'),'the draft '+kind+' handle is off the board')
   }
 })
 
@@ -157,7 +250,7 @@ test('the candles control names the window the desk draws',()=>{
   const w=windows(30,40)
   assert.ok(w.counts.includes(w.chosen))
   assert.equal(w.chosen,55)
-  assert.equal(windows(200,undefined,true).chosen,14)
+  assert.equal(windows(200,undefined,true).chosen,18)
   assert.equal(windows(200,undefined,false).chosen,40)
   assert.equal(windows(200,undefined,'short').chosen,24)
   assert.equal(windows(200,12).chosen,12)
@@ -199,6 +292,11 @@ test('trade tags stack without touching, keep their key tags and stay in the ban
   const crowd=stack([{y:100,h:30,keep:true},{y:100,h:40}],0,320,6,18)
   assert.equal(crowd[1],null)
   assert.equal(crowd[0],85)
+  // A loose tag close below a kept one gives way: the kept tag stays nearer
+  // its level than the loose one does.
+  const near=stack([{y:100,h:30,keep:true},{y:110,h:30}],0,320,6,30)
+  assert.ok(Math.abs(near[0]+15-100)<Math.abs(near[1]+15-110))
+  assert.ok(near[1]>=near[0]+36-1e-9)
 })
 
 test('a candle or exit tag never covers a candle and stays left of now',()=>{

@@ -73,6 +73,19 @@ test('the signals headline states one scope and never claims every exit cleared 
   assert.equal(html.match(/data-action="units"/g).length,1)
 })
 
+// The legend names each layer of the ridge once, with its swatch class, and the drawdown chart names the streak instead.
+test('the signals legend names before costs, spread and fee plus slippage, and the drawdown chart its worst losing streak',()=>{
+  const r=analyze('signals',data)
+  const html=resultPanel(ctx,r)
+  assert.match(html,/<span class="sp-gross">Before costs <b>\+57\.35R<\/b><\/span><span class="sp-spread">Spread <b>-6\.05R<\/b><\/span><span class="sp-fee">Fee \+ slippage <b>-6\.55R<\/b><\/span>/)
+  const draw=resultPanel({...ctx,chart:'drawdown'},r)
+  assert.match(draw,new RegExp('<span class="sp-streak">Worst losing streak <b>'+r.summary.longest+'</b></span>'))
+  assert.doesNotMatch(draw,/sp-spread|Fee \+ slippage/)
+  // No scored exits: dashes, never a number.
+  const empty=resultPanel(ctx,{...r,summary:{...r.summary,n:0,series:[]}})
+  assert.match(empty,/Before costs <b>–<\/b>.*Spread <b>–<\/b>.*Fee \+ slippage <b>–<\/b>/s)
+})
+
 // The CopyRisk page for an account of [balance, equity] snapshots, and its table rows: snapshot, equity minus balance, below peak.
 const account=rows=>{
   const d={...data,equity:rows.map(([balance,equity],i)=>({t:i*3600000,balance,equity,flow:0}))}

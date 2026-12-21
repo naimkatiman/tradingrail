@@ -1,23 +1,23 @@
 import { createStage, ease } from './stage-kit.js'
-import { paint, daylight, materials, corners, blocks, ground, SheetMaterial } from './clay-world.js'
+import { paint, daylight, materials, corners, blocks, ground } from './clay-world.js'
 import { labelLayer } from './journal-labels.js'
-import { flatChart, phone, claims, clearance, scrubbing, wire, axisSpec, TILE, CAP } from './journal-flat.js'
+import { flatChart, phone, claims, clearance, scrubbing, wire, levelMarks, writeLevels, keepOf, ruleSpans, TILE } from './journal-flat.js'
 import { FRONT, BACK, FACE, LIP, ROW, CHANNEL, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, pockets, roofOf, baseOf, ROOM } from './journal-layout.js'
-import { levels } from '../lib/levels.js'
 import { BoxGeometry, Mesh, Group, ExtrudeGeometry, Shape, SpotLight, Color, MeshBasicMaterial } from '../lib/three.js'
 
 // One Checkup lens as a clay model (see journal-layout.js for where things
-// sit). Losses are the subject: each is a terracotta bar sunk into a pocket
-// in the plinth. Gains stand on top, a quiet pale sage until one is chosen.
-// The selected bucket steps toward you under its own light; its trades lie
-// in the tray below. Text states, this places.
+// sit). Every bucket is a solid clay bar at its true value: a gain stands on
+// the plinth, a loss hangs in a well cut into it. The selected bucket keeps
+// its full colour and steps toward you under its own light; the others rest a
+// shade lighter, never hollow. Its trades lie in the tray below. Text states,
+// this places.
 // A tight occlusion radius: a block close to the face darkens only its own
 // crease, never a halo that could be read as a second block.
 const look={...daylight,occlusionRadius:.2,drift:0,orbit:{azimuth:.5,elevation:.16,rest:.8}}
 // One loss hue, deeper than the shared terracotta: the leak is the most saturated thing on the set.
 const LOSS=new Color('#d4704a')
-// A loss that is not chosen keeps its hue, quieter, so the chosen one is the focus.
-const RESTING=LOSS.clone().lerp(new Color('#ece3da'),.2)
+// A bucket that is not chosen keeps its hue a shade lighter, so the chosen one is the focus.
+const PALE=new Color('#eef1f4'),REST={gain:paint.gain.clone().lerp(PALE,.14),loss:LOSS.clone().lerp(PALE,.08)}
 
 // Writes one block: y runs from y (default zero) by the signed height, the
 // front face sits at z. tone darkens a block a little where it meets the plate.
@@ -68,28 +68,19 @@ function plinth(form,size,cuts){
   return [frame,floor]
 }
 
-// The glass of a quiet gain lives for the page, as the shared materials do, so
-// coming back to the view never compiles its program again.
-let fine=null,tiny=null,glass=null
+let fine=null,tiny=null
 function model(host,targets,handlers){
   const {matte,porcelain}=materials()
   fine||=corners(8)
   tiny||=corners(2)
   const layer=labelLayer()
   // The scene as the labels see it: animated bars, the tray, the selection.
-  const state={data:null,form:null,size:null,n:0,bars:[],tray:null,pit:1,pockets:[],selected:-1,hovered:null,pinned:-1,grow:1,unit:40,known:i=>state.data?.values[i]!==null}
-  let stage=null,goal=[],born=0,blocksDue=true,laid=null,held=false,flat=false,chart=null,body=[],cut='',set=null,room=null,extra=0,light=0,axes=null,rules=null
-  // A chosen gain stands in clay and casts; the others are glass ghosts under
-  // a clay cap, so the leak is the only solid colour on the plinth. Losses
-  // hang in their wells and cast nothing, so no shadow on the face can be read
-  // as a second block.
-  const bars=blocks(fine,16),ghosts=blocks(fine,8),hangs=blocks(fine,8),strip=blocks(tiny,180)
-  glass||=new SheetMaterial({color:'#cfe6dc',roughness:.22,metalness:0,transparent:true,opacity:.3,depthWrite:false,envMapIntensity:1.2,rimColor:'#f4fbf8',rimStrength:.55})
+  const state={data:null,form:null,size:null,n:0,bars:[],tray:null,pit:1,pockets:[],marks:[],selected:-1,hovered:null,pinned:-1,grow:1,unit:40,px:0,known:i=>state.data?.values[i]!==null}
+  let stage=null,goal=[],born=0,blocksDue=true,laid=null,held=false,flat=false,chart=null,body=[],cut='',set=null,room=null,extra=0,light=0,rules=null,spoken=''
+  // Gains stand in clay and cast on the plinth top. Losses hang in their
+  // wells and cast nothing, so no shadow on the face can be read as a second block.
+  const bars=blocks(fine,8),hangs=blocks(fine,8),strip=blocks(tiny,180)
   const root=new Group()
-  const ghost=new Mesh(ghosts,glass)
-  ghost.frustumCulled=false
-  ghost.renderOrder=1
-  root.add(ghost)
   // The back of the tray is its own porcelain, a shade cooler, so the recess
   // reads as a lit case rather than a hole.
   const recess=porcelain.clone()
@@ -97,7 +88,11 @@ function model(host,targets,handlers){
   recess.sheen=.3
   // Level lines behind the gains, faint, in the plinth's own perspective.
   const rule=new MeshBasicMaterial({color:'#c3cad8'})
-  const parts=[new Mesh(bars,matte),new Mesh(hangs,matte),new Mesh(strip,matte)]
+  // The data is clay a touch smoother than the set's, so the key light draws a
+  // soft highlight along every top edge and the bars read as lit volumes.
+  const solid=matte.clone()
+  solid.roughness=.5
+  const parts=[new Mesh(bars,solid),new Mesh(hangs,solid),new Mesh(strip,solid)]
   for(const mesh of parts){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
   parts[1].castShadow=false
   root.add(...parts)
@@ -136,19 +131,20 @@ function model(host,targets,handlers){
     set=ground(stage,{boxes:[[-s,bottom(state.size),BACK,s,0,FRONT]],depth:.34})
     set.floor.frustumCulled=set.shadow.frustumCulled=false
   }
-  // Faint level lines at the round gain levels the axis names.
+  // Faint level lines at the round gain levels the scale names (see ruleSpans).
   function ruled(){
     if(rules){root.remove(rules);rules.userData.geometry.dispose();rules=null}
     const {data,size,form}=state
     if(!data||!size||!data.level.up)return
-    const s=side(form),list=levels(-data.level.down,data.level.up,form.narrow?3:5).filter(v=>v>0&&v*size.scale<=size.high+1e-6)
+    const list=ruleSpans(data,size,form)
     if(!list.length)return
-    const geometry=new BoxGeometry(s*2,1.4/state.unit,.004)
+    const geometry=new BoxGeometry(1,1.4/state.unit,.004)
     rules=new Group()
     rules.userData.geometry=geometry
-    for(const v of list){
+    for(const r of list){
       const line=new Mesh(geometry,rule)
-      line.position.set(0,v*size.scale,BACK-.03)
+      line.scale.x=r.x1-r.x0
+      line.position.set((r.x0+r.x1)/2,r.y,BACK-.03)
       line.frustumCulled=false
       rules.add(line)
     }
@@ -172,7 +168,8 @@ function model(host,targets,handlers){
       plan()
       reform()
       ruled()
-      axes?.set(axisSpec(state.data,size,next,next.narrow||room.aside))
+      state.marks=levelMarks(state.data,size,next,next.narrow||room.aside)
+      if(writeLevels(targets.levels,state.marks))layer.measure()
     }
     layer.claim(room.keep)
     const s=side(next),floor=state.size?bottom(state.size):-3
@@ -183,35 +180,29 @@ function model(host,targets,handlers){
     const {data,form,size}=state
     if(!data||!size)return
     const list=slots(data.values.length,form)
-    // The chosen loss keeps the full colour, the others rest quieter; a gain is glass under a clay cap until it
-    // is chosen or under the pointer. The chosen bucket steps forward into its light.
+    // The chosen bucket keeps the full colour and steps forward into its
+    // light; the others rest a shade lighter, solid at their true value.
     goal=list.map((s,i)=>{
       const v=data.values[i],now=i===state.selected,over=state.hovered&&state.hovered.kind==='b'&&state.hovered.i===i
-      const base=v===null||v===0?paint.ground:v>0?paint.gain:now||over?LOSS:RESTING,glow=now?1.02:over?1.03:1
-      return {x:s.x,w:v===null?0:s.w,h:tall(v,size),lift:now?.2:over?.08:0,solid:!(v>0)||now||over,r:base.r*glow,g:base.g*glow,b:base.b*glow}
+      const sign=v>0?'gain':'loss',base=v===null||v===0?paint.ground:now||over?(v>0?paint.gain:LOSS):REST[sign],glow=over&&!now?1.04:1
+      return {x:s.x,w:v===null?0:s.w,h:tall(v,size),lift:now?.2:over?.08:0,r:base.r*glow,g:base.g*glow,b:base.b*glow}
     })
     state.n=list.length
-    state.tray=state.selected>=0&&state.selected<list.length?tray(data.splits[state.selected],form,size,TILE/state.unit):null
+    state.tray=state.selected>=0&&state.selected<list.length?tray(data.splits[state.selected],form,size,TILE/state.unit,90,keepOf(layer,targets,state.px||state.unit)):null
   }
   function rebuild(){
     // Only what moved is written and uploaded again.
     if(blocksDue){
       blocksDue=false
-      for(const g of [bars,ghosts,hangs]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
+      for(const g of [bars,hangs]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
       for(let i=0;i<8;i++){
         const b=state.bars[i]
         const up=b&&b.h>=0
-        // A quiet gain is a glass column under a green clay cap: the sign
-        // stays in colour at its end while the mass recedes. Chosen, it is
-        // green clay throughout.
-        const lid=up?Math.min(b.h,CAP/state.unit):0,whole=up&&(b.solid||b.h<=lid*1.6)
-        const g=b&&{x:b.x,w:b.w,d:FACE-BACK-.12,z:FACE+b.lift,r:b.r,g:b.g,b:b.b}
-        seat(ghosts,fine,i,up&&!whole&&{...g,h:b.h-lid},.06,false)
-        seat(bars,fine,i,up&&whole&&{...g,h:b.h},.06,true)
-        seat(bars,fine,i+8,up&&!whole&&{...g,y:b.h-lid,h:lid},.06,false)
-        // A loss hangs from the roof of its well to its value, back to the plinth's back.
+        seat(bars,fine,i,up&&{x:b.x,w:b.w,h:b.h,d:FACE-BACK-.12,z:FACE+b.lift,r:b.r,g:b.g,b:b.b},.06,true)
+        // A loss hangs from the roof of its well to its value, its front nearly
+        // flush with the face so it reads as a solid inlay, not a hole.
         const roof=state.size.roof
-        seat(hangs,fine,i,b&&!up&&{x:b.x,w:b.w,h:Math.min(-.004,b.h+roof),y:-roof,d:FACE-BACK-.01,z:FACE+b.lift,r:b.r,g:b.g,b:b.b},.05,true)
+        seat(hangs,fine,i,b&&!up&&{x:b.x,w:b.w,h:Math.min(-.004,b.h+roof),y:-roof,d:FRONT-.05-BACK-.01,z:FRONT-.05+b.lift,r:b.r,g:b.g,b:b.b},.05,true)
       }
     }
     // Tiles grow along their row from its start.
@@ -259,12 +250,21 @@ function model(host,targets,handlers){
       for(const key of ['x','w'])b[key]=reach(b[key],t[key],12)
       b.h=reach(b.h,t.h,11)
       for(const key of ['lift','r','g','b'])b[key]=reach(b[key],t[key],14)
-      if(b.solid!==t.solid){b.solid=t.solid;blocksDue=true}
       if(b.x+b.w*3+b.h*7+b.lift*11+b.r+b.g*13+b.b*17!==was)blocksDue=true
     })
     while(state.bars.length>goal.length&&!state.bars.at(-1).w&&Math.abs(state.bars.at(-1).h)<.001){state.bars.pop();blocksDue=true}
     rebuild()
     return moving
+  }
+  // The real screen px per model unit at the front, once the camera is fit:
+  // label room past a tray row is held in px. Projection only, no layout read.
+  const p0=[0,0],p1=[0,0]
+  function scaled(){
+    if(stage.exploring)return
+    const a=stage.project(0,0,FRONT,p0),b=a&&stage.project(1,0,FRONT,p1)
+    if(!b)return
+    const px=Math.abs(p1[0]-p0[0])
+    if(px>0&&Math.abs(px-state.px)>state.px*.03){state.px=px;if(state.tray){plan();stage.invalidate()}}
   }
   // A ray onto the model's front: a trade tile, a bucket, or nothing.
   function find(ray){
@@ -316,26 +316,26 @@ function model(host,targets,handlers){
       },relay:targets.names},
       // Explore comes after the bar in the tab order, as it sits to its right.
       explore:{before:host.parentElement.querySelector('.dna-sheet'),frame:host.parentElement},
-      drawn(){if(state.data)layer.place(stage.project,stage.width,stage.height)},
+      drawn(){if(state.data){scaled();layer.place(stage.project,stage.width,stage.height)}},
       lost(){fallback()},
       restored(){if(flat)revive()}
     })
     if(!stage)return false
     stage.own(recess)
+    stage.own(solid)
     stage.own(rule)
     stage.add(root,beam,beam.target)
     stage.animate(step)
-    axes=stage.axes()
     host.classList.add('dna-live')
     return true
   }
   function fallback(){
     flat=true
     host.classList.remove('dna-live')
-    axes=null
     set?.release();set=null
     chart=flatChart(host,targets,handlers)
     if(state.data){chart.set(state.data);chart.point(state.selected);chart.pick(state.pinned);chart.room(extra)}
+    if(spoken)host.setAttribute('aria-valuetext',spoken)
   }
   function revive(){
     const had=host.ownerDocument.activeElement===host
@@ -351,6 +351,7 @@ function model(host,targets,handlers){
       state.data=null;state.bars=[];state.size=null;state.selected=-1;blocksDue=true;laid=null
       api.set(keep);api.point(index);api.pick(tile)
     }
+    if(spoken)host.setAttribute('aria-valuetext',spoken)
     if(had&&host.hasAttribute('tabindex'))host.focus({preventScroll:true})
   }
   const api={
@@ -363,11 +364,13 @@ function model(host,targets,handlers){
       if(state.selected>=next.values.length)state.selected=-1
       state.size=gauge({width:stage.width,height:stage.height}).size
       if(first)born=performance.now()
+      // Labels are measured first: a tray row keeps room for its total.
+      state.marks=levelMarks(next,state.size,state.form,state.form.narrow||room?.aside)
+      writeLevels(targets.levels,state.marks)
+      layer.measure()
       plan()
       reform()
       ruled()
-      axes?.set(axisSpec(next,state.size,state.form,state.form.narrow||room?.aside))
-      layer.measure()
       stage.refit(!first)
       stage.invalidate()
     },
@@ -399,10 +402,14 @@ function model(host,targets,handlers){
     measure(fit=false){
       if(flat){chart.measure();return}
       layer.measure()
+      // A tray row keeps room past its end for its total, now measured.
+      if(state.tray)plan()
       if(fit)stage.refit()
       else stage.invalidate()
     },
     label(text){host.setAttribute('aria-label',text)},
+    // The slider's value text: the headline speaks the reading, no chip carries it.
+    value(text){spoken=text;host.setAttribute('aria-valuetext',text)},
     clear(){if(flat)chart.clear();else hover(null)},
     destroy(){
       chart?.destroy()
@@ -410,7 +417,7 @@ function model(host,targets,handlers){
       stage?.dispose()
       stage=null
       rules?.userData.geometry.dispose()
-      for(const item of [bars,ghosts,hangs,strip,...body.map(mesh=>mesh.geometry)])item.dispose()
+      for(const item of [bars,hangs,strip,...body.map(mesh=>mesh.geometry)])item.dispose()
       beam.dispose()
       layer.clear()
       host.classList.remove('dna-live')
@@ -423,7 +430,7 @@ function model(host,targets,handlers){
 }
 
 // data: {key, values:(number|null)[], splits:{up,upAt,down,downAt}[], level:{up,down}, worst}
-// targets: {values, names, captions, worst, tag, pin, readout, bar, head, explore()}
+// targets: {values, names, totals, zero, levels, worst, tag, pin, readout, bar, head, explore()}
 // handlers: select(i), tile(rank, open), preview(hit), read(), press(event), quiet(on), current(), count(), label()
 export function journalScene(host,lite,targets,handlers){
   return lite?flatChart(host,targets,handlers):model(host,targets,handlers)

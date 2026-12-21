@@ -42,8 +42,9 @@ export function escape(value) {
 }
 
 const num = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
-export const amount = n => !Number.isFinite(n) ? '–' : num.format(n)
-export const multiple = (n, sign=true) => !Number.isFinite(n) ? '–' : (sign && n>0 ? '+' : '') + amount(n) + 'R'
+// A value that prints as zero carries no sign: -0.004 is 0.00, never -0.00.
+export const amount = n => !Number.isFinite(n) ? '–' : num.format(n).replace(/^-(?=[0.]+$)/,'')
+export const multiple = (n, sign=true) => { if (!Number.isFinite(n)) return '–'; const text = amount(n); return (sign && n>0 && /[1-9]/.test(text) ? '+' : '') + text + 'R' }
 export const percent = n => !Number.isFinite(n) ? '–' : (n*100).toFixed(1) + '%'
 export const tone = n => n > 0 ? 'up' : n < 0 ? 'down' : ''
 const dateFormat = new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',timeZone:'UTC'})

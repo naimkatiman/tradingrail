@@ -43,27 +43,39 @@ test('exits group by how they closed, each pointing at its most telling exit',()
   assert.deepEqual(exitKinds([1,1],['edited','target']).map(g=>g.key),['target','edited'])
 })
 
-test('the selected tag leans inward near the ends and never covers the cost handle',()=>{
+test('the selected tag leans inward near the ends and never covers the cost card',()=>{
   const side=(...args)=>leanFor(...args).side
   // Middle of the run, nothing near: centred.
-  assert.deepEqual(leanFor(.5,[200,300],[360,200],true,390),{side:'',lift:0,top:0})
-  // Last exit: leans left, away from the handle on the right.
-  assert.equal(side(1,[360,200],[360,230],true,390),'sp-left')
+  assert.deepEqual(leanFor(.5,[200,300],[360,200],true,390),{side:'',lift:0,top:0,shift:0})
+  // Last exit: leans left, inward.
+  assert.equal(side(1,[360,200],null,true,390),'sp-left')
   // First exits lean right, away from the value levels.
   assert.equal(side(0,[50,400],null,true,390),'sp-right')
-  // A centred card that would cover the handle (found on the phone at exit 77) leans left instead.
-  assert.equal(side(.61,[230,260],[300,240],true,390),'sp-left')
-  // Desktop: the long handle pill to the right of the knob is avoided too.
+  // A phone's cost control sits in the bar, so nothing on the stand is avoided.
+  assert.equal(side(.61,[230,260],[300,240],true,390),'')
+  // Desktop: the cost card, given by its top-left corner, is avoided.
   assert.equal(side(.5,[900,380],[1000,370],false,1440),'sp-left')
-  // Last exit at 1024 wide: no side clears the handle, so the card rises over it, never past the headline.
-  assert.deepEqual(leanFor(1,[726,296],[730,302],false,1024,120),{side:'sp-left',lift:24,top:120})
-  assert.deepEqual(leanFor(1,[726,296],[730,302],false,1024,286),{side:'sp-left',lift:10,top:286})
+  // Last exit at 1024 wide: the card stands right of the run's end, so the tag leans left beside it without rising.
+  assert.deepEqual(leanFor(1,[726,296],[760,250],false,1024,120),{side:'sp-left',lift:0,top:120,shift:0})
+  // No side clears the card (a run that ends close to it): the tag rises over its top, never past the headline.
+  assert.deepEqual(leanFor(1,[250,400],[260,330],false,1024,286),{side:'',lift:78,top:286,shift:0})
   // No side fits and there is no handle (the flat chart): the inward side, no lift, no error.
-  assert.deepEqual(leanFor(.1,[60,300],null,true,320,0,80),{side:'sp-right',lift:0,top:0})
+  assert.deepEqual(leanFor(.1,[60,300],null,true,320,0,80),{side:'sp-right',lift:0,top:0,shift:14})
   // The headline only holds the card down where the card would meet it.
-  const head=(a,b)=>a<500&&b>110?308:156
-  assert.deepEqual(leanFor(1,[726,296],[730,302],false,1024,head),{side:'sp-left',lift:24,top:156})
+  const head=(a,b)=>a<440&&b>110?308:156
+  assert.deepEqual(leanFor(1,[726,296],[760,250],false,1024,head),{side:'sp-left',lift:0,top:156,shift:0})
   assert.equal(leanFor(.3,[400,250],null,false,1024,head).top,308)
+  // The card reaches down to its break-even line: a reading just under its first row still clears it.
+  // A reading whose card would overlap the cost card's lower rows rises until its foot sits above the card's top.
+  const under=leanFor(.5,[1000,490],[1000,370],false,1440)
+  assert.deepEqual(under,{side:'',lift:128,top:0,shift:0})
+  assert.ok(490-under.lift<=370-4)
+  // Past the card's bottom by a whole tag, it stays at its point.
+  assert.deepEqual(leanFor(.5,[1000,370+108+4+86],[1000,370],false,1440),{side:'',lift:0,top:0,shift:0})
+  // The first exit: the card steps right off the value levels (its stem moves toward its corner, at most 14 px).
+  assert.deepEqual(leanFor(0,[200,300],null,true,390,0,190),{side:'sp-right',lift:0,top:0,shift:14})
+  // A card that clears the cost card but not the levels stays at its point: it never rises to the headline (found at 1024 wide, exit 1).
+  assert.deepEqual(leanFor(0,[200,488],[788,262],false,1024,280,192),{side:'sp-right',lift:0,top:280,shift:14})
 })
 
 test('a trade path is measured in R from its entry, and a missing price draws nothing',()=>{
@@ -198,4 +210,147 @@ test('a long run is drawn whole: the triangle list grows instead of dropping the
   assert.equal(where[7*9],7)
   assert.equal(where[29999*9],29999)
   assert.equal(s.geometry.getAttribute('color').array[29999*9],1)
+})
+
+test('the cost layer splits into spread and fee plus slippage that add up to the costs at every exit',async()=>{
+  const {runAt,costSplit}=await import('../app/signals-shape.js')
+  const points=chartData(ctx,r).points
+  const m=signalModel(points)
+  // The totals the legend prints come from the verified rows and add up to the summary's cost.
+  const split=costSplit(r.rows)
+  assert.ok(split.spread>0&&split.charges>0)
+  assert.ok(Math.abs(split.spread+split.charges-r.summary.cost)<1e-9)
+  // The running reading a held finger shows: before costs less both strata is after costs, at every exit.
+  for(let i=0;i<=m.n;i++){
+    const at=runAt(m,i)
+    assert.ok(Math.abs(at.gross-at.spread-at.charges-at.net)<1e-9,'exit '+i)
+    assert.ok(at.spread>=-1e-12&&at.charges>=-1e-12)
+  }
+  const last=runAt(m,m.n)
+  assert.ok(Math.abs(last.net-r.summary.net)<1e-9&&Math.abs(last.gross-r.summary.gross)<1e-9)
+  assert.ok(Math.abs(last.spread-split.spread)<1e-9&&Math.abs(last.charges-split.charges)<1e-9)
+  // Out of range clamps to the run; the origin is all zero.
+  assert.deepEqual(runAt(m,-3),runAt(m,0))
+  assert.equal(runAt(m,0).net,0)
+  assert.equal(runAt(m,m.n+5).i,m.n)
+})
+
+// Evidence: a landscape phone holding exit 43 read '+27.03R 126 trades', a running figure under the whole history's count.
+test('a held exit reads its own scope: the trades it covers and, on the drawdown chart, the worst losing streak so far',async()=>{
+  const {heldReading}=await import('../app/signals-shape.js')
+  const m=signalModel(chartData(ctx,r).points)
+  const held=heldReading(m,43,multiple,'126 trades')
+  assert.equal(held.figure,multiple(m.net[43]))
+  assert.equal(held.scope,'43 of 126 trades')
+  assert.equal(heldReading(m,43,multiple,'With 2× spread & slippage, 126 trades').scope,'With 2× spread & slippage, 43 of 126 trades')
+  // The last exit is the whole history: the same words the headline has at rest.
+  assert.equal(heldReading(m,m.n,multiple,'126 trades').scope,'126 trades')
+  // The streak is lib/research.js summary().longest over the first i exits.
+  const dd=signalModel(chartData({...ctx,chart:'drawdown'},r).points,true)
+  const rows=r.rows.filter(row=>Number.isFinite(row.net)).sort((a,b)=>a.at-b.at)
+  for(const i of [1,43,90,dd.n]){
+    let run=0,most=0
+    for(const row of rows.slice(0,i)){run=row.net<0?run+1:0;most=Math.max(most,run)}
+    assert.equal(heldReading(dd,i,multiple,'126 trades').streak,String(most),'exit '+i)
+  }
+  assert.equal(heldReading(dd,dd.n,multiple,'').streak,String(r.summary.longest))
+})
+
+// Evidence: at 0 bps spread 99 of 126 held exits read 'Spread -0.00R' (a 3.55e-15 residue) beside the legend's 'Spread 0.00R'.
+test('a held term that rounds to zero carries no sign, as the legend at rest prints it',async()=>{
+  const {heldReading}=await import('../app/signals-shape.js')
+  const {defaults}=await import('../lib/proof.js')
+  const free=analyze('signals',data,{costs:{...defaults,spread:0}})
+  const m=signalModel(chartData(ctx,free).points)
+  for(let i=1;i<=m.n;i++){
+    const held=heldReading(m,i,multiple,'126 trades')
+    for(const key of ['figure','gross','spread','charges'])assert.doesNotMatch(held[key],/^[-+]0\.00R$/,'exit '+i+' '+key)
+    assert.equal(held.spread,'0.00R','exit '+i)
+  }
+})
+
+// Evidence: at 20 bps the legend read '+55.98R, -100.80R, -6.55R' beside '-51.38R' (they add to -51.37R).
+test('before costs less both strata is the headline after costs as printed, at rest and at every held exit',async()=>{
+  const {heldReading}=await import('../app/signals-shape.js')
+  const {resultPanel}=await import('../app/proof-view.js')
+  const {defaults}=await import('../lib/proof.js')
+  const cents=text=>Math.round(Number(text.replace(/[R,]/g,''))*100)
+  const sums=(where,figure,gross,spread,charges)=>assert.equal(cents(gross)+cents(spread)+cents(charges),cents(figure),where+': '+[gross,spread,charges].join(', ')+' beside '+figure)
+  for(const spread of [0,1.2,3.7,5,9.9,12,15.5,20]){
+    const costs={...defaults,spread},run=analyze('signals',data,{costs})
+    const html=resultPanel({...ctx,controls:{costs,rule:'import',fraction:.3,riskPct:1},page:0,filter:'all',query:''},run)
+    const figure=html.match(/<div class="sp-figure"><strong>([^<]*)<\/strong>/)[1]
+    const term=name=>html.match(new RegExp('<span class="sp-'+name+'">[^<]*<b>([^<]*)</b>'))[1]
+    sums('rest at '+spread+' bps',figure,term('gross'),term('spread'),term('fee'))
+    const m=signalModel(chartData(ctx,run).points)
+    for(let i=1;i<=m.n;i++){
+      const held=heldReading(m,i,multiple,'')
+      sums(spread+' bps, exit '+i,held.figure,held.gross,held.spread,held.charges)
+      // Each term stays within a cent of its own value.
+      assert.ok(Math.abs(cents(held.spread)/100+m.spreadAt[i])<=.0100001&&Math.abs(cents(held.charges)/100+m.chargesAt[i])<=.0100001,'exit '+i)
+    }
+  }
+})
+
+// Evidence: with the spread slider focused at 1040 px, a resize under 1000 px re-docked the handle and focus fell to the page.
+test('moving the cost handle between the stand and the bar keeps a focused control focused',async()=>{
+  const {carry}=await import('../app/signals-stage.js')
+  const doc={body:{},activeElement:null}
+  const slider={ownerDocument:doc,focus(o){this.options=o;doc.activeElement=slider}}
+  const handle={ownerDocument:doc,parentElement:'knob',contains:n=>n===slider}
+  const slot={append(node){node.parentElement=slot;doc.activeElement=doc.body}}
+  doc.activeElement=slider
+  carry(handle,slot)
+  assert.equal(handle.parentElement,slot)
+  assert.equal(doc.activeElement,slider)
+  assert.deepEqual(slider.options,{preventScroll:true})
+  // Focus elsewhere is not pulled into the handle, and a handle already in place is not moved.
+  const other={ownerDocument:doc},knob={append(node){node.parentElement=knob;doc.activeElement=doc.body}}
+  doc.activeElement=other
+  carry(handle,knob)
+  assert.equal(handle.parentElement,knob)
+  assert.equal(doc.activeElement,doc.body)
+  let moved=false
+  carry(handle,{append(){moved=true}})
+  carry(handle,null)
+  assert.equal(moved,true)
+})
+
+// Evidence: a desktop scrub made about 6.5 new MediaQueryList objects per frame through the exit groups' row check.
+test('the exit groups row check reads one query list made once, not a new one per drawn frame',async()=>{
+  const {rowList}=await import('../app/signals-stage.js')
+  let made=0
+  const media=q=>{made++;return {media:q,matches:false}}
+  const first=rowList(media)
+  for(let k=0;k<8;k++)assert.equal(rowList(media),first)
+  assert.equal(made,1)
+  assert.match(first.media,/max-width:999px/)
+  const {readFileSync}=await import('node:fs')
+  const source=readFileSync(new URL('../app/signals-stage.js',import.meta.url),'utf8')
+  assert.match(source,/row:phone=>phone\|\|rowList\(\)\.matches/)
+})
+
+test('holding the run rewrites every scoped word of the headline, and the whole-history comparison steps aside',async()=>{
+  const {followInto}=await import('../app/signals-stage.js')
+  const {heldReading}=await import('../app/signals-shape.js')
+  const fake=()=>{
+    const nodes={},classes=new Set(['sp-result','gain'])
+    for(const q of ['.sp-figure strong','.sp-scope','.sp-verdict','.sp-gross b','.sp-spread b','.sp-fee b','.sp-streak b'])nodes[q]={textContent:'rest'}
+    return {nodes,classes,querySelector:q=>nodes[q]||null,classList:{toggle:(c,on)=>on?classes.add(c):classes.delete(c)}}
+  }
+  const m=signalModel(chartData(ctx,r).points),held=heldReading(m,43,multiple,'126 trades'),node=fake()
+  followInto(node,held,'Closed · exit 43 of 126')
+  assert.equal(node.nodes['.sp-figure strong'].textContent,held.figure)
+  assert.equal(node.nodes['.sp-scope'].textContent,'43 of 126 trades')
+  assert.equal(node.nodes['.sp-verdict'].textContent,'Closed · exit 43 of 126')
+  assert.equal(node.nodes['.sp-gross b'].textContent,held.gross)
+  assert.equal(node.nodes['.sp-spread b'].textContent,held.spread)
+  assert.equal(node.nodes['.sp-fee b'].textContent,held.charges)
+  assert.equal(node.classes.has('gain'),m.net[43]>0)
+  const dd=signalModel(chartData({...ctx,chart:'drawdown'},r).points,true),down=fake()
+  followInto(down,heldReading(dd,43,multiple,'126 trades'),'')
+  assert.equal(down.nodes['.sp-streak b'].textContent,heldReading(dd,43,multiple,'').streak)
+  // The comparison (netNote, the Down/Up chip) is whole history: hidden while the board follows a finger.
+  const {readFileSync}=await import('node:fs')
+  assert.match(readFileSync(new URL('../app/signals-stage.css',import.meta.url),'utf8'),/\.sp-following \.sp-compare \{ visibility:hidden \}/)
 })

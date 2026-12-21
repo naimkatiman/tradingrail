@@ -53,8 +53,9 @@ export function relief(runs,widest,o){
     const calm=ease(run.map(p=>p[2]),2)
     for(let k=0;k<m;k++){
       const [x,yh,yl,i]=run[k],tall=Math.abs(yl-yh),t=Math.min(1,tall/Math.max(1e-12,widest))
-      // A short bead stays low, so its rounded underside never reads as a dark tooth.
-      const lift=Math.min(eased[k],o.thin*.15+tall*.08)
+      // A short bead stays low, so its rounded underside never reads as a dark tooth,
+      // and a small dip lies flat on the face: only a gap that matters takes depth.
+      const q=Math.max(0,Math.min(1,(t-.1)/.3)),lift=Math.min(eased[k],o.thin*.15+tall*.08)*q*q*(3-2*q)
       // The inked strip: about o.ink wide, never more than a third of a sliver.
       const e=tall>1e-9?Math.min(.34,o.ink/tall):.34
       const across=[0,...ROWS.map(s=>s*(1-e)/ROWS.at(-1)*.985),1-e,1]

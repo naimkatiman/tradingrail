@@ -1,11 +1,33 @@
 // Chips that name places on the risk model: the worst moment, the recovery,
-// a cash flow, the equity edge and the hovered snapshot. Each chip sits on
-// the first side of its anchor that is free of the frame and of the chips
-// placed before it, and a short leader joins the two. Sizes are measured only
-// when a chip's text changes (measure), so placing never reads layout and
-// only writes a transform when a chip actually moves.
+// a cash flow, the two edges and the hovered snapshot. Each chip sits on the
+// first place near its anchor that is inside the panel, clear of the chips
+// placed before it and clear of the drawn data, and a short leader joins the
+// two. Sizes are measured only when a chip's text changes (measure), so
+// placing never reads layout and only writes a transform when a chip moves.
 const NS='http://www.w3.org/2000/svg'
 const GAP=9
+// How much farther out a chip may step, in px, when its first place is taken.
+const REACH=[0,14,30,52]
+
+// Where the data is drawn on screen, as boxes [x, y, w, h]: one per run of
+// columns at least `least` px wide, from the upper edge to the lower edge.
+// points: [[x, y upper, y lower], ...] in screen order (null breaks a run).
+export function footprint(points,least=4,pad=3){
+  const out=[]
+  let box=null
+  const flush=()=>{if(box){out.push([box[0]-pad,box[1]-pad,box[2]-box[0]+pad*2,box[3]-box[1]+pad*2]);box=null}}
+  for(let k=0;k+1<points.length;k++){
+    const a=points[k],b=points[k+1]
+    if(!a||!b){flush();continue}
+    const y0=Math.min(a[1],a[2],b[1],b[2]),y1=Math.max(a[1],a[2],b[1],b[2])
+    if(box&&b[0]-box[0]<=least){box[2]=b[0];box[1]=Math.min(box[1],y0);box[3]=Math.max(box[3],y1);continue}
+    flush()
+    box=[a[0],y0,b[0],y1]
+    if(b[0]-a[0]>least)flush()
+  }
+  flush()
+  return out
+}
 
 export function tagLayer(ties){
   const sizes=new Map(),moved=new Map(),seen=new Map()
@@ -14,7 +36,7 @@ export function tagLayer(ties){
   ties.replaceChildren(line,dots)
   let drawn='',dotted=''
   const box=(side,x,y,w,h,g=GAP)=>side==='below'?[x-w/2,y+g]:side==='above'?[x-w/2,y-g-h]:side==='right'?[x+g,y-h/2]:[x-g-w,y-h/2]
-  const clash=(a,b)=>a[0]<b[0]+b[2]+6&&a[0]+a[2]+6>b[0]&&a[1]<b[1]+b[3]+4&&a[1]+a[3]+4>b[1]
+  const clash=(a,b,mx=6,my=6)=>a[0]<b[0]+b[2]+mx&&a[0]+a[2]+mx>b[0]&&a[1]<b[1]+b[3]+my&&a[1]+a[3]+my>b[1]
   function show(node,on){
     if(seen.get(node)===on)return
     seen.set(node,on)
@@ -23,40 +45,44 @@ export function tagLayer(ties){
   return {
     // Text or state changed: read each size once, outside any frame.
     measure(nodes){for(const node of nodes)sizes.set(node,[node.offsetWidth,node.offsetHeight])},
-    // items: [{node, at:[x,y] or null, sides:['below','right',...], dot, gap, clear:[x,y,w,h]}] or
+    // items: [{node, at:[x,y] or null (or ats: a list of them), sides:['below','right',...], dot, gap, over, frame}] or
     // {zone:[x,y,w,h]}, a mark on the model that later chips must leave visible.
-    // frame: {left, top, right, bottom} in host px; avoid: boxes [x,y,w,h] already taken.
-    place(items,frame,avoid=[]){
+    // panel: {left, top, right, bottom} in host px, the frame a chip stays in unless it has its own; avoid: boxes [x,y,w,h] already taken;
+    // data: boxes the drawn data covers (footprint), which no chip may cover unless it is `over`.
+    place(items,panel,avoid=[],data=[]){
       const taken=avoid.slice()
       let path='',marks=''
       for(const item of items){
         if('zone' in item){if(item.zone)taken.push(item.zone);continue}
         const size=sizes.get(item.node)
-        if(!item.at||!size||!size[0]){show(item.node,false);continue}
-        const [w,h]=size,[x,y]=item.at
+        // A chip may offer several anchors (a line it names can be named anywhere along it): the first that finds a place wins.
+        const anchors=(item.ats||[item.at]).filter(Boolean)
+        if(!anchors.length||!size||!size[0]){show(item.node,false);continue}
+        const [w,h]=size,frame=item.frame||panel
+        let x=0,y=0
+        const inside=b=>!(b[0]<frame.left-.5||b[1]<frame.top-.5||b[0]+b[2]>frame.right+.5||b[1]+b[3]>frame.bottom+.5)
+        const free=b=>inside(b)&&!taken.some(t=>clash(b,t))&&(item.over||!data.some(d=>clash(b,d,0,0)))
+        // A chip beside its anchor must keep the anchor level with it; one above or below keeps it within its ends.
+        const near=(b,level)=>level?x>=b[0]-24&&x<=b[0]+b[2]+24:y>=b[1]-12&&y<=b[1]+b[3]+12
         let spot=null
-        const free=b=>!(b[0]<frame.left-.5||b[1]<frame.top-.5||b[0]+b[2]>frame.right+.5||b[1]+b[3]>frame.bottom+.5)&&!taken.some(t=>clash(b,t))&&
-          // A chip may sit right beside the mark it names, never on it.
-          !(item.clear&&b[0]<item.clear[0]+item.clear[2]&&b[0]+w>item.clear[0]&&b[1]<item.clear[1]+item.clear[3]&&b[1]+h>item.clear[1])
-        for(const side of item.sides){
-          let [bx,by]=box(side,x,y,w,h,item.gap)
+        search:for(const at of anchors)for(const reach of REACH)for(const side of item.sides){
+          x=at[0];y=at[1]
           const level=side==='below'||side==='above'
-          if(level)bx=Math.max(frame.left,Math.min(frame.right-w,bx))
-          else by=Math.max(frame.top,Math.min(frame.bottom-h,by))
-          let b=[bx,by,w,h]
-          // Above or below, a chip slides along its row past a box in the way,
-          // as long as its anchor stays at the chip's end.
-          if(level&&!free(b))for(const t of taken){
-            if(!clash(b,t))continue
-            for(const nx of [t[0]+t[2]+7,t[0]-w-7]){
-              const c=[nx,by,w,h]
-              if(x>=nx-24&&x<=nx+w+24&&free(c)){b=c;break}
-            }
-            if(free(b))break
+          const [bx,by]=box(side,x,y,w,h,(item.gap??GAP)+reach)
+          // Along its row (or column) a chip slides to either side of the box in the way, and to the panel edge.
+          const shifts=level?[0,-w*.35,w*.35,-w*.7,w*.7]:[0,-h*.9,h*.9]
+          const slid=[]
+          for(const s of shifts)slid.push(level?[Math.max(frame.left,Math.min(frame.right-w,bx+s)),by]:[bx,Math.max(frame.top,Math.min(frame.bottom-h,by+s))])
+          if(level)for(const t of taken.concat(item.over?[]:data))for(const nx of [t[0]+t[2]+7,t[0]-w-7])slid.push([nx,by])
+          // A chip beside its anchor that steps past the panel edge is pulled back in, while it stays on its own side.
+          else{
+            const nx=side==='right'?Math.min(bx,frame.right-w):Math.max(bx,frame.left)
+            if(nx!==bx&&(side==='right'?nx>=x+4:nx+w<=x-4))for(const s of shifts)slid.push([nx,Math.max(frame.top,Math.min(frame.bottom-h,by+s))])
           }
-          if(!free(b))continue
-          spot=b
-          break
+          for(const [cx,cy] of slid){
+            const b=[cx,cy,w,h]
+            if(near(b,level)&&free(b)){spot=b;break search}
+          }
         }
         if(!spot){show(item.node,false);continue}
         taken.push(spot)

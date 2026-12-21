@@ -1,15 +1,18 @@
 import { scrubber } from './scrub.js'
-import { axisLayer } from './stage-axes.js'
+import { levels } from '../lib/levels.js'
 import { labelLayer } from './journal-labels.js'
-import { LIP, FRONT, FACE, DEEP, BACK, ROW, CHANNEL, SEAT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, roofOf, baseOf, ROOM } from './journal-layout.js'
+import { LIP, FRONT, FACE, DEEP, BACK, ROW, CHANNEL, SEAT, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, roofOf, baseOf, zeroAt, ROOM } from './journal-layout.js'
 
 // The short plinth serves the hand, upright or on its side.
 export const sideways=size=>size.height<520&&size.width>size.height*1.4
 export const phone=size=>size.width<700||sideways(size)
 // The shortest trade tile, in CSS px: shorter trades share one tile.
 export const TILE=10
-// The green cap on a quiet gain, in screen pixels (the model uses the same).
-export const CAP=9
+// The room, in model units, a tray row keeps past its end for its total.
+export function keepOf(layer,targets,unit){
+  const w=Math.max(0,...(targets.totals||[]).map(node=>layer.width(node)))
+  return w?(w+16)/unit:0
+}
 
 // The space the headline, the mode switch and the bar claim, measured from the
 // page (never inside a frame loop), and the room left for the model.
@@ -27,7 +30,8 @@ export function claims(host,targets,narrow,exploring=false){
   const top=narrow?(readout?readout.y+readout.h+16:h*.3):(head?head.y+head.h+34:96)
   // In the hand Explore waits beside the mode switch, so only the bar bounds the model.
   const low=narrow?(bar?bar.y:h):Math.min(bar?bar.y:h,explore?explore.y:h)
-  const inset=narrow?{top,bottom:h-low+12,left:12,right:12}:{top,bottom:h-low+24,left:Math.max(24,w*.03),right:Math.max(96,w*.07)}
+  // The scale's levels sit inside the plinth's right end, so both sides keep the same margin.
+  const inset=narrow?{top,bottom:h-low+12,left:12,right:12}:{top,bottom:h-low+24,left:Math.max(32,w*.04),right:Math.max(32,w*.04)}
   // The shell's top bar sits over the stage: no label goes under it.
   const shell=head&&head.y>8?{x:0,y:0,w,h:head.y-4}:null
   return {readout,bar,head,explore,aside,inset,keep:[readout,bar,head,explore,shell]}
@@ -49,15 +53,17 @@ export function clearance(view,inset,readout,form,size,bars){
 
 // What the model and the flat chart hand to the kit's scrubber: p runs from
 // the first bucket (0) to the last (1), one stop per bucket. A press silences
-// the headline's status so only the settled reading is spoken, and tells the
-// view whether a finger or a pointer holds it.
+// the headline's status so only the settled reading is spoken. The headline
+// itself follows the finger, above the model, so no chip floats over the
+// bars the trader is comparing: there is no read() and the view writes the
+// slider's value text itself.
 export function scrubbing(handlers,hover,tap,anchor){
   const last=()=>Math.max(1,handlers.count()-1)
   const pick=p=>{const i=Math.round(p*last());if(i!==handlers.current())handlers.select(i)}
   return {
     label:handlers.label(),steps:handlers.count,position:()=>Math.max(0,handlers.current())/last(),
     start(p,event){handlers.press?.(event);handlers.quiet(true);pick(p)},move:pick,end(p){pick(p);handlers.quiet(false)},
-    tap:(p,event)=>{handlers.press?.(event);tap(p,event,pick)},hover,read:handlers.read,anchor
+    tap:(p,event)=>{handlers.press?.(event);tap(p,event,pick)},hover,anchor
   }
 }
 
@@ -72,7 +78,7 @@ export function wire(layer,targets,get){
     out[1]=t.row>0?t.y+ROW/2:t.y-ROW/2
     return true
   }
-  const chosen=i=>()=>get().selected===i
+  const chosen=i=>()=>{const s=get();return s.selected===i||(s.hovered?.kind==='b'&&s.hovered.i===i)}
   layer.add(targets.pin,{side:'above',gap:10,lead:()=>true,at:out=>{
     const s=get(),t=s.pinned>=0&&tileOf(s,s.pinned)
     return t?tileTop({...t,row:1,y:s.tray.rows.win},out):false
@@ -87,27 +93,47 @@ export function wire(layer,targets,get){
     out[0]=b.x;out[1]=-(s.pit+LIP/2);out[2]=FRONT
     return true
   }}))
-  // The tray's sum sits on the face under it, from the rows' start.
-  targets.captions.forEach(node=>layer.add(node,{side:'right',gap:0,at:out=>{
-    const s=get()
-    if(!s.tray||s.grow<.98)return false
-    out[0]=s.tray.start-.02;out[1]=s.tray.rows.low-(s.size.base??.2)/2;out[2]=FRONT
-    return true
-  }}))
+  // Break-even is named on the face just under its top edge, where no well cuts it.
+  let spot=null,spotKey=null
+  if(targets.zero){
+    const item=layer.add(targets.zero,{side:'left',gap:0,space:6,at:out=>{
+      const s=get()
+      if(!s.data||!s.size||!s.form||!item.w)return false
+      const key=s.data.values.join()+'|'+s.size.scale+'|'+s.form.length+'|'+item.w+'|'+(s.px||s.unit)
+      if(key!==spotKey){spotKey=key;spot=zeroAt(s.data.values,s.form,s.size,(item.w+4)/(s.px||s.unit))}
+      if(!spot)return false
+      out[0]=spot.x;out[1]=spot.above?(item.h/2+6)/(s.px||s.unit):-(s.size.roof??0)-(item.h/2+5)/(s.px||s.unit);out[2]=FRONT
+      return true
+    }})
+  }
+  // Each tray row's total sits just past the row's end: what the row adds up to.
+  ;(targets.totals||[]).forEach((node,k)=>{
+    const item=layer.add(node,{side:'right',gap:8,at:out=>{
+      const s=get(),t=s.tray,row=k?-1:1
+      // A row alone adds up to the bucket's own value, already on its bar.
+      if(!t||s.grow<.98||!t.tiles.some(tile=>tile.row===row)||!t.tiles.some(tile=>tile.row===-row))return false
+      const end=k?t.ends.loss:t.ends.win
+      if(item.w&&end+.04+(item.w+8)/(s.px||s.unit)>t.end+.1)return false
+      out[0]=end+.04;out[1]=k?t.rows.loss:t.rows.win;out[2]=FRONT-CUT+.14
+      return true
+    }})
+  })
   // The largest trades of the side that decides the bucket's sign are named
   // on their own tiles, each only when its tile is long enough to hold it.
   ;(targets.worst||[]).forEach((node,k)=>{
     const item=layer.add(node,{side:'centre',at:out=>{
       const s=get(),row=(s.data?.values[s.selected]??0)<0?-1:1
       const t=s.tray&&s.grow>=.98?s.tray.tiles.filter(tile=>tile.row===row)[k]:null
-      if(!t||t.at<0||(t.x1-t.x0)*s.unit<item.w+10)return false
+      if(!t||t.at<0||(t.x1-t.x0)*(s.px||s.unit)<item.w+10)return false
       out[0]=(t.x0+t.x1)/2;out[1]=t.y;out[2]=FRONT
       return true
     }})
   })
-  // A value sits just past its block's end. When something is there already,
-  // a gain's value steps one line further up; a loss's moves beside its well's
-  // floor, onto the face, since below it are the bucket names.
+  // A value sits just past its block's end. When something is there already
+  // it moves once: the last gain takes the open corner beside its top, any
+  // other steps one line up, over its own column; a loss moves beside
+  // its well's floor onto the face when no neighbouring well reaches there,
+  // else steps one line down. Where the second place clashes too, it hides.
   const end=i=>out=>{
     const s=get(),b=s.bars[i]
     if(i>=s.n||!b||!s.known(i))return false
@@ -116,35 +142,68 @@ export function wire(layer,targets,get){
     return true
   }
   const up=i=>(get().bars[i]?.h??0)>=0
-  const beside=i=>out=>{
+  const move=i=>{
+    const s=get(),b=s.bars[i],next=i+1<s.n?s.bars[i+1]:null,u=s.px||s.unit
+    if(!b)return 'up'
+    if(b.h>=0)return !next||!next.w?'corner':'up'
+    const floor=Math.min(b.h,-(s.pockets?.[i]??0))+.12
+    return !next||!next.w||next.h>=0||-(s.pockets?.[i+1]??-next.h)>floor+12/u?'beside':'down'
+  }
+  const second=i=>out=>{
     if(!end(i)(out))return false
-    const b=get().bars[i]
-    if(b.h<0){out[0]=b.x+b.w/2+SEAT;out[1]+=.12}
+    const b=get().bars[i],m=move(i)
+    if(m==='beside'){out[0]=b.x+b.w/2+SEAT;out[1]+=.12}
+    else if(m==='corner')out[0]=b.x+b.w/2
     return true
   }
-  targets.values.forEach((node,i)=>layer.add(node,{side:()=>up(i)?'above':'below',gap:6,lead:chosen(i),at:end(i),
-    alt:{side:()=>up(i)?'above':'right',get gap(){return up(i)?30:6},at:beside(i)}}))
+  const turns={up:['above',30],corner:['right',6],beside:['right',6],down:['below',28]}
+  targets.values.forEach((node,i)=>layer.add(node,{side:()=>up(i)?'above':'below',gap:6,space:6,lead:chosen(i),at:end(i),
+    alt:{side:()=>turns[move(i)][0],get gap(){return turns[move(i)][1]},at:second(i)}}))
+  // The scale's levels come last: a level gives way to any value near it.
+  ;(targets.levels||[]).forEach((node,k)=>layer.add(node,{side:()=>get().marks?.[k]?.side??'left',gap:6,space:6,at:out=>{
+    const m=get().marks?.[k]
+    if(!m)return false
+    out[0]=m.at[0];out[1]=m.at[1];out[2]=m.at[2]
+    return true
+  }}))
 }
 
-// The value axis: round levels at the plinth's right end, zero named in
-// words. Gains are read against lines behind the bars, losses against the face.
-// In the hand the width belongs to the slots: the gain levels sit on their
-// lines at the left end, and every block carries its own value.
-export function axisSpec(data,size,form,narrow){
-  const words=v=>v===0?'0 break-even':(v>0?'+':'-')+Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:2})
-  // Zero is named where the first slots leave the plane free above it.
-  const free=k=>!(data.values[k]>0)
-  const zero=free(0)&&free(1)?'0 break-even':free(0)?'0':''
-  // Zero sits just above the plane it names, never over the wells under it.
-  if(narrow)return {value:{min:-data.level.down,max:data.level.up,at:v=>[-side(form)+.06,v?v*size.scale:size.room*.5,BACK],format:v=>v>0?words(v):v===0?zero:'',side:'right',most:3}}
-  return {value:{min:-data.level.down,max:data.level.up,at:v=>[side(form)+.04,v*size.scale,v>0?BACK:FRONT],format:words,side:'right',most:5}}
+// The value scale: round gain levels on their lines behind the gains, named in
+// the same label layer as the values so the two never touch. Break-even is
+// not a level: it has its own name on the face (see wire). On a desk the
+// levels end inside the plinth's right end; in the hand the width belongs to
+// the slots, so they start at its left end, and a level the first bar would
+// stand in front of is left unnamed. No level is named above the tallest gain.
+export function levelMarks(data,size,form,narrow){
+  if(!data||!size||!data.level.up)return []
+  const first=tall(data.values[0],size)
+  return levels(-data.level.down,data.level.up,narrow?3:5)
+    .filter(v=>v>0&&v*size.scale<=size.high+1e-6&&(!narrow||first<v*size.scale-size.room*.5))
+    .map(v=>({v,text:'+'+v.toLocaleString('en-US',{maximumFractionDigits:2}),at:[narrow?-side(form)+.06:side(form)-.06,v*size.scale,BACK],side:narrow?'right':'left'}))
 }
-
+// The faint level lines, behind the gains at the levels the scale names: on a
+// desk each starts just before the first bar that reaches it and runs to the
+// level's name at the right end, so none passes behind the headline. In the
+// hand the names sit at the left end and the lines run the full width.
+export function ruleSpans(data,size,form){
+  if(!data||!size||!data.level.up)return []
+  const s=side(form),list=slots(data.values.length,form)
+  return levels(-data.level.down,data.level.up,form.narrow?3:5).filter(v=>v>0&&v*size.scale<=size.high+1e-6).map(v=>{
+    const y=v*size.scale,k=form.narrow?-1:data.values.findIndex(x=>tall(x,size)>=y-1e-9)
+    return {y,x0:k<0?-s:list[k].x-list[k].w/2-Math.min(.3,(list[k].x-list[k].w/2-(k?list[k-1].x+list[k-1].w/2:-s))*.5),x1:s}
+  })
+}
+// Writes the level texts onto their pins; true when any changed (measure again).
+export function writeLevels(nodes,marks){
+  let changed=false
+  ;(nodes||[]).forEach((node,k)=>{const text=marks[k]?.text??'';if(node.textContent!==text){node.textContent=text;changed=true}})
+  return changed
+}
 // Flat chart for Lite, for browsers without WebGL and after a lost context.
 // Same slots, same scale, same pockets, same tray, same labels, same gestures.
 export function flatChart(host,targets,handlers){
-  const svg=host.querySelector('svg'),layer=labelLayer(),axes=axisLayer(host)
-  const state={data:null,form:wide,size:null,bars:[],n:0,pit:1,tray:null,selected:-1,hovered:null,pinned:-1,grow:1,unit:40,pockets:[],known:i=>state.data?.values[i]!==null}
+  const svg=host.querySelector('svg'),layer=labelLayer()
+  const state={data:null,form:wide,size:null,bars:[],n:0,pit:1,tray:null,selected:-1,hovered:null,pinned:-1,grow:1,unit:40,pockets:[],marks:[],known:i=>state.data?.values[i]!==null}
   let area=null,room=null,extra=0
   wire(layer,targets,()=>state)
   const project=(x,y,z,out)=>{out[0]=area.x(x);out[1]=area.y(y);return out}
@@ -164,7 +223,7 @@ export function flatChart(host,targets,handlers){
     const end=side(form)
     const unit=Math.max(4,Math.min((w-inset.left-inset.right)/(end*2),(h-inset.top-inset.bottom)/(peak-floor)))
     state.unit=unit
-    state.tray=state.selected>=0&&state.selected<list.length?tray(data.splits[state.selected],form,size,TILE/unit):null
+    state.tray=state.selected>=0&&state.selected<list.length?tray(data.splits[state.selected],form,size,TILE/unit,90,keepOf(layer,targets,unit)):null
     const mid=inset.left+(w-inset.left-inset.right)/2,zero=inset.top+(h-inset.top-inset.bottom)/2+(peak+floor)/2*unit
     area={x:u=>mid+u*unit,y:v=>zero-v*unit,unit}
     const X=area.x,Y=area.y,inner=form.length/2+form.margin
@@ -174,6 +233,9 @@ export function flatChart(host,targets,handlers){
     }
     const r=state.tray?state.tray.rows:{top:-(size.pit+LIP),low:-(size.pit+LIP)-CHANNEL}
     let body=rect('dna-frame',-end,floor,end,0,8)+rect('dna-channel',-inner,r.low,inner,r.top,4)
+    // Faint level lines behind the gains, at the levels the scale names.
+    state.marks=levelMarks(data,size,form,small||room.aside)
+    for(const r of ruleSpans(data,size,form))body+='<line class="dna-rule" x1="'+X(r.x0).toFixed(1)+'" x2="'+X(r.x1).toFixed(1)+'" y1="'+Y(r.y).toFixed(1)+'" y2="'+Y(r.y).toFixed(1)+'"/>'
     state.pockets=[]
     state.bars.forEach((bar,i)=>{
       const v=data.values[i]
@@ -184,16 +246,13 @@ export function flatChart(host,targets,handlers){
       if(bar.h<0){state.pockets[i]=-bar.h+SEAT;body+=rect('dna-pocket',bar.x-bar.w/2-SEAT,bar.h-SEAT,bar.x+bar.w/2+SEAT,-roof,2)}
       if(now)body+=rect('dna-lift',bar.x-bar.w/2-.03,lo-(bar.h<0?.05:0),bar.x+bar.w/2+.03,hi+(bar.h>=0?.05:0),Math.min(6,bar.w*unit*.12))
       body+=rect('dna-col '+kind+(now?' now':'')+(over?' over':''),bar.x-bar.w/2,lo,bar.x+bar.w/2,hi,Math.min(5,bar.w*unit*.1))
-      // A quiet gain keeps its sign in a green cap, as on the model.
-      if(v>0&&!now&&!over)body+=rect('dna-col gain cap',bar.x-bar.w/2,Math.max(0,hi-CAP/unit),bar.x+bar.w/2,hi,Math.min(5,bar.w*unit*.1))
     })
     if(state.tray)for(const t of state.tray.tiles){
       const lit=t.at===state.pinned||(state.hovered&&state.hovered.kind==='t'&&state.hovered.i===t.at)
       body+=rect('dna-col tile '+(t.v>0?'gain':t.v<0?'loss':'none')+(lit?' over':'')+(t.at<0?' rest':''),t.x0,t.y-ROW*.42,t.x1,t.y+ROW*.42,Math.min(3,(t.x1-t.x0)*unit/2))
     }
     svg.innerHTML=body
-    axes.set(axisSpec(data,size,form,small||room.aside))
-    axes.place(project,w,h)
+    if(writeLevels(targets.levels,state.marks))layer.measure()
     layer.claim(room.keep)
     layer.place(project,w,h)
   }
@@ -234,17 +293,17 @@ export function flatChart(host,targets,handlers){
   const watch=new ResizeObserver(layout)
   watch.observe(host)
   return {
-    set(next){state.data=next;state.pinned=-1;state.hovered=null;layout()},
+    set(next){state.data=next;state.pinned=-1;state.hovered=null;layer.measure();layout()},
     point(i){state.selected=i;state.pinned=-1;state.hovered=null;layout();scrub.sync()},
     pick(k){if(k!==state.pinned){state.pinned=k;layout()}},
     room(right){extra=right;layout()},
     measure(){layer.measure();layout()},
     label(text){host.setAttribute('aria-label',text)},
+    value(text){host.setAttribute('aria-valuetext',text)},
     clear(){hover(null)},
     destroy(){
       watch.disconnect()
       scrub.destroy()
-      axes.release()
       layer.clear()
       host.style.cursor=''
       svg.innerHTML=''

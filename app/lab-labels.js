@@ -1,11 +1,11 @@
 // Labels on the cost map: the numbered ticks of both axes and their names,
-// the result levels on the wall, the marker's own values on each axis, the
+// the result levels on the wall, the marker's caret and delay tick, the
 // break-even line, the two sides of it, the costs in use and the hovered
 // point. The model and the flat board both describe where things are in host
 // pixels and call place() once per drawn frame. Text is measured with canvas
 // metrics when it changes, so a frame writes positions and never reads layout.
 // Every label is pointer-transparent: a press on one reaches the map below.
-const EDGE=4,GAP=4
+const EDGE=12,GAP=4
 
 export function mapLabels(host){
   const doc=host.ownerDocument
@@ -17,18 +17,19 @@ export function mapLabels(host){
   const stroke=name=>{const p=doc.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('class',name);ink.append(p);return p}
   // Tick marks and dimension lines are drawn in screen pixels, so they stay
   // straight, upright and crisp at any camera.
-  const marks=stroke('lab-marks'),lead=stroke('lab-lead'),room=stroke('lab-room'),past=stroke('lab-room lab-past')
+  const marks=stroke('lab-marks'),lead=stroke('lab-lead'),room=stroke('lab-room'),past=stroke('lab-room lab-past'),pinLead=stroke('lab-pinlead')
   layer.append(ink)
   host.append(layer)
   const pen=doc.createElement('canvas').getContext('2d')
   const face=getComputedStyle(host).fontFamily||'system-ui,sans-serif'
-  // Type per kind: [weight, size px, horizontal padding, height].
+  // Type per kind: [weight, size px, horizontal padding, height]. One scale:
+  // ticks, names and levels share the small size, tags the next one up.
   // A wide map takes a size up so its labels keep their weight beside it.
-  const small={tick:[620,13,3,16],name:[620,13,4,16],level:[620,12,4,16],chip:[680,13,8,22],side:[640,13,9,24],line:[680,13,9,24],ghost:[640,12,7,20],hover:[650,13,9,24],span:[680,13,8,22]}
-  const large={tick:[600,14,4,18],name:[620,14,5,18],level:[620,13,4,18],chip:[680,15,10,26],side:[640,15,11,28],line:[680,15,11,28],ghost:[640,13,8,22],hover:[650,15,11,28],span:[680,14,9,24]}
+  const small={tick:[640,13,3,16],name:[620,13,4,16],level:[640,13,4,16],caret:[400,13,6,9],side:[640,13,9,24],line:[680,13,9,24],ghost:[640,13,7,22],hover:[650,13,9,24],span:[680,13,8,22]}
+  const large={tick:[640,14,4,18],name:[620,14,5,18],level:[640,14,4,18],caret:[400,14,7,10],side:[640,15,11,28],line:[680,15,11,28],ghost:[640,14,8,24],hover:[650,15,11,28],span:[680,14,9,24]}
   let kinds=small
   const items=new Map()
-  let lastPath='',lastMarks='',lastRoom='',lastPast=''
+  let lastPath='',lastMarks='',lastRoom='',lastPast='',lastPin=''
   function item(key,kind){
     let it=items.get(key)
     if(it&&it.kind===kind)return it
@@ -61,11 +62,13 @@ export function mapLabels(host){
   }
   const hits=(a,b)=>a.x<b.x+b.w+GAP&&a.x+a.w+GAP>b.x&&a.y<b.y+b.h+GAP&&a.y+a.h+GAP>b.y
   // spec.labels: [{key, kind, text, tone, at:[x,y], align:'center'|'left'|'right', valign:'top'|'middle'|'bottom',
-  //   tries:[[dx,dy],...], keep:true (clamp inside instead of dropping), lead:[x,y]}] in priority order.
+  //   tries:[[dx,dy,align?,valign?],...], keep:true (clamp inside instead of dropping), lead:[x,y],
+  //   clear:true (never across a line of spec.lines)}] in priority order.
   // spec.avoid: [{x,y,w,h,soft}] boxes no label may cover (the headline, the bar, the explore button);
   //   a soft one (the pin) only keeps off the labels that may move or drop.
+  // spec.lines: [[x0,y0,x1,y1],...] drawn data (break-even, the marker's lines) a clear label keeps off.
   function place(spec){
-    const width=spec.width,height=spec.height,placed=[...(spec.avoid||[])]
+    const width=spec.width,height=spec.height,placed=[...(spec.avoid||[])],lines=spec.lines||[]
     const want=width>=700&&height>=500?large:small
     if(want!==kinds){
       kinds=want
@@ -83,15 +86,16 @@ export function mapLabels(host){
       if(it.node.dataset.tone!==tone){if(tone)it.node.dataset.tone=tone;else delete it.node.dataset.tone}
       if(!l.at||!Number.isFinite(l.at[0])||!Number.isFinite(l.at[1])){show(it,false);continue}
       const w=it.w,h=it.h
-      const base=[l.align==='left'?l.at[0]:l.align==='right'?l.at[0]-w:l.at[0]-w/2,l.valign==='top'?l.at[1]:l.valign==='bottom'?l.at[1]-h:l.at[1]-h/2]
+      const corner=(x,y,align,valign)=>[align==='left'?x:align==='right'?x-w:x-w/2,valign==='top'?y:valign==='bottom'?y-h:y-h/2]
       let box=null
-      for(const [dx,dy] of [[0,0],...(l.tries||[])]){
-        let x=base[0]+dx,y=base[1]+dy
+      for(const [dx,dy,align,valign] of [[0,0],...(l.tries||[])]){
+        let [x,y]=corner(l.at[0]+dx,l.at[1]+dy,align||l.align,valign||l.valign)
         if(l.keep){x=Math.max(EDGE,Math.min(width-EDGE-w,x));y=Math.max(EDGE,Math.min(height-EDGE-h,y))}
         const b={x,y,w,h}
         if(x<EDGE||y<EDGE||x+w>width-EDGE||y+h>height-EDGE)continue
-        // A soft box (the pin) gives way to the labels that must stay: the marker chips.
+        // A soft box (the pin) gives way to the labels that must stay: the caret and the axis names.
         if(placed.some(p=>hits(b,p)&&!(p.soft&&l.keep)))continue
+        if(l.clear&&lines.some(s=>crosses(b,s)))continue
         box=b
         break
       }
@@ -119,6 +123,8 @@ export function mapLabels(host){
     }
     if(gain!==lastRoom){lastRoom=gain;room.setAttribute('d',gain)}
     if(loss!==lastPast){lastPast=loss;past.setAttribute('d',loss)}
+    const pin=spec.pin||''
+    if(pin!==lastPin){lastPin=pin;pinLead.setAttribute('d',pin)}
   }
   const f=n=>n.toFixed(1)
   return {
@@ -131,44 +137,128 @@ export function mapLabels(host){
   }
 }
 
+// Whether a segment [x0,y0,x1,y1] passes through a box grown by a 3 px
+// margin: the segment is clipped against the box (Liang-Barsky).
+function crosses(b,[x0,y0,x1,y1]){
+  const m=3,dx=x1-x0,dy=y1-y0
+  let t0=0,t1=1
+  for(const [p,q] of [[-dx,x0-(b.x-m)],[dx,b.x+b.w+m-x0],[-dy,y0-(b.y-m)],[dy,b.y+b.h+m-y0]]){
+    if(p===0){if(q<0)return false;continue}
+    const r=q/p
+    if(p<0){if(r>t1)return false;if(r>t0)t0=r}
+    else{if(r<t0)return false;if(r<t1)t1=r}
+  }
+  return t0<=t1
+}
+
 // Every label of the map in priority order, from the map's state and a
 // projection. at(u,v,where) returns host px for a grid point: 'top' on the
-// surface, 'pin' at the marker's head, 'front', 'back', 'left' and 'right'
-// just outside that edge of the map. d holds the texts and positions:
-//   {cols, rows, columns, delays, names:[cost, delay], mark:{u,v,cost,delay},
+// surface; 'front' on the cost axis, the foot of the base under the front
+// edge; 'foot' where the front wall meets the base; 'back', 'left' and
+// 'right' just outside that edge of the map ('right' on the base's edge, the
+// delay axis); 'level' is height u (in R) at the front wall's left edge.
+// d holds the texts and positions:
+//   {cols, rows, columns, delays, names:[cost, delay], short,
+//    mark:{u,v,row,delay} (row: the measured row of the delay in use or null; delay: its exact tick text),
 //    exit:{u,v,edge,gain:'before'|'after'}|null, everywhere:'gain'|'loss'|null,
-//    hover:{u,v,text,tone}|null, ghost:{u,v}|null, compact}
+//    zero:[[u0,v0,u1,v1],...] the break-even line, spans, levels,
+//    hover:{u,v,text,tone}|null, ghost:{u,v}|null}
+// The scale is placed first, so every tag steps around the numbers; the tags
+// that name things on the map keep off its drawn lines.
+// The box around two boxes, either of which may be missing.
+export function join(a,b){
+  if(!a||!b)return a||b||null
+  const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y)
+  return {x,y,w:Math.max(a.x+a.w,b.x+b.w)-x,h:Math.max(a.y+a.h,b.y+b.h)-y}
+}
+
 export function mapSpec(d,at,{width,height,avoid=[]}){
-  // A phone, upright or on its side, gets the compact set: its bar states the delay.
+  // A phone, upright or on its side, gets the compact set.
   const labels=[],compact=width<700||height<500
   const nudge=(p,dx,dy)=>p?[p[0]+dx,p[1]+dy]:null
-  // A phone names each axis once, short, and its marker chip is the highlighted
-  // tick: the unit is in the axis name, as for every other tick on it.
   const names=compact&&d.short?d.short:d.names
-  labels.push({key:'mark-cost',kind:'chip',text:compact&&d.mark.tick?d.mark.tick:d.mark.cost,at:nudge(at(d.mark.u,0,'front'),0,7),valign:'top',keep:true})
-  // A phone states the delay in the bar's stepper beside the map, so its axis
-  // carries no second copy of the same number.
-  if(!compact)labels.push({key:'mark-delay',kind:'chip',text:d.mark.delay,at:nudge(at(0,d.mark.v,'right'),7,0),align:'left',keep:true})
-  // On a phone the delay name sits over the right-hand ticks, pulled in from the
-  // screen edge, and is placed before the side tags so they step aside for it.
-  if(compact)labels.push({key:'name-delay',kind:'name',text:names[1],at:nudge(at(0,d.rows-1,'right'),4,-12),align:'left',valign:'bottom',keep:true,tries:[[0,-10],[0,8]]})
+  // The drawn data a tag keeps off: break-even and the marker's row and column.
+  const lines=[]
+  const seg=(p,q)=>{if(p&&q)lines.push([p[0],p[1],q[0],q[1]])}
+  for(const s of d.zero||[])seg(at(s[0],s[1],'top'),at(s[2],s[3],'top'))
+  const along=f=>{let prev=null;for(let k=0;k<=8;k++){const p=f(k/8);seg(prev,p);prev=p}}
+  along(t=>at(t*(d.cols-1),d.mark.v,'top'))
+  along(t=>at(d.mark.u,t*(d.rows-1),'top'))
+  // The front wall's foot and the cost axis: a tag never stands on the base.
+  seg(at(0,0,'foot'),at(d.cols-1,0,'foot'))
+  seg(at(0,0,'front'),at(d.cols-1,0,'front'))
+  // The marker on the cost axis is a caret, joined to its line down the front
+  // wall; its exact value is in the bar's stepper, so no tick is ever covered.
+  const foot=at(d.mark.u,0,'foot'),axis=at(d.mark.u,0,'front')
+  labels.push({key:'mark-cost',kind:'caret',text:'',at:nudge(axis,0,1),valign:'top',keep:true})
+  seg(foot,axis)
+  const path=(p,q)=>p&&q?'M'+p[0].toFixed(1)+' '+p[1].toFixed(1)+'L'+q[0].toFixed(1)+' '+q[1].toFixed(1):''
+  // The row runs off the surface's right edge down the side to its delay tick.
+  const end=at(d.cols-1,d.mark.v,'top'),side=at(0,d.mark.v,'right')
+  seg(end,side)
+  const pin=path(foot,axis)+path(end,side)
+  // The numbered ticks, both ends first. A tick with a number gets a full
+  // mark, the steps between a short one.
+  const tick=(key,text,p,align,valign,tone)=>labels.push({key,kind:'tick',text,at:p,align,valign,tone})
+  const order=(n,k,also)=>[...new Set([0,n-1,also,...Array.from({length:n},(_,i)=>i).filter(i=>i>0&&i<n-1&&i%k===0)])].filter(i=>i>=0)
+  let marks=''
+  const mark=(p,dx,dy)=>{if(p)marks+='M'+p[0].toFixed(1)+' '+p[1].toFixed(1)+'l'+dx+' '+dy}
+  const left=at(0,0,'front'),last=at(d.cols-1,0,'front')
+  const room=left&&last?Math.abs(last[0]-left[0]):width
+  const every=tickEvery(d.cols,room+30,compact?56:34)
+  for(let i=0;i<d.cols;i++)mark(at(i,0,'front'),0,i%every?3:6)
+  for(const i of order(d.cols,every,-1))tick('c'+i,d.columns[i],nudge(at(i,0,'front'),0,compact?15:16),'center','top')
+  // The delay axis runs up the base's right edge. The delay in use is its
+  // highlighted tick, always numbered; a drag or the bar's stepper changes it.
+  // A delay between the measured rows (mark.row null) gets its own tick with
+  // its exact value where the row line ends, placed first so the row ticks it
+  // would touch give way.
+  const low=at(0,0,'right'),high=at(0,d.rows-1,'right')
+  const tall=low&&high?Math.abs(low[1]-high[1]):200
+  const step=tickEvery(d.rows,tall+20,compact?Math.max(36,(tall+20)/4.5):22)
+  const row=d.mark.row??-1
+  for(let j=0;j<d.rows;j++)mark(at(0,j,'right'),j%step?3:6,0)
+  if(row<0){mark(side,6,0);tick('mark-delay',d.mark.delay,nudge(side,10,0),'left','middle','mark')}
+  for(const j of order(d.rows,step,row))tick('r'+j,d.delays[j],nudge(at(0,j,'right'),10,0),'left','middle',j===row?'mark':'')
+  // Axis names: the cost name under its numbers, the delay name over its top tick.
+  labels.push({key:'name-cost',kind:'name',text:names[0],at:nudge(at((d.cols-1)/2,0,'front'),0,compact?36:40),valign:'top',keep:true,tries:[[-70,0],[70,0]]})
+  labels.push({key:'name-delay',kind:'name',text:names[1],at:nudge(high,8,compact?-14:-16),align:'left',valign:'bottom',keep:true,tries:[[0,-10],[0,-40],[-90,0],[-90,-30]]})
+  // Result levels in R: a scale beside the front wall's left edge, where the
+  // cut shows the height. A phone leaves the height to the readings.
+  if(!compact)for(const l of d.levels||[]){
+    const p=at(l.value,0,'level')
+    if(!p)continue
+    mark(p,-6,0)
+    labels.push({key:'level'+l.value,kind:'level',text:l.text,value:l.value,at:nudge(p,-10,0),align:'right',valign:'middle'})
+  }
   // The room left before break-even, on the line drawn from the marker to it.
   const spans=[]
   for(const [key,s] of [['span-cost',d.spans?.cost],['span-delay',d.spans?.delay]]){
     if(!s)continue
-    const a=key==='span-cost'?at(s.a,d.mark.v,'top'):at(d.mark.u,s.a,'top'),b=key==='span-cost'?at(s.b,d.mark.v,'top'):at(d.mark.u,s.b,'top')
+    const cost=key==='span-cost'
+    const a=cost?at(s.a,d.mark.v,'top'):at(d.mark.u,s.a,'top'),b=cost?at(s.b,d.mark.v,'top'):at(d.mark.u,s.b,'top')
     if(!a||!b)continue
-    // The line rides a little above the surface, clear of the marker's own row line.
-    const lift=key==='span-cost'?[0,-12]:[12,0],p=nudge(a,...lift),q=nudge(b,...lift)
+    // The line rides a little off the surface, clear of the marker's own row or column line.
+    const lift=cost?[0,-12]:[12,0],p=nudge(a,...lift),q=nudge(b,...lift)
     spans.push({a:p,b:q,tone:s.tone})
-    const mid=[(p[0]+q[0])/2,(p[1]+q[1])/2]
-    if(key==='span-cost')labels.push({key,kind:'span',text:s.text,tone:s.tone,at:nudge(mid,0,-6),valign:'bottom',tries:[[0,40],[-40,0],[40,0],[0,-26],[-80,0],[80,0],[0,66],[-60,40],[60,40]]})
-    else labels.push({key,kind:'span',text:s.text,tone:s.tone,at:nudge(mid,8,0),align:'left',tries:[[-16,0],[0,-26],[0,26]]})
+    lines.push([p[0],p[1],q[0],q[1]])
+    const mid=[(p[0]+q[0])/2,(p[1]+q[1])/2],off=t=>[p[0]+(q[0]-p[0])*t-mid[0],p[1]+(q[1]-p[1])*t-mid[1]]
+    const ts=[.5,.32,.68,.18,.82]
+    // Beside its own line, sliding along it to stay clear, then on the other side.
+    // A line seen in perspective slopes, so the tag may stand a little higher
+    // off it; on the other side it clears the marker's row line too.
+    if(cost)labels.push({key,kind:'span',text:s.text,tone:s.tone,at:nudge(mid,0,-6),valign:'bottom',clear:true,
+      tries:[...[0,-8,-16].flatMap(dy=>ts.map(t=>{const [x,y]=off(t);return [x,y+dy]})),...[12,26,38].flatMap(dy=>ts.map(t=>{const [x,y]=off(t);return [x,y+dy,null,'top']}))]})
+    else labels.push({key,kind:'span',text:s.text,tone:s.tone,at:nudge(mid,8,0),align:'left',clear:true,
+      tries:[...ts.map(t=>off(t)),...ts.map(t=>{const [x,y]=off(t);return [x-16,y,'right']})]})
   }
+  // The point under the pointer is read beside it, before the side tags take the room.
+  if(d.hover)labels.push({key:'hover',kind:'hover',text:d.hover.text,tone:d.hover.tone,at:nudge(at(d.hover.u,d.hover.v,'top'),0,-14),valign:'bottom',clear:true,
+    tries:[[0,48,null,'top'],[16,0,'left','middle'],[-16,0,'right','middle'],[0,-30],[16,-24,'left'],[-16,-24,'right'],[16,24,'left','top'],[-16,24,'right','top'],[0,-50],[0,70,null,'top']]})
   // The break-even line is named where it leaves the map; each side of it is
-  // named on its own ground, the dry side and the side under water.
-  const gainTag={key:'gain',kind:'side',text:'makes money',tone:'gain'},lossTag={key:'loss',kind:'side',text:'loses money',tone:'loss'}
-  const inside=[[0,0],[0,26],[-30,0],[30,0],[0,52],[-30,26],[30,26]]
+  // named on its own ground.
+  const gainTag={key:'gain',kind:'side',text:'makes money',tone:'gain',clear:true},lossTag={key:'loss',kind:'side',text:'loses money',tone:'loss',clear:true}
+  const inside=[[0,0],[0,26],[-30,0],[30,0],[0,52],[-30,26],[30,26],[-60,0],[60,0],[0,-26],[-60,26],[60,26],[0,78],[-30,52],[30,52],[40,78],[40,104],[0,104],[40,130],[0,130],[40,156],[-40,104],[0,156]]
   if(d.exit){
     const e=d.exit,p=at(e.u,e.v,e.edge)
     if(e.edge==='back'||e.edge==='front'){
@@ -190,38 +280,8 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
     const tag=d.everywhere==='gain'?gainTag:lossTag
     labels.push({...tag,text:tag.text+' everywhere',at:nudge(at((d.cols-1)/2,d.rows-1,'back'),0,-8),valign:'bottom'})
   }
-  if(d.hover)labels.push({key:'hover',kind:'hover',text:d.hover.text,tone:d.hover.tone,at:nudge(at(d.hover.u,d.hover.v,'top'),0,-14),valign:'bottom',tries:[[0,48],[60,-10],[-60,-10]]})
-  if(d.ghost)labels.push({key:'ghost',kind:'ghost',text:'in use',at:nudge(at(d.ghost.u,d.ghost.v,'top'),12,-8),align:'left',tries:[[-24,-8],[0,22],[-24,22]]})
-  // Axis names, then the numbered ticks: both ends first. A tick with a
-  // number gets a full mark, the steps between a short one.
-  const front=at((d.cols-1)/2,0,'front'),right=at(0,d.rows-1,'right')
-  // The cost name sits clear of the marker chip's full height, so the chip
-  // passing under it never pushes the name away from its ticks.
-  labels.push({key:'name-cost',kind:'name',text:names[0],at:nudge(front,0,compact?34:38),valign:'top',keep:true,tries:[[-70,0],[70,0],[0,20],[0,-48]]})
-  if(!compact)labels.push({key:'name-delay',kind:'name',text:d.names[1],at:nudge(right,10,-26),align:'left',valign:'bottom',tries:[[0,-12]]})
-  const tick=(key,text,p,align,valign)=>labels.push({key,kind:'tick',text,at:p,align,valign})
-  const left=at(0,0,'front'),last=at(d.cols-1,0,'front')
-  const room=left&&last?Math.abs(last[0]-left[0]):width
-  const every=tickEvery(d.cols,room+30,compact?56:34)
-  const order=(n,k)=>[0,n-1,...Array.from({length:n},(_,i)=>i).filter(i=>i>0&&i<n-1&&i%k===0)]
-  let marks=''
-  const mark=(p,dx,dy)=>{if(p)marks+='M'+p[0].toFixed(1)+' '+p[1].toFixed(1)+'l'+dx+' '+dy}
-  for(let i=0;i<d.cols;i++)mark(at(i,0,'front'),0,i%every?3:6)
-  for(const i of order(d.cols,every))tick('c'+i,d.columns[i],nudge(at(i,0,'front'),0,compact?9:11),'center','top')
-  const low=at(0,0,'right'),high=at(0,d.rows-1,'right')
-  const tall=low&&high?Math.abs(low[1]-high[1]):200
-  const step=tickEvery(d.rows,tall+20,compact?Math.max(52,(tall+20)/3.5):22)
-  for(let j=0;j<d.rows;j++)mark(at(0,j,'right'),j%step?3:6,0)
-  for(const j of order(d.rows,step))tick('r'+j,d.delays[j],nudge(at(0,j,'right'),10,0),'left','middle')
-  // Result levels in R up the front wall's left edge, where height is drawn.
-  // A phone keeps two: zero, which is the waterline, and the far end of the scale.
-  const lv=d.levels||[],ends=lv.length>2&&compact?lv.filter(l=>l.value===0||l===(lv.at(-1).value>0?lv.at(-1):lv[0])):lv
-  for(const l of ends){
-    const p=at(l.value,0,'level')
-    if(!p)continue
-    labels.push({key:'level'+l.value,kind:'level',text:l.text,at:nudge(p,5,-1),align:'left',valign:'bottom'})
-  }
-  return {labels,width,height,avoid,marks,spans}
+  if(d.ghost)labels.push({key:'ghost',kind:'ghost',text:'in use',at:nudge(at(d.ghost.u,d.ghost.v,'top'),12,-8),align:'left',clear:true,tries:[[-24,-8],[0,22],[-24,22],[12,-34],[-24,-34]]})
+  return {labels,width,height,avoid,marks,spans,lines,pin}
 }
 
 // Up to four round result levels in R inside [low, high], zero always among

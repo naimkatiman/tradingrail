@@ -1,7 +1,7 @@
 import { escape,icon,option,percent } from './ui.js'
 import { segment,tileTint,ringPosition } from './week-face.js'
 import { tradingWeek } from '../lib/portfolio.js'
-import { money,shade,trend,unnamed } from './trade-review.js'
+import { money,shade,trend,noCurrency } from './trade-review.js'
 
 const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 const windowName=slot=>String(slot*4).padStart(2,'0')+':00 – '+String(slot*4+4).padStart(2,'0')+':00'
@@ -20,7 +20,7 @@ export function clockLabel(cell) {
 
 function face(week,selected,scale,broker) {
   const glyphs=week.groups.map(c=>{
-    const label=clockLabel(c)+', '+c.items.length+(broker?' deals':' positions')+(c.items.length?', P&L '+money(c.net):'')
+    const label=clockLabel(c)+', '+c.items.length+(broker?(c.items.length===1?' deal':' deals'):(c.items.length===1?' position':' positions'))+(c.items.length?', P&L '+money(c.net):'')
     // A window that prints 0.00 is tinted and marked as flat, never as a gain or a loss.
     const fill=tileTint(shade(c.net)?c:{...c,net:0},scale)
     const [x,y]=ringPosition(6*c.day,67+18*c.slot)
@@ -73,7 +73,7 @@ export function weekPanel(ctx,rows){
      <select id="weekday" aria-label="Entry day">${days.map((d,i)=>option(i,d,cell.day)).join('')}</select>
      <select id="daytime" aria-label="Entry time">${Array.from({length:6},(_,i)=>option(i,windowName(i),cell.slot)).join('')}</select></div>
     <div class="week-numbers" aria-live="polite">
-      <div><small>${broker?'Settled P&L':'Net P&L'}<span class="currency"> · ${broker?'account currency':unnamed.toLowerCase()}</span></small><b class="${n?trend(cell.net):''}">${n?money(cell.net):'–'}</b></div>
+      <div><small>${broker?'Settled P&L':'Net P&L'}<span class="currency"> · ${broker?'account currency':noCurrency(ctx.data?.demo).toLowerCase()}</span></small><b class="${n?trend(cell.net):''}">${n?money(cell.net):'–'}</b></div>
       <div><small>${broker?'Deals':'Positions'}</small><b>${n}</b></div>
       <div><small>Positive</small><b>${n?percent(cell.wins/n):'–'}</b></div>
       <div><small>Flags</small><b>${n?cell.flags:'–'}</b></div>
