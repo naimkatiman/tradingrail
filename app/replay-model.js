@@ -174,13 +174,17 @@ export function stripBars(rows,axis,top,height){
   return rows.filter(row=>Number.isFinite(row?.net)).map(row=>({i:row.i,a:zero,b:y(row.net),tone:row.net<0?'loss':'gain',open:Boolean(row.open)}))
 }
 // The strip in words, for a screen reader, counted from the same rows.
-// Empty when nothing is scored.
+// Empty when nothing is scored. Each close is counted once: a row still open
+// (marked at the newest close) is only "still open", and best and worst are
+// finished results.
 export function floorSummary(rows,title){
   const scored=rows.filter(row=>Number.isFinite(row?.net))
   if(!scored.length)return ''
-  const count=test=>scored.filter(test).length,nets=scored.map(row=>row.net)
-  const open=count(row=>row.open),even=count(row=>row.net===0)
-  return title+', at '+scored.length+' revealed closes: '+count(row=>row.net>0)+' ahead, '+count(row=>row.net<0)+' behind'+(even?', '+even+' even':'')+(open?', '+open+' still open':'')+', after costs. Best '+multiple(Math.max(...nets))+', worst '+multiple(Math.min(...nets))+'.'
+  const ended=scored.filter(row=>!row.open),open=scored.length-ended.length
+  const count=test=>ended.filter(test).length,nets=ended.map(row=>row.net),even=count(row=>row.net===0)
+  const parts=[...ended.length?[count(row=>row.net>0)+' ahead',count(row=>row.net<0)+' behind']:[],...even?[even+' even']:[],...open?[open+' still open']:[]]
+  return title+', at '+scored.length+' revealed close'+(scored.length===1?'':'s')+': '+parts.join(', ')+
+    (ended.length?', after costs. Best '+multiple(Math.max(...nets))+', worst '+multiple(Math.min(...nets))+'.':'.')
 }
 export const stripTicks=(axis,top,height)=>axis.ticks.map(t=>({r:t.r,y:top+stripAt(axis,t.r,height)}))
 // The ticks named in words: the stop's -1R and the target. Zero is the

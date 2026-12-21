@@ -111,12 +111,33 @@ test('the floor is summed up in words for a screen reader, from the same rows',(
   const r=analyze('replay',data,ctx.controls,practice),m=deskModel(ctx,r,false)
   const rows=outcomes(ctx,r,m),scored=rows.filter(row=>Number.isFinite(row?.net))
   const text=floorSummary(rows,'If bought here')
-  const gains=scored.filter(row=>row.net>0).length,losses=scored.filter(row=>row.net<0).length
+  const gains=scored.filter(row=>!row.open&&row.net>0).length,losses=scored.filter(row=>!row.open&&row.net<0).length
   assert.match(text,new RegExp('^If bought here, at '+scored.length+' revealed closes: '))
   assert.match(text,new RegExp(gains+' ahead'))
   assert.match(text,new RegExp(losses+' behind'))
   assert.match(text,/after costs/)
   assert.equal(floorSummary(rows.map(()=>null),'If bought here'),'')
+})
+
+test('the floor summary splits the revealed closes once: a row still open is counted only as open, never as ahead or behind',()=>{
+  const {practice,sample}=opening(data.market,defaults)
+  for(const [stop,reward] of [[30,1.5],[12,3]]){
+    const ctx={...base,practice,practiceSample:sample,practiceStop:stop,practiceReward:reward}
+    const r=analyze('replay',data,ctx.controls,practice),m=deskModel(ctx,r,false)
+    const rows=outcomes(ctx,r,m),scored=rows.filter(row=>Number.isFinite(row?.net))
+    assert.ok(scored.some(row=>row.open)&&scored.some(row=>!row.open),'the example has open and finished rows')
+    const text=floorSummary(rows,'If bought here')
+    const n=word=>Number(text.match(new RegExp('(\\d+) '+word))?.[1]??0)
+    const total=Number(text.match(/at (\d+) revealed closes/)[1])
+    assert.equal(total,scored.length)
+    assert.equal(n('ahead')+n('behind')+n('even')+n('still open'),total,text)
+    assert.equal(n('still open'),scored.filter(row=>row.open).length)
+    assert.equal(n('ahead'),scored.filter(row=>!row.open&&row.net>0).length)
+  }
+  // Best and worst are finished results only: an open row is marked, not ended.
+  const rows=[{i:0,net:2.4,open:true},{i:1,net:1.5,open:false},{i:2,net:-1.1,open:false},{i:3,net:-3,open:true},null]
+  assert.equal(floorSummary(rows,'If bought here'),'If bought here, at 4 revealed closes: 1 ahead, 1 behind, 2 still open, after costs. Best +1.50R, worst -1.10R.')
+  assert.equal(floorSummary([{i:0,net:.4,open:true}],'If sold here'),'If sold here, at 1 revealed close: 1 still open.')
 })
 
 test('the strip takes about an eighth of a short board and never crowds the candles out',()=>{
