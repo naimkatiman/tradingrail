@@ -359,6 +359,15 @@ body[data-view=signals] .stage-chip { display:none!important }
   /* The research line stays; it wraps to two short lines beside Explore. */
   .sp-honest { line-height:1.3 }
 }
+/* Under 360 px Costs, the chart switch and "All spreads" still share one row:
+   the switch keeps its own width and every control a tighter padding. */
+@media screen and (max-width:359px) {
+  .sp-bar { gap:4px }
+  .sp-switch { flex:0 1 auto }
+  .sp-switch button { flex:0 0 auto; min-width:0; padding:0 7px; font-size:13px }
+  .sp-stage .sp-summary { padding:0 10px; font-size:13px }
+  .sp-bar .stage-explore { padding:0 10px; font-size:13px }
+}
 /* Landscape phone: answer and bar on the left, the stand on the right. */
 @media screen and (max-height:610px) and (orientation:landscape) {
   .sp-stage { --rest:10px; --head-top:calc(var(--top-h) - 4px); min-height:0; height:100svh }
@@ -394,7 +403,9 @@ body[data-view=signals] .stage-chip { display:none!important }
   .sp-docked .sp-dock-slot .sp-handle input[type=range] { flex:1; width:auto; min-width:60px }
   /* No room in the left column: the break-even reads in the track's colour and the Costs sheet. */
   .sp-docked .sp-dock-slot .sp-even { display:none }
-  .sp-docked .sp-honest { bottom:calc(var(--rest) + 116px) }
+  /* The bar is three rows here (the control; Costs and the switch; All spreads): the research line stands above it. */
+  .sp-docked .sp-honest { bottom:calc(var(--rest) + 166px) }
+  .sp-flat.sp-docked .sp-honest { bottom:calc(var(--rest) + 116px) }
 }
 @media (prefers-reduced-motion:no-preference) {
   .sp-tag,.sp-kind,.sp-switch button { transition:background-color .16s,box-shadow .16s,color .16s }

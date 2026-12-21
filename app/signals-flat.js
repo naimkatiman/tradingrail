@@ -62,7 +62,10 @@ export function signalChart(host,targets,handlers){
     const x=i=>left+(n?i/n:0)*(right-left),y=v=>zero-v*s,ly=(v,i)=>rowOf(i).zero-v*sl
     area={left,right,top,bottom,zero,laneZero:laneTop+(laneLow-laneTop)/2,x,y,n}
     let body=rect('sp-wall',left-6,top-4,right-left+12,ridgeLow-top+4,10)
-    for(const v of levels(data.bottom,data.top,data.depth?7:5))body+='<path class="sp-level'+(v===0?' zero':'')+'" d="M'+f(left-6)+' '+f(y(v))+'H'+f(right+6)+'"/>'+text('sp-axis',left-12,y(v)+4,plain(v))
+    // Every level has its line; with the depth drawn only zero and the ends are
+    // named (a phone names zero and the top), as on the 3D stand.
+    const named=v=>!data.depth||v===0||v===data.top||!compact&&v===data.bottom
+    for(const v of levels(data.bottom,data.top,data.depth?7:5))body+='<path class="sp-level'+(v===0?' zero':'')+'" d="M'+f(left-6)+' '+f(y(v))+'H'+f(right+6)+'"/>'+(named(v)?text('sp-axis',left-12,y(v)+4,plain(v)):'')
     // Ridge: after costs, split at zero, then the two cost strata and the lip.
     if(n){
       let up='',down=''

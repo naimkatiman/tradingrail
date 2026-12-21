@@ -98,5 +98,10 @@ test('Lite draws every sampled spread as its own line on the same scale and name
   assert.equal(lines(draw({depth:rows,chosen:2}).svg).length,rows.rows.length-1)
   // A phone keeps the unit and the band; the drawdown chart and a run without the sweep draw no depth.
   assert.deepEqual(labels(draw({width:390,height:844,depth:rows,chosen:1.2}).svg).map(l=>l.text),['20 bps','11–12'])
+  // Every level keeps its line; as on the 3D stand only zero and the ends are named (a phone: zero and the top).
+  const named=svg=>Array.from(svg.matchAll(/<text class="sp-axis"[^>]*>(−?\d+R)<\/text>/g),m=>m[1])
+  assert.deepEqual(named(wide.svg),['−60R','0R','60R'])
+  assert.deepEqual(named(draw({width:390,height:844,depth:rows,chosen:1.2}).svg),['0R','60R'])
+  assert.equal((wide.svg.match(/class="sp-level/g)||[]).length,7)
   assert.equal(lines(draw().svg).length,0)
 })

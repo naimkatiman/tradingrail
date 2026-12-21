@@ -586,13 +586,13 @@ function model(host,targets,handlers){
     // lies over the hanging straps, so only zero and the top are named there.
     const named=v=>!data.depth||Math.abs(v)<1e-9||Math.abs(v-data.top)<1e-9||!d.compact&&!open&&Math.abs(v-data.bottom)<1e-9
     const most=data.depth?Math.round((data.top-data.bottom)/data.step)+1:d.compact?4:5
-    // No name stands under the cost card or the selected exit's flag.
-    const avoid=()=>[handlers.docked()?null:targets.knob,selected&&!handlers.veiled?.()?targets.tag:null]
+    // No name stands under the cost card, the selected exit's flag or an exit group's button.
+    const avoid=()=>[handlers.docked()?null:targets.knob,selected&&!handlers.veiled?.()?targets.tag:null,...targets.kinds]
     axes.set({quiet:true,avoid,value:{min:data.bottom,max:data.top,most,side:'left',format:v=>named(v)?R(v):'',at:v=>[-d.L/2-.12,yOf(v),cz],stop:v=>[-d.L/2,yOf(v),cz]},
       ...(steps.length?{depth:{ticks:steps,side:'right',title:d.compact?null:data.depth.axis==='spread'?'Spread':'Slippage'}}:{})})
     // Printed on the panel under the lane: when the run began and when it ended.
     const below=scale.low-Math.max(.06,stage.pixels(0,scale.low,front())*7)
-    lanes.set({quiet:true,along:{side:'below',ticks:dateTicks(data.t,data.n,2).map(({i,text})=>({at:[x(i),below,front()+.012],text}))}})
+    lanes.set({quiet:true,avoid:targets.kinds,along:{side:'below',ticks:dateTicks(data.t,data.n,2).map(({i,text})=>({at:[x(i),below,front()+.012],text}))}})
   }
   function fallback(){
     flat=true
