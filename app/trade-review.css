@@ -26,7 +26,7 @@ body[data-view=journal] .journal-modes:not(.dna-stage>*) button[aria-pressed=tru
 }
 
 /* Daily P&L calendar under the Checkup */
-.calendar .cal-months { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,560px)); gap:22px }
+.calendar .cal-months { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,560px)); gap:22px; margin:0 var(--pad) var(--pad) }
 .cal-scroll { overflow-x:auto; border-radius:8px }
 .cal-scroll:focus-visible { outline:2px solid var(--jade); outline-offset:2px }
 .cal-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:0 0 6px }
