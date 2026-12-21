@@ -2,7 +2,7 @@ import { landscape } from '../lib/landscape.js'
 import { terrainScene } from './terrain.js'
 import { relief, shore, exitOf, bandStep, delayUnit } from './lab-relief.js'
 import { reader, verdict, costText, delayText, quantize, rounded, toneOf, cutLine, against } from './lab-reading.js'
-import { levelsOf, floorLevel } from './lab-labels.js'
+import { wallLevels } from './lab-labels.js'
 import { KEY_STEP } from './lab-gesture.js'
 import { readout } from './readout.js'
 import { strategyControls } from './proof-view.js'
@@ -108,8 +108,7 @@ export function mountLandscape(ctx,r,apply){
   const u=cost=>Math.min(cols-1,Math.max(0,cost/colStep)),v=delay=>Math.min(rows-1,Math.max(0,delay/rowStep))
   const row=()=>{const k=grid.rows.indexOf(mark.delay);return k>=0?k:Math.round(v(mark.delay))}
   // The levels engraved on the walls, down to the round level the block stands on.
-  const round=levelsOf(field.low,field.high,multiple),bottom=floorLevel(round,field.low)
-  const levels=bottom<round[0].value?[{value:bottom,text:multiple(bottom)},...round]:round
+  const levels=wallLevels(field.low,field.high,multiple)
   let scrubbing=false,hover=null,scene=null,limit=null
   const name=axis==='spread'?'spread':'slippage'
   const names=[name+' (bps)','delay ('+wait+')'],short=[name,'delay']

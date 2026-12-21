@@ -387,11 +387,22 @@ export function levelsOf(low,high,format){
   return out
 }
 
+// The levels engraved on the walls: the round levels, and under them the
+// round level the block stands on, its foot.
+export function wallLevels(low,high,format){
+  const round=levelsOf(low,high,format),bottom=floorLevel(round,low)
+  return [{value:bottom,text:format(bottom),foot:true},...round]
+}
+
 // The round result level the relief stands on: the first round number below
 // the lowest result (and below zero), on a step no coarser than half the
 // levels' step, never flush with it, so the lowest ground still shows a wall
 // under it, zero is always on the wall, and no blank band runs under the data.
+// The wall's levels (wallLevels) already carry that floor as their foot: it
+// is kept, so the block stands on the level the wall numbers there.
 export function floorLevel(levels,low){
+  const foot=levels.find(l=>l.foot)
+  if(foot)return foot.value
   const step=levels.length>1?levels[1].value-levels[0].value:.1
   const q=[100,50,20,10,5,2,1,.5,.25,.2,.1,.05,.025,.02,.01,.005,.002,.001].find(n=>n<=step/2+1e-12)||step/2
   const least=Math.min(0,low)

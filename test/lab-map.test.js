@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reader, costLimit, delayLimit, answer, quantize, verdict, rounded, cutLine, against } from '../app/lab-reading.js'
 import { relief, shore, exitOf } from '../app/lab-relief.js'
-import { tickEvery, mapSpec, mapLabels, join, floorLevel } from '../app/lab-labels.js'
+import { tickEvery, mapSpec, mapLabels, join, floorLevel, levelsOf, wallLevels } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
 import { heldChip, markScrub } from '../app/lab-gesture.js'
 import { multiple, amount } from '../app/ui.js'
@@ -429,6 +429,17 @@ test('the block stands on a round result level just below the lowest result',()=
   assert.equal(floorLevel(lv,.2),-.1,'a map of gains still shows zero above its floor')
   assert.equal(floorLevel([{value:-.2},{value:0},{value:.2}],-.19),-.3)
   assert.equal(floorLevel([{value:0}],0),-.05)
+})
+
+// The defect: the 3D block worked its floor out again from the wall's levels,
+// which already end in the floor, so it chose a finer step and stood on an
+// unnumbered level (-0.25 under a wall whose foot reads -0.30R).
+test('the 3D block stands on the foot level the wall numbers, not on a level of its own',()=>{
+  for(const [low,high] of [[-.22,.4],[.1,.8],[-.3,.25],[-1.7,.6],[0,0]]){
+    const lv=wallLevels(low,high,multiple)
+    assert.equal(floorLevel(lv,low),lv[0].value,low+' to '+high)
+    assert.equal(lv[0].value,floorLevel(levelsOf(low,high,multiple),low),'the foot is the round level under the lowest result')
+  }
 })
 
 test('every tested delay making money is drawn as a path to the last delay',()=>{
