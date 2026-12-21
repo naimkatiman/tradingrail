@@ -115,7 +115,11 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
 .vault-grid { stroke:#dde2ea; stroke-width:1; fill:none }
 .vault-notch { stroke:#7d889f; stroke-width:1.25; fill:none }
 /* Adjacent quads share a hairline stroke of the same fill, so no seam shows. */
-.vault-mass { fill:url(#vault-fired); stroke:url(#vault-fired); stroke-width:.6; stroke-linejoin:round }
+.vault-mass { fill:#d9826a; stroke:#d9826a; stroke-width:.6; stroke-linejoin:round }
+/* The depth ruler in flat: a line per step inside the band, and its scale. */
+.vault-strata { fill:none; stroke:#8e3322; stroke-width:1; stroke-opacity:.75 }
+.vault-gauge { fill:none; stroke:#7d889f; stroke-width:1.5; stroke-linecap:round }
+.vault-gauge-text { font-size:12px; font-weight:600; fill:#56637c; font-variant-numeric:tabular-nums }
 .vault-mass.gain { fill:#4d9c82; stroke:#4d9c82 }
 .vault-span { fill:#e2f1ea }
 .vault-span.open { fill:#e9ecf2 }

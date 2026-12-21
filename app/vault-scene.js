@@ -354,7 +354,7 @@ function model(host,targets,handlers){
       high:i=>p(xAt(i),yAt(data.hi,i),d.front),
       rim:()=>p(slide,.05,.04),
       screen:room.frame,
-      climb:()=>{const k=Math.round(e.trough+((e.recovered??e.end)-e.trough)*.5);return p(xAt(k),yAt(data.lo,k),d.front)}
+      climb:(u=.5)=>{const k=Math.round(e.trough+((e.recovered??e.end)-e.trough)*u);return p(xAt(k),yAt(data.lo,k),d.front)}
     },cursor),plot,room.avoid,print)
   }
   let axes=null,ruleMesh=null

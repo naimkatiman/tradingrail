@@ -132,6 +132,37 @@ export function riskRules(runs,ys,left,right){
 
 // The depth ruler: round amounts from the face (0) to the first one at or past
 // the deepest cut, each with its depth in world units (perUnit per amount).
+// The flat drawing's ruler inside the band: for each step k (k*step below the
+// upper edge), a line wherever the loss band is at least that deep, ending
+// where the gap crosses the level. Runs are bandRuns' [x, upper, lower]; the
+// screen's y may point either way. Gain runs carry no lines.
+export function riskStrata(runs,step){
+  const out=[]
+  if(!(step>0))return out
+  for(const run of runs){
+    if(run.sign>=0)continue
+    const gap=p=>Math.abs(p[2]-p[1]),deepest=Math.max(...run.map(gap))
+    for(let k=1;k*step<deepest-1e-9;k++){
+      const level=k*step
+      let line=[]
+      const at=(a,b)=>{
+        const t=(level-gap(a))/(gap(b)-gap(a)),x=a[0]+(b[0]-a[0])*t,u=a[1]+(b[1]-a[1])*t,l=a[2]+(b[2]-a[2])*t
+        return [x,u+Math.sign(l-u)*level]
+      }
+      const end=()=>{if(line.length>1)out.push(line);line=[]}
+      for(let j=0;j<run.length;j++){
+        const p=run[j],inside=gap(p)>=level
+        const prev=j>0?run[j-1]:null,was=prev&&gap(prev)>=level
+        if(prev&&inside!==was)line.push(at(prev,p))
+        if(inside)line.push([p[0],p[1]+Math.sign(p[2]-p[1])*level])
+        else end()
+      }
+      end()
+    }
+  }
+  return out
+}
+
 export function riskRuler(deepest,perUnit,most=5){
   const marks=levels(0,Math.max(deepest,1e-12),most).filter(v=>v>=0)
   const step=marks.length>1?marks[1]-marks[0]:1

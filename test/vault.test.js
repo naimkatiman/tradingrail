@@ -8,7 +8,7 @@ import { bandRuns, edgeRuns, anchored, tagItems, scrubbing } from '../app/risk-f
 import { levels } from '../lib/levels.js'
 import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
 import { tagLayer } from '../app/risk-labels.js'
-import { riskCut, riskFace, riskRules, riskRuler } from '../app/risk-cut.js'
+import { riskCut, riskFace, riskRules, riskRuler, riskStrata } from '../app/risk-cut.js'
 import { copyRisk } from '../lib/portfolio.js'
 import { recoveryEpisodes } from '../lib/recovery.js'
 import { example } from '../lib/examples.js'
@@ -134,7 +134,11 @@ test('chips claim space in a fixed order: the cursor date first, the equity name
  assert.deepEqual(items.map(x=>x.node),['c','w','r','f','b','e'])
  assert.equal(items[0].at,null)
  assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[1].at,[6,9])
- assert.equal(items[3].at,null)
+ assert.deepEqual(items[3].ats,[])
+ // The climb offers three places along its middle, so a narrow plot still finds one.
+ assert.equal(items[2].ats.length,3)
+ // A cash flow is named at the top of its step, else at its foot.
+ assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[4].ats,[[4,1],[3,1]])
  assert.deepEqual(items[5].sides[0],'left')
  // The balance name tries places along the balance cord, early in the file first.
  assert.deepEqual(items[4].ats,[[0,1],[1,1],[2,1],[2,1],[5,1],[6,1]])
@@ -286,6 +290,27 @@ test('the depth ruler steps in round amounts from the face to past the deepest c
  assert.deepEqual(marks.map(m=>m.value),[0,500,1000,1500,2000])
  assert.ok(marks.every(m=>Math.abs(m.depth-m.value*.01)<1e-12))
  assert.deepEqual(riskRuler(.186,10,4).map(m=>m.value),[0,.05,.1,.15,.2])
+})
+
+test('the flat drawing marks each ruler step inside the loss band, where the gap is at least that deep',()=>{
+ const loss=[[0,0,10,0],[1,0,30,1],[2,0,10,2]];loss.sign=-1
+ const gain=[[3,10,0,3],[4,10,-20,4]];gain.sign=1
+ assert.deepEqual(riskStrata([loss,gain],15),[[[.25,15],[1,15],[1.75,15]]])
+ // A level the band only touches draws nothing; levels stop at the deepest gap.
+ assert.deepEqual(riskStrata([loss],30),[])
+ // The same on screen with the money axis pointing up (upper edge has the larger y).
+ const up=[[0,30,20,0],[1,30,0,1],[2,30,20,2]];up.sign=-1
+ assert.deepEqual(riskStrata([up],15),[[[.25,15],[1,15],[1.75,15]]])
+ // Agrees with lib: on the example the 500 line runs only where copyRisk's floating loss is 500 or more.
+ const points=example().equity,r=copyRisk(points),scale=.01
+ const runs=bandRuns(points.map(p=>p.balance),points.map(p=>p.equity),i=>i,v=>-v*scale)
+ const lines=riskStrata(runs,500*scale)
+ const deep=r.series.map((row,i)=>row.floating>=500?i:-1).filter(i=>i>=0)
+ for(const line of lines)for(const [x] of line){
+  const i=Math.round(x)
+  if(Math.abs(x-i)<1e-9)assert.ok(r.series[i].floating>=500-1e-6,'snapshot '+i)
+ }
+ assert.ok(deep.length>0&&deep.every(i=>lines.some(line=>line.some(([x])=>Math.abs(x-i)<1e-9))))
 })
 
 test('every snapshot of a file whose snapshots stand apart on screen can be picked with a pointer',()=>{
