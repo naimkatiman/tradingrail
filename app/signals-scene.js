@@ -129,8 +129,40 @@ function ridge(into,ys,x,n,p0,zf,zb,col,sink=0,strap=Infinity){
   }
 }
 
+// The boxes of the controls pinned over the stage (the cost card, the flag,
+// the exit-group buttons), each held 4 px wider than it is, in host px. The
+// names ask on every drawn frame, right after the kit has moved these nodes,
+// so a layout read here would force a layout each frame. The kit moves a
+// node only by the translate it writes; the node's box around that point
+// changes only with its shape (its text, classes, CSS offsets, the screen),
+// so it is read from layout once per shape and moved with the translate.
+// size(): the stage's width and height.
+const MOVED=/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/
+export function pinBoxes(host,size=()=>({})){
+  const kept=new WeakMap()
+  return list=>{
+    let origin=null,screen=null
+    return list.map(node=>{
+      if(!node||node.hidden||!node.isConnected||node.style.visibility==='hidden')return null
+      const at=MOVED.exec(node.style.transform),x=at?+at[1]:0,y=at?+at[2]:0
+      screen||=size()
+      const shape=[screen.width,screen.height,node.className,node.textContent,node.style.cssText?.replace(/transform:[^;]*;?/,''),
+        node.dataset?.edge,node.parentElement?.className,node.closest?.('.sp-stage')?.className].join('|')
+      let seen=kept.get(node)
+      if(!seen||seen.shape!==shape){
+        const r=node.getBoundingClientRect()
+        origin||=host.getBoundingClientRect()
+        seen={shape,box:r.width&&r.height?{x:r.left-origin.left-4-x,y:r.top-origin.top-4-y,w:r.width+8,h:r.height+8}:null}
+        kept.set(node,seen)
+      }
+      return seen.box&&{x:seen.box.x+x,y:seen.box.y+y,w:seen.box.w,h:seen.box.h}
+    })
+  }
+}
+
 function model(host,targets,handlers){
   const {porcelain}=materials()
+  const pins=pinBoxes(host,()=>({width:stage?.width,height:stage?.height}))
   // Row zero lines: a quiet slate, so three rows do not read as three heavy rules.
   const line=new MeshStandardMaterial({color:'#56637c',roughness:.6,metalness:0})
   const rough=corners(3),fine=corners(6)
@@ -663,17 +695,7 @@ function model(host,targets,handlers){
     const above=()=>{const at=[out(0),end(0),zOf(0)],px=stage.pixels(...at);return [at[0]+px*34,at[1]+px*30,at[2]]}
     // No name stands under or against the cost card, the selected exit's flag
     // or an exit group's button: each is held 4 px wider than it is.
-    const avoid=()=>{
-      const list=[handlers.docked()?null:targets.knob,selected&&!handlers.veiled?.()?targets.tag:null,...targets.kinds]
-      let origin=null
-      return list.map(node=>{
-        if(!node||node.hidden||!node.isConnected||node.style.visibility==='hidden')return null
-        const r=node.getBoundingClientRect()
-        if(!r.width||!r.height)return null
-        origin||=host.getBoundingClientRect()
-        return {x:r.left-origin.left-4,y:r.top-origin.top-4,w:r.width+8,h:r.height+8}
-      })
-    }
+    const avoid=()=>pins([handlers.docked()?null:targets.knob,selected&&!handlers.veiled?.()?targets.tag:null,...targets.kinds])
     axes.set({quiet:true,avoid,value:{min:view.bottom,max:view.top,most,side:'left',format:v=>named(v)?R(v):'',at:v=>[-d.L/2-.12,yOf(v),zf()],stop:v=>[-d.L/2,yOf(v),zf()]},
       ...(steps.length?{depth:{ticks:steps,side:'right',title:{text:depth.axis==='spread'?'Spread':'Slippage',...(d.compact?{at:above()}:{})}}}:{})})
     // Printed on the panel under the lane: when the run began, ended, and one

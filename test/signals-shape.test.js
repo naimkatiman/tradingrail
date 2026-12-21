@@ -242,6 +242,53 @@ test('a long run is drawn whole: the triangle list grows instead of dropping the
   assert.equal(s.geometry.getAttribute('color').array[29999*9],1)
 })
 
+// Evidence (Round 05 repair): the axes and the dates each asked for these boxes on every drawn frame, right
+// after the kit wrote the pinned nodes' transforms, so arrival, a scrub, an orbit and every converging sample
+// forced a synchronous layout twice a frame (2 x (1 + up to 6) reads). A node that only moved costs nothing.
+test('the boxes the 3D names keep clear of are read from layout only when a pinned control changes shape, not when it moves',async()=>{
+  const {pinBoxes}=await import('../app/signals-scene.js')
+  let reads=0
+  const read=box=>()=>{reads++;return box()}
+  const host={getBoundingClientRect:read(()=>({left:100,top:50,width:800,height:600}))}
+  // A pinned node: the kit translates it to a point; its box stands around that point as its CSS says.
+  const pin=(w,h,dx,dy)=>{
+    const node={hidden:false,isConnected:true,className:'sp-kind sp-pin',textContent:'Target +68.58R',dataset:{},
+      style:{visibility:'',transform:'translate(0px,0px)',cssText:'--dx: -120px;'}}
+    node.getBoundingClientRect=read(()=>{
+      const [,x,y]=/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(node.style.transform).map(Number)
+      const wide=w+(node.textContent.length>14?20:0)
+      return {left:100+x+dx,top:50+y+dy,width:wide,height:h,right:100+x+dx+wide,bottom:50+y+dy+h}
+    })
+    return node
+  }
+  const tag=pin(176,44,-88,-54),kind=pin(150,40,-75,8),gone={...pin(1,1,0,0),hidden:true}
+  const boxes=pinBoxes(host)
+  const first=boxes([null,tag,kind,gone])
+  assert.deepEqual(first,[null,{x:-92,y:-58,w:184,h:52},{x:-79,y:4,w:158,h:48},null])
+  // Frames that only move the nodes: the boxes follow and nothing is read from layout.
+  const before=reads
+  for(let f=1;f<=60;f++){
+    tag.style.transform='translate('+f*3+'px,'+(200-f)+'.5px)'
+    kind.style.transform='translate(400px,'+f+'px)'
+    const now=boxes([null,tag,kind,gone])
+    assert.deepEqual(now[1],{x:f*3-92,y:200-f+.5-58,w:184,h:52})
+    assert.deepEqual(now[2],{x:400-79,y:f+4,w:158,h:48})
+  }
+  assert.equal(reads,before,'a moving pin forced '+(reads-before)+' layout reads')
+  // A new shape (its text, a lean, a CSS offset) is measured once, then reused.
+  tag.textContent='Closed 26 Jan · −13.24R'
+  assert.equal(boxes([null,tag,kind,gone])[1].w,204)
+  const once=reads
+  boxes([null,tag,kind,gone])
+  assert.equal(reads,once)
+  kind.style.cssText='--dx: -90px; transform: translate(400px, 60px);'
+  boxes([null,tag,kind,gone])
+  assert.ok(reads>once,'a changed CSS offset is measured again')
+  // A node hidden by its own style is not avoided.
+  tag.style.visibility='hidden'
+  assert.equal(boxes([null,tag,kind,gone])[1],null)
+})
+
 test('the cost layer splits into spread and fee plus slippage that add up to the costs at every exit',async()=>{
   const {runAt,costSplit}=await import('../app/signals-shape.js')
   const points=chartData(ctx,r).points
