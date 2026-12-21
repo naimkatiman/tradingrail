@@ -253,7 +253,7 @@ export function connectVault(ctx,r) {
   }
   const scene=vaultScene(host,ctx.lite,targets,handlers)
   const episode=()=>selectedEpisode(r,ctx.episode)
-  const narrow=matchMedia('(max-width:360px)')
+  const narrow=matchMedia('(max-width:360px)'),phone=matchMedia('(max-width:699px)')
   const refit=()=>{frame(true);select(index)}
   // What the model shows: balance over equity, or the peak over the
   // drawdown, with the chosen decline's climb back drawn on the equity edge.
@@ -268,7 +268,8 @@ export function connectVault(ctx,r) {
     const floor=recovery?Math.min(low,0)-span*.16:low-span*.17
     // Headroom over the peak in Drawdown, so the deposit chip has a place on the peak line;
     // a narrow plot stacks its chips, so it gets more.
-    const roomy=narrow.matches?(recovery?2.6:1.8):1
+    // A phone's Drawdown gets more too: the cursor's date rides above the peak line, beside the deposit chip.
+    const roomy=narrow.matches?(recovery?2.6:1.8):recovery&&phone.matches?2.2:1
     const top=recovery?span*.15*roomy:high+span*.09*roomy
     const format=recovery?v=>Math.abs(v)<1e-12?'Peak':(v*100).toFixed(span<.05?1:0)+'%':v=>(span<10?fraction:whole).format(v)
     const e=episode().selected,worst=pick()
@@ -421,8 +422,10 @@ export function connectVault(ctx,r) {
   addEventListener('touchcancel',rest,{passive:true})
   addEventListener('scroll',rest,{passive:true})
   narrow.addEventListener('change',refit)
+  phone.addEventListener('change',refit)
   close=()=>{
     narrow.removeEventListener('change',refit)
+    phone.removeEventListener('change',refit)
     document.removeEventListener('pointerdown',outside,true)
     for(const b of rows)b.removeEventListener('click',jump)
     removeEventListener('touchend',rest)
