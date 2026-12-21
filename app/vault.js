@@ -53,7 +53,9 @@ export function timeAxis(times){
     const picked=list.filter((i,j)=>(j+1)%stride===0||list.length<most).filter(i=>i>=near)
     const out=[0,...picked]
     const order=[out[0],...(out.length>1?[out.at(-1)]:[]),...out.slice(1,-1)]
-    return order.map(i=>({i,text:periods[p].text(times[i])}))
+    // Day labels inside one month name it once, on the earliest label: "05 Jan", "12", "19".
+    const one=p<2&&new Set(out.map(i=>month.format(times[i]))).size===1
+    return order.map(i=>({i,text:one&&i!==out[0]?periods[p].text(times[i]).split(' ')[0]:periods[p].text(times[i])}))
   }
   const wide=labels(8),narrow=labels(4),major=new Set(wide.map(l=>l.i))
   return {ticks:(lists[fine]||[]).slice(0,60).map(i=>({i,major:major.has(i)})),labels:{wide,narrow}}
@@ -113,8 +115,8 @@ export function vaultPanel(ctx,r) {
       <button type="button" class="vault-pin vault-recover" data-mark="recover"></button>
       <button type="button" class="vault-pin vault-flow" data-mark="flow"></button>
     </div>
-    <span class="vault-pin vault-name vault-balance" data-tag="balance" aria-hidden="true">Balance</span>
-    <span class="vault-pin vault-name" data-tag="equity" aria-hidden="true">Equity</span>
+    <span class="vault-pin vault-name stage-quiet vault-balance" data-tag="balance" aria-hidden="true">Balance</span>
+    <span class="vault-pin vault-name stage-quiet" data-tag="equity" aria-hidden="true">Equity</span>
     <span class="vault-pin vault-cursor-tag" aria-hidden="true"></span>
     <div class="vault-bar">
       <div class="vault-switch" role="group" aria-label="Measure">${modes}</div>
@@ -283,8 +285,10 @@ export function connectVault(ctx,r) {
     root.classList.toggle('vault-peak',recovery)
     for(const b of modes)b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
     shown={recovery,worst,e}
-    scene.set({n:points.length,hi,lo,values,floor,top,anchor:recovery?0:points[0].balance,format,ticks:axis.ticks,labels:axis.labels,
-      episode:e?{trough:e.trough,end:e.end,recovered:e.recovered}:null,worst,flow,named:nameAt(values,worst)},regrow)
+    // The cut's ruler counts the gap itself: money below balance, or the share below the peak.
+    const depthFormat=recovery?v=>Math.round(v*1000)/10+'%':v=>whole.format(v)
+    scene.set({n:points.length,hi,lo,values,floor,top,anchor:recovery?0:points[0].balance,format,depthFormat,depthTitle:recovery?'Below peak':'Open loss',
+      ticks:axis.ticks,labels:axis.labels,episode:e?{trough:e.trough,end:e.end,recovered:e.recovered}:null,worst,flow,cash:recovery?null:flow,named:nameAt(values,worst)},regrow)
   }
   // The headline: the selected snapshot, or the hovered one while a pointer rests on the model.
   function headline(i,hovering){
@@ -326,6 +330,8 @@ export function connectVault(ctx,r) {
     // While a preview leads the headline, a pressed mark steps back so it does not claim the number.
     root.classList.toggle('vault-preview',on)
     headline(on?i:index,on)
+    // The stepper reads the snapshot the headline reads, so the two never disagree.
+    write('count',tally(on?i:index,points.length))
   }
   // The decline chooser lives in the sheet and is rebuilt in place, so the stage never reloads.
   function list(){
