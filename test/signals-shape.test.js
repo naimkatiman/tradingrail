@@ -541,3 +541,25 @@ test('a press on the run, a slide and a release read the held exit into the head
   still.quiet(true,43);still.move(44)
   assert.equal(wide.result.nodes['.sp-figure strong'].textContent,'rest .sp-figure strong')
 })
+
+// Evidence (Round 05 repair): on a phone, hold, lift, tap the flag within 2 s: the exit's dialog opened, the
+// pause ran out behind it and veiled the flag, so on close focus could not return to it (probe: the flag read
+// visibility hidden behind the dialog and focus landed on the stage).
+test('a pause that ends behind the exit dialog opened from the flag brings the headline back but leaves the flag standing',async()=>{
+  const {holding}=await import('../app/signals-hold.js')
+  const m=signalModel(chartData(ctx,r).points),b=board(m)
+  let dialog=null,timer=null,veiled=0
+  b.ownerDocument={querySelector:q=>q==='dialog[open]'?dialog:null}
+  const hold=holding({board:()=>b,model:()=>m,what:i=>'exit '+i,format:multiple,phone:()=>true,
+    later:(fn,ms)=>{timer={fn,ms};return 1},cancel:()=>{timer=null},released:()=>{veiled++}})
+  const rest=JSON.parse(b.result.innerHTML)
+  hold.quiet(true,40);hold.quiet(false,40)
+  dialog={open:true}
+  timer.fn()
+  assert.deepEqual(JSON.parse(b.result.innerHTML),rest,'the headline reads the whole history again')
+  assert.equal(veiled,0,'the flag the dialog returns focus to is not veiled')
+  // Without a dialog the pause veils the flag as before.
+  dialog=null
+  hold.quiet(true,40);hold.quiet(false,40);timer.fn()
+  assert.equal(veiled,1)
+})

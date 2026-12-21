@@ -54,7 +54,8 @@ export function holding(env){
         if(!env.phone())return
         if(!on){on=true;env.board().classList.add('sp-following')}
         read(i)
-      }else if(on)timer=env.later(()=>{timer=null;stop();env.released()},PAUSE)
+      // A pause that ends behind a dialog (the flag opened its exit) leaves the flag standing for focus to return to.
+      }else if(on)timer=env.later(()=>{timer=null;stop();if(!env.board().ownerDocument?.querySelector('dialog[open]'))env.released()},PAUSE)
     },
     // The selection moved under the finger.
     move(i){if(on)read(i)},
