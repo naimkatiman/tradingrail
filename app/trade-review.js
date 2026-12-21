@@ -89,6 +89,8 @@ export function reviewPanel(switches){
     <span class="dna-pin dna-total"></span><span class="dna-pin dna-total"></span>
     ${Array.from({length:5},()=>'<span class="dna-pin dna-level"></span>').join('')}
     ${Array.from({length:3},()=>'<span class="dna-pin dna-worst"></span>').join('')}
+    ${Array.from({length:2},()=>'<span class="dna-pin dna-crest"></span>').join('')}
+    ${Array.from({length:2},()=>'<span class="dna-pin dna-rank"></span>').join('')}
     <span class="dna-pin dna-tag"></span>
   </div>
   <div class="dna-names" aria-hidden="true">${each(i=>`<button type="button" class="dna-pin dna-name" tabindex="-1" data-group="${i}"></button>`)}</div>
@@ -154,6 +156,40 @@ export function phrase(lens,g,demo){
   return (demo?'<i>Simulated</i> ':'')+label+' cost most, on <b>'+count(n)+'</b>'
 }
 
+// Each bucket's trades, ordered by the size of their effect (ties: the later
+// trade first), and split by sign: what the tray and the opened wall show.
+// The rank a trade keeps (upAt, downAt) is how a tile names its trade.
+export function splitOf(lens,groups,rows){
+  const sorted=groups.map(g=>{
+    const size=j=>Math.abs(contribution(lens,g,rows[j]))
+    return [...g.indices].sort((a,b)=>size(b)-size(a)||b-a)
+  })
+  const splits=sorted.map((list,i)=>{
+    const split={up:[],upAt:[],down:[],downAt:[]}
+    list.forEach((j,k)=>{
+      const v=contribution(lens,groups[i],rows[j])
+      if(v<0){split.down.push(v);split.downAt.push(k)}
+      else{split.up.push(v);split.upAt.push(k)}
+    })
+    return split
+  })
+  return {sorted,splits,level:level(groups.map(g=>g.value))}
+}
+
+// The line under the big number speaks about the same bucket the number
+// reads. On the finding it states the finding; on any other bucket it names
+// that bucket and its trades and says nothing about losing most.
+export function lineFor(lens,g,finding,demo){
+  const n=g.indices.length,small=n&&n<SMALL&&lens!=='costs'?' <i>Small sample</i>':''
+  if(finding||lens==='size'||g.value===null)return phrase(lens,g,demo)+(g.value===null?'':small)
+  return '<span>'+escape(named(g))+'</span>'+(lens==='timing'?' entries':'')+' · <b>'+count(n)+'</b>'+small
+}
+// A bucket's value on the model; under a pointer or a held finger it also
+// counts its trades, so the reading sits on the bar it names.
+export function valueLabel(g,over){
+  return g&&g.value!==null&&g.indices.length?'<b class="tone" data-tone="'+tone(g.value)+'">'+money(g.value)+'</b>'+(over?'<span> · '+count(g.indices.length)+'</span>':''):''
+}
+
 function rowButton(lens,g,row,index,broker,offset=0){
   const delta=contribution(lens,g,row)
   const description=lens==='size'?price(row.lots)+' → '+price(row.baseline*g.key)+(broker?' units':' lots'):
@@ -177,6 +213,7 @@ export function connectReview(ctx,r,save){
   const get=s=>root.querySelector(s)
   const all=s=>Array.from(root.querySelectorAll(s))
   const tabs=all('[data-lens]'),names=all('.dna-name'),values=all('.dna-value'),totals=all('.dna-total'),levels=all('.dna-level'),zero=get('.dna-zero')
+  const crest=all('.dna-crest'),ranks=all('.dna-rank')
   const tag=get('.dna-pins .dna-tag'),worst=all('.dna-worst'),trade=get('.dna-trade'),readout=get('.dna-readout'),said=get('.dna-said'),summary=get('.dna-summary'),drawer=get('#dna-drawer')
   const figure=get('.dna-figure'),back=get('.dna-back')
   const list=get('.dna-list'),pages=get('.dna-pages'),download=get('.dna-save')
@@ -186,22 +223,8 @@ export function connectReview(ctx,r,save){
   // impact and keep their rank, which is how a tile names its trade.
   function pack(lens){
     if(packs[lens])return packs[lens]
-    const groups=data[lens]
-    const sorted=groups.map(g=>{
-      const size=j=>Math.abs(contribution(lens,g,r.rows[j]))
-      return [...g.indices].sort((a,b)=>size(b)-size(a)||b-a)
-    })
-    const parts=sorted.map((rows,i)=>{
-      const split={up:[],upAt:[],down:[],downAt:[]}
-      rows.forEach((j,k)=>{
-        const v=contribution(lens,groups[i],r.rows[j])
-        if(v<0){split.down.push(v);split.downAt.push(k)}
-        else{split.up.push(v);split.upAt.push(k)}
-      })
-      return split
-    })
-    const values=groups.map(g=>g.value)
-    return packs[lens]={key:lens,values,splits:parts,sorted,worst:answers[lens],level:level(values)}
+    const groups=data[lens],{sorted,splits,level:lv}=splitOf(lens,groups,r.rows)
+    return packs[lens]={key:lens,values:groups.map(g=>g.value),splits,sorted,worst:answers[lens],level:lv}
   }
   const label=(row,delta)=>'<b>'+escape(row.symbol)+'</b><span>'+(row.dir===1?'Buy':'Sell')+' · '+stamp(row.open).slice(-5)+'</span><b class="tone" data-tone="'+tone(delta)+'">'+money(delta)+'</b>'
   const delta=k=>contribution(state.lens,group,r.rows[indices[k]])
@@ -219,9 +242,12 @@ export function connectReview(ctx,r,save){
   function valueText(i,over=false){
     const g=data[state.lens][i],node=values[i]
     if(!node)return
-    node.innerHTML=g&&g.value!==null&&g.indices.length?'<b class="tone" data-tone="'+tone(g.value)+'">'+money(g.value)+'</b>'+(over?'<span> · '+count(g.indices.length)+'</span>':''):''
+    node.innerHTML=valueLabel(g,over)
     node.classList.toggle('over',over)
   }
+  // While a finger or the pointer holds a scrub, the bucket under it shows its
+  // trade count on its bar: the hand sees the model answer, not only the headline.
+  let held=false
   function preview(hit){
     const i=hit&&hit.kind==='b'&&hit.i!==state.group[state.lens]?hit.i:-1
     if(i!==hovered){
@@ -235,8 +261,7 @@ export function connectReview(ctx,r,save){
     tag.classList.add('on')
     scene.measure()
   }
-  const scene=journalScene(get('.dna-scene'),ctx.lite,{values,names,totals,zero,levels,worst,tag,pin:trade,readout,bar:get('.dna-bar'),head:get('.journal-modes'),
-    explore:()=>root.querySelector('.stage-explore')},{
+  const scene=journalScene(get('.dna-scene'),ctx.lite,{values,names,totals,zero,levels,worst,crest,ranks,tag,pin:trade,readout,bar:get('.dna-bar'),head:get('.journal-modes')},{
     select(i){if(state.group[state.lens]!==i)choose(i)},
     tile(k,open){
       pin(k)
@@ -247,6 +272,9 @@ export function connectReview(ctx,r,save){
     // settled reading is written again so it is spoken once.
     quiet(on){
       said.setAttribute('aria-live',on?'off':'polite')
+      held=on
+      valueText(state.group[state.lens],on)
+      scene.measure()
       if(!on)hero(state.group[state.lens])
     },
     current:()=>state.group[state.lens],
@@ -297,12 +325,11 @@ export function connectReview(ctx,r,save){
     sheet(true,false)
     evidence(k)
   }
-  // The finding of a lens: one sentence, fixed while the trader looks around
-  // the model, with the account's own result under it. The big number above
-  // it reads the selected bucket (hero).
+  // The parts of the headline that hold for the whole lens: the account's own
+  // result, the way back to the finding, and one width for every bucket's
+  // figure. The number and the line under it follow the selection (choose).
   function headline(lens){
-    const g=data[lens][answers[lens]],n=g.indices.length,strong=get('.dna-figure strong')
-    get('.dna-line').innerHTML=phrase(lens,g,ctx.data.demo)+(n&&n<SMALL&&lens!=='costs'?' <i>Small sample</i>':'')
+    const g=data[lens][answers[lens]],strong=get('.dna-figure strong')
     get('.dna-overall').innerHTML=overall(r.net)+(broker?' '+escape(broker.currency):'')
     back.textContent='Back to '+short(lens,g)
     back.setAttribute('aria-label','Back to the finding, '+named(g))
@@ -336,6 +363,8 @@ export function connectReview(ctx,r,save){
     trade.hidden=true
     preview(null)
     hero(i)
+    get('.dna-line').innerHTML=lineFor(lens,group,i===answers[lens],ctx.data.demo)
+    if(held)values.forEach((node,k)=>{if(node.classList.contains('over')!==(k===i))valueText(k,k===i)})
     back.hidden=i===answers[lens]
     names.forEach((b,k)=>{b.classList.toggle('now',k===i);b.setAttribute('aria-pressed',String(k===i))})
     values.forEach((b,k)=>b.classList.toggle('now',k===i))
@@ -348,6 +377,8 @@ export function connectReview(ctx,r,save){
     // largest of the side that decides it.
     const proof=(group.value??0)<0?split.down:split.up
     worst.forEach((node,k)=>{node.innerHTML=k<proof.length?'<b class="tone" data-tone="'+tone(proof[k])+'">'+money(proof[k])+'</b>':''})
+    // Opened in 3D: the largest won and lost trade, over its bar at the back of the wall.
+    ;[split.up[0],split.down[0]].forEach((v,k)=>{if(crest[k])crest[k].innerHTML=Number.isFinite(v)&&shade(v)?'<b class="tone" data-tone="'+tone(v)+'">'+money(v)+'</b>':''})
     const n=indices.length
     summary.innerHTML='<span>View</span><b>'+n.toLocaleString('en-US')+'</b><span>'+(n===1?'trade':'trades')+'</span>'+icon('right',16)
     summary.disabled=!n&&group.value===null&&lens!=='costs'

@@ -1,7 +1,7 @@
 import { scrubber } from './scrub.js'
 import { levels } from '../lib/levels.js'
 import { labelLayer } from './journal-labels.js'
-import { LIP, FRONT, FACE, DEEP, BACK, ROW, CHANNEL, SEAT, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, roofOf, baseOf, zeroAt, ROOM } from './journal-layout.js'
+import { LIP, FRONT, FOOT, BACK, ROW, CHANNEL, SEAT, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, litTile, roofOf, baseOf, zeroAt, ROOM } from './journal-layout.js'
 
 // The short plinth serves the hand, upright or on its side.
 export const sideways=size=>size.height<520&&size.width>size.height*1.4
@@ -18,23 +18,25 @@ export function keepOf(layer,targets,unit){
 // page (never inside a frame loop), and the room left for the model.
 export function claims(host,targets,narrow,exploring=false){
   const frame=host.getBoundingClientRect(),box=n=>{const r=n?.getBoundingClientRect();return r&&r.width?{x:r.left-frame.left,y:r.top-frame.top,w:r.width,h:r.height}:null}
-  const readout=box(targets.readout),bar=box(targets.bar),head=box(targets.head),explore=box(targets.explore?.())
+  const readout=box(targets.readout),bar=box(targets.bar),head=box(targets.head)
   const w=frame.width,h=frame.height
-  if(exploring)return {readout:null,bar:null,head:null,explore:null,inset:{top:narrow?118:96,bottom:118,left:narrow?10:40,right:narrow?40:72},keep:[]}
+  // Opened, the headline stays and follows the scrub: the model fits under
+  // it, centred, on a desk as in the hand, and no label goes behind it.
+  if(exploring)return {readout:null,bar:null,head:null,inset:{top:Math.max(narrow?118:96,readout?readout.y+readout.h+14:0),bottom:118,left:narrow?12:40,right:narrow?12:40},keep:[readout]}
   // A landscape phone: the model stands beside the headline, above the bar.
   const aside=sideways({width:w,height:h})
   if(aside){
     const left=readout?readout.x+readout.w+18:w*.4,top=head?head.y+head.h+8:64
-    return {readout,bar,head,explore,aside,inset:{top,bottom:h-(bar?bar.y:h)+10,left,right:16},keep:[readout,bar,head,explore,head&&head.y>8?{x:0,y:0,w,h:head.y-4}:null]}
+    return {readout,bar,head,aside,inset:{top,bottom:h-(bar?bar.y:h)+10,left,right:16},keep:[readout,bar,head,head&&head.y>8?{x:0,y:0,w,h:head.y-4}:null]}
   }
   const top=narrow?(readout?readout.y+readout.h+16:h*.3):(head?head.y+head.h+34:96)
-  // In the hand Explore waits beside the mode switch, so only the bar bounds the model.
-  const low=narrow?(bar?bar.y:h):Math.min(bar?bar.y:h,explore?explore.y:h)
+  // The 3D button is docked in the bar, so the bar alone bounds the model.
+  const low=bar?bar.y:h
   // The scale's levels sit inside the plinth's right end, so both sides keep the same margin.
   const inset=narrow?{top,bottom:h-low+12,left:12,right:12}:{top,bottom:h-low+24,left:Math.max(32,w*.04),right:Math.max(32,w*.04)}
   // The shell's top bar sits over the stage: no label goes under it.
   const shell=head&&head.y>8?{x:0,y:0,w,h:head.y-4}:null
-  return {readout,bar,head,explore,aside,inset,keep:[readout,bar,head,explore,shell]}
+  return {readout,bar,head,aside,inset,keep:[readout,bar,head,shell]}
 }
 
 // The model may rise beside the headline, never behind it. Returns the top of
@@ -93,16 +95,18 @@ export function wire(layer,targets,get){
     out[0]=b.x;out[1]=-(s.pit+LIP/2);out[2]=FRONT
     return true
   }}))
-  // Break-even is named on the face just under its top edge, where no well cuts it.
+  // Break-even is named on the face beside the deepest well, hanging from the
+  // top edge it names: the label's own rule lies on that edge.
   let spot=null,spotKey=null
   if(targets.zero){
-    const item=layer.add(targets.zero,{side:'left',gap:0,space:6,at:out=>{
+    const item=layer.add(targets.zero,{side:()=>spot?.side??'left',gap:0,space:6,at:out=>{
       const s=get()
-      if(!s.data||!s.size||!s.form||!item.w)return false
+      // Opened, the camera turns: a name on the face would land on a bar standing in front of it.
+      if(!s.data||!s.size||!s.form||!item.w||s.open>.02)return false
       const key=s.data.values.join()+'|'+s.size.scale+'|'+s.form.length+'|'+item.w+'|'+(s.px||s.unit)
       if(key!==spotKey){spotKey=key;spot=zeroAt(s.data.values,s.form,s.size,(item.w+4)/(s.px||s.unit))}
       if(!spot)return false
-      out[0]=spot.x;out[1]=spot.above?(item.h/2+6)/(s.px||s.unit):-(s.size.roof??0)-(item.h/2+5)/(s.px||s.unit);out[2]=FRONT
+      out[0]=spot.x;out[1]=spot.above?(item.h/2+6)/(s.px||s.unit):-(item.h/2)/(s.px||s.unit);out[2]=FRONT
       return true
     }})
   }
@@ -119,12 +123,14 @@ export function wire(layer,targets,get){
     }})
   })
   // The largest trades of the side that decides the bucket's sign are named
-  // on their own tiles, each only when its tile is long enough to hold it.
+  // on their own tiles. The largest is always named, its chip centred on its
+  // tile even when wider (in the hand most tiles are); the next ones only
+  // when their own tile holds the chip, so no chip lies over a neighbour's tile.
   ;(targets.worst||[]).forEach((node,k)=>{
     const item=layer.add(node,{side:'centre',at:out=>{
       const s=get(),row=(s.data?.values[s.selected]??0)<0?-1:1
       const t=s.tray&&s.grow>=.98?s.tray.tiles.filter(tile=>tile.row===row)[k]:null
-      if(!t||t.at<0||(t.x1-t.x0)*(s.px||s.unit)<item.w+10)return false
+      if(!t||t.at<0||(t.x1-t.x0)*(s.px||s.unit)<(k?item.w+6:14))return false
       out[0]=(t.x0+t.x1)/2;out[1]=t.y;out[2]=FRONT
       return true
     }})
@@ -138,7 +144,7 @@ export function wire(layer,targets,get){
     const s=get(),b=s.bars[i]
     if(i>=s.n||!b||!s.known(i))return false
     out[0]=b.x
-    if(b.h>=0){out[1]=b.h;out[2]=FACE+b.lift-DEEP/2}else{out[1]=Math.min(b.h,-(s.pockets?.[i]??0)),out[2]=FRONT}
+    if(b.h>=0){out[1]=b.h;out[2]=(FOOT+BACK)/2}else{out[1]=Math.min(b.h,-(s.pockets?.[i]??0)),out[2]=FRONT}
     return true
   }
   const up=i=>(get().bars[i]?.h??0)>=0
@@ -159,6 +165,27 @@ export function wire(layer,targets,get){
   const turns={up:['above',30],corner:['right',6],beside:['right',6],down:['below',28]}
   targets.values.forEach((node,i)=>layer.add(node,{side:()=>up(i)?'above':'below',gap:6,space:6,lead:chosen(i),at:end(i),
     alt:{side:()=>turns[move(i)][0],get gap(){return turns[move(i)][1]},at:second(i)}}))
+  // Opened: the selected bucket's largest won and lost trade, named over its bar at the back of the wall.
+  ;(targets.crest||[]).forEach((node,k)=>{
+    const at=out=>{
+      const s=get(),row=k?-1:1,b=s.open>=.98&&s.field?s.field.bars.find(t=>t.i===s.selected&&t.row===row&&t.k===0&&t.h):null
+      if(!b)return false
+      out[0]=b.x;out[1]=s.size.shelf+b.h;out[2]=b.z
+      return true
+    }
+    layer.add(node,{side:'above',gap:6,at,alt:{side:k?'right':'left',gap:4,at}})
+  })
+  // Opened: the depth's two names at the wall top's left end, apart from the
+  // value scale on the right: the largest trade at the back, the smallest in front.
+  ;(targets.ranks||[]).forEach((node,k)=>{
+    const at=out=>{
+      const s=get(),r=s.ends?.[k]
+      if(!r||!s.field||!s.size||!s.form||!(s.open>=.98))return false
+      out[0]=-side(s.form)+.04;out[1]=s.size.shelf;out[2]=s.field.zOf(r.k)
+      return true
+    }
+    layer.add(node,{side:'left',gap:8,space:4,at,alt:{side:'above',gap:4,at}})
+  })
   // The scale's levels come last: a level gives way to any value near it.
   ;(targets.levels||[]).forEach((node,k)=>layer.add(node,{side:()=>get().marks?.[k]?.side??'left',gap:6,space:6,at:out=>{
     const m=get().marks?.[k]
@@ -176,10 +203,15 @@ export function wire(layer,targets,get){
 // stand in front of is left unnamed. No level is named above the tallest gain.
 export function levelMarks(data,size,form,narrow){
   if(!data||!size||!data.level.up)return []
-  const first=tall(data.values[0],size)
+  const list=slots(data.values.length,form)
+  // In the hand: the first slot, from the left, whose bar and its value stand clear below the level.
+  const open=y=>{
+    const i=data.values.findIndex(v=>tall(v,size)<y-size.room*1.1)
+    return i<0?null:i?list[i].x0+.04:-side(form)+.06
+  }
   return levels(-data.level.down,data.level.up,narrow?3:5)
-    .filter(v=>v>0&&v*size.scale<=size.high+1e-6&&(!narrow||first<v*size.scale-size.room*.5))
-    .map(v=>({v,text:'+'+v.toLocaleString('en-US',{maximumFractionDigits:2}),at:[narrow?-side(form)+.06:side(form)-.06,v*size.scale,BACK],side:narrow?'right':'left'}))
+    .filter(v=>v>0&&v*size.scale<=size.high+1e-6&&(!narrow||open(v*size.scale)!==null))
+    .map(v=>({v,text:'+'+v.toLocaleString('en-US',{maximumFractionDigits:2}),at:[narrow?open(v*size.scale):side(form)-.06,v*size.scale,BACK],side:narrow?'right':'left'}))
 }
 // The faint level lines, behind the gains at the levels the scale names: on a
 // desk each starts just before the first bar that reaches it and runs to the
@@ -248,7 +280,7 @@ export function flatChart(host,targets,handlers){
       body+=rect('dna-col '+kind+(now?' now':'')+(over?' over':''),bar.x-bar.w/2,lo,bar.x+bar.w/2,hi,Math.min(5,bar.w*unit*.1))
     })
     if(state.tray)for(const t of state.tray.tiles){
-      const lit=t.at===state.pinned||(state.hovered&&state.hovered.kind==='t'&&state.hovered.i===t.at)
+      const lit=litTile(t,state.pinned,state.hovered?.kind==='t'?state.hovered.i:-1)
       body+=rect('dna-col tile '+(t.v>0?'gain':t.v<0?'loss':'none')+(lit?' over':'')+(t.at<0?' rest':''),t.x0,t.y-ROW*.42,t.x1,t.y+ROW*.42,Math.min(3,(t.x1-t.x0)*unit/2))
     }
     svg.innerHTML=body
