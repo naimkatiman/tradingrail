@@ -126,7 +126,7 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-note[hidden] { display:none }
 
 /* One bar: the strategy sheet, the spread and the entry delay. */
-.lab-bar { position:absolute; z-index:4; left:50%; bottom:28px; translate:calc(-50% - var(--lab-bar-shift,0px)) 0; display:flex; align-items:center; gap:6px; padding:6px; border-radius:999px;
+.lab-bar { position:absolute; z-index:4; left:50%; bottom:28px; translate:-50% 0; display:flex; align-items:center; gap:6px; padding:6px; border-radius:999px;
   background:#ffffffe6; border:1px solid #fff; -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25); box-shadow:var(--clay-shadow,0 8px 24px #1b2a4a26) }
 .lab-rules { display:flex; align-items:center; gap:9px; min-height:44px; max-width:260px; padding:0 16px 0 12px; border-radius:999px; font-size:14px; font-weight:600; color:#3a4763; white-space:nowrap }
 .lab-rules span { overflow:hidden; text-overflow:ellipsis }

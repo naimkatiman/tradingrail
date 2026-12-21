@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { reader, costLimit, delayLimit, answer, quantize, verdict, rounded, cutLine, against, spokenWhatIf } from '../app/lab-reading.js'
 import { relief, shore, exitOf } from '../app/lab-relief.js'
 import { tickEvery, mapSpec, mapLabels, join, floorLevel, levelsOf, wallLevels } from '../app/lab-labels.js'
@@ -431,6 +432,15 @@ test('the room left is drawn as a path on the surface, through every sample alon
   }
   assert.ok(Math.abs(delay.pts.at(-1)[1]-curved(.6,6,'top')[1])<=4,'the delay path reaches the last tested delay')
   assert.ok(!spec.labels.some(l=>l.key==='span-delay'&&!l.text),'a path with no words has no empty tag')
+  // A drawn path carries what place() reads of it, and nothing it never reads.
+  for(const s of spec.spans)assert.deepEqual(Object.keys(s).sort(),['pts','tone'])
+})
+
+// The defect: the bar still read --lab-bar-shift after terrain.js stopped writing it.
+test('every lab custom property the stage CSS reads is written by the lab\'s code',()=>{
+  const css=readFileSync(new URL('../app/lab-stage.css',import.meta.url),'utf8')
+  const code=['landscape.js','terrain.js','lab-flat.js','lab-labels.js','lab-gesture.js'].map(f=>readFileSync(new URL('../app/'+f,import.meta.url),'utf8')).join('\n')
+  for(const [,name] of css.matchAll(/var\((--lab-[\w-]+)/g))assert.ok(code.includes(name),name+' is read but never set')
 })
 
 // Critics: the block stood a whole level step under its lowest result, a

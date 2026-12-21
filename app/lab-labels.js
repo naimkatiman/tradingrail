@@ -310,7 +310,7 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
     }
     if(pts.length<2)continue
     const p=pts[0],q=pts.at(-1)
-    spans.push({pts,tone:s.tone,open:!s.text})
+    spans.push({pts,tone:s.tone})
     for(let k=1;k<pts.length;k++)lines.push([pts[k-1][0],pts[k-1][1],pts[k][0],pts[k][1]])
     if(!s.text)continue
     const mid=pts[pts.length>>1],off=t=>{const r=pts[Math.round(t*(pts.length-1))];return [r[0]-mid[0],r[1]-mid[1]]}
