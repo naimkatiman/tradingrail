@@ -2,7 +2,6 @@ import { scrubber } from './scrub.js'
 import { axisLayer } from './stage-axes.js'
 import { levels } from '../lib/levels.js'
 import { tagLayer, footprint } from './risk-labels.js'
-import { riskRuler, riskStrata } from './risk-cut.js'
 
 // What both the model and the flat drawing hand to the kit's scrubber: p
 // runs from the first snapshot (0) to the latest (1), one stop per snapshot.
@@ -109,15 +108,15 @@ export function tagItems(t,data,spot,cursor){
 }
 
 const f=v=>Number.isFinite(v)?v.toFixed(1):'0'
-// The depth scale's column, right of the plot: its figures and its bar.
-const SCALE=56
+// The flat band's clay: pale lip, terracotta, then fired deep at the widest gap.
+const STOPS=[['0','#e2beac'],['.5','#c98466'],['1','#9c3f30']]
 const path=pts=>'M'+pts.map(p=>f(p[0])+' '+f(p[1])).join('L')
 // Flat drawing for Lite, for browsers without WebGL and after a lost
 // context: the same band, the same scale, the same chips, the same gestures.
 export function flatVault(host,targets,handlers){
   const svg=host.querySelector('svg'),axes=axisLayer(host),tags=tagLayer(targets.ties)
   const NS='http://www.w3.org/2000/svg'
-  let data=null,selected=-1,hovered=-1,held=false,area=null,room=null,print=[],scaleBox=null
+  let data=null,selected=-1,hovered=-1,held=false,area=null,room=null,print=[]
   const make=(name,cls)=>{const node=document.createElementNS(NS,name);node.setAttribute('class',cls);return node}
   const base=make('g','vault-flat'),line=make('path','vault-cursor'),bead=make('circle','vault-bead now')
   bead.setAttribute('r','5')
@@ -132,7 +131,7 @@ export function flatVault(host,targets,handlers){
     const small=w<700,inset=room.inset,most=6
     const x0=inset.left,x1=Math.max(x0+40,w-inset.right),yTop=inset.top,yLow=Math.max(yTop+60,h-inset.bottom)
     const post=small?62:70,foot=small?30:34
-    const left=x0+post,right=Math.max(left+20,x1-SCALE-6),top=yTop+12,bottom=Math.max(top+20,yLow-foot)
+    const left=x0+post,right=Math.max(left+20,x1-12),top=yTop+12,bottom=Math.max(top+20,yLow-foot)
     const scale=(bottom-top)/Math.max(1e-12,data.top-data.floor)
     area={left,right,top,bottom,scale,x0,x1,yTop,yLow}
     const ref=anchored(data.floor,data.top,most,data.anchor)
@@ -146,34 +145,19 @@ export function flatVault(host,targets,handlers){
       if(y<top-1||y>bottom+1)continue
       body+='<path class="vault-grid" d="M'+f(left)+' '+f(y)+'H'+f(right)+'"/>'
     }
-    // The band in one clay. The model's depth is read here as its ruler: a line
-    // at each step below the balance, wherever the open loss is that deep, and
-    // a scale of the same steps in a free corner of the plot.
+    // The band is fired down its depth, from the lip at the balance to the
+    // deepest red at the widest gap, as the model's inlay is (app/risk-inlay.js).
     const runs=bandRuns(data.hi,data.lo,xAt,v=>yOf(v))
-    let mass='',gains='',widest=0
-    scaleBox=null
+    let widest=1e-9,lip=top,deep=bottom
+    for(const run of runs)for(const p of run)if(run.sign<0&&Math.abs(p[2]-p[1])>widest){widest=Math.abs(p[2]-p[1]);lip=Math.min(p[1],p[2]);deep=Math.max(p[1],p[2])}
+    let mass='',gains=''
     for(const run of runs)for(let k=0;k+1<run.length;k++){
       const a=run[k],b=run[k+1]
       const quad='M'+f(a[0])+' '+f(a[1])+'L'+f(b[0])+' '+f(b[1])+'L'+f(b[0])+' '+f(b[2])+'L'+f(a[0])+' '+f(a[2])+'Z'
       if(run.sign>0)gains+=quad;else mass+=quad
     }
-    for(let i=0;i<data.n;i++)if(Number.isFinite(data.hi[i])&&Number.isFinite(data.lo[i]))widest=Math.max(widest,data.hi[i]-data.lo[i])
-    if(mass)body+='<path class="vault-mass" d="'+mass+'"/>'
+    if(mass)body+='<linearGradient id="vault-fired" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="'+f(lip)+'" y2="'+f(deep)+'">'+STOPS.map(s=>'<stop offset="'+s[0]+'" stop-color="'+s[1]+'"/>').join('')+'</linearGradient><path class="vault-mass" d="'+mass+'"/>'
     if(gains)body+='<path class="vault-mass gain" d="'+gains+'"/>'
-    if(widest>0&&data.depthFormat){
-      const marks=riskRuler(widest,scale,3),fine=riskRuler(widest,scale,5),step=fine.length>1?fine[1].depth:0
-      body+='<path class="vault-strata" d="'+riskStrata(runs,step).map(path).join('')+'"/>'
-      body+=gauge(marks,fine)
-    }
-    // The scale: a bar with a groove per step, its first and last named, in its own column right of the plot,
-    // so no chip or data ever meets it. It hangs from the plot's top: 0 at the top, the full step below.
-    function gauge(marks,fine){
-      const last=marks.at(-1).depth,x=x1-10,y=top
-      scaleBox=[x-SCALE+4,y-8,SCALE,last+16]
-      let out='<path class="vault-gauge" d="M'+f(x)+' '+f(y)+'V'+f(y+last)+fine.map(m=>'M'+f(x-4)+' '+f(y+m.depth)+'h8').join('')+'"/>'
-      const text=(t,ty)=>'<text class="vault-gauge-text" x="'+f(x-8)+'" y="'+f(ty+4.5)+'" text-anchor="end">'+t+'</text>'
-      return out+text(data.depthFormat(0),y)+text(data.depthFormat(marks.at(-1).value),y+last)
-    }
     // Equity is its own thin line everywhere, under the climb back and the balance.
     for(const run of edgeRuns(data.lo,xAt,v=>yOf(v)))body+='<path class="vault-low" d="'+path(run)+'"/>'
     if(e){
@@ -206,7 +190,7 @@ export function flatVault(host,targets,handlers){
     tags.place(tagItems(targets,data,{
       low:i=>at(data.lo,i),high:i=>at(data.hi,i),rim:i=>[xAt(i),area.yTop-4],post:()=>[0,area.top-10,area.left-2,area.yLow-area.top+10],screen:room.frame,
       climb:(u=.5)=>at(data.lo,Math.round(e.trough+((e.recovered??e.end)-e.trough)*u))
-    },cursor),{left:area.left+3,top:area.top-8,right:area.right-3,bottom:area.bottom-3},scaleBox?[...room.avoid,scaleBox]:room.avoid,print)
+    },cursor),{left:area.left+3,top:area.top-8,right:area.right-3,bottom:area.bottom-3},room.avoid,print)
   }
   function hover(i){
     const next=i??-1

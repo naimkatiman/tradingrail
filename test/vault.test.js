@@ -8,7 +8,7 @@ import { bandRuns, edgeRuns, anchored, tagItems, scrubbing } from '../app/risk-f
 import { levels } from '../lib/levels.js'
 import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
 import { tagLayer } from '../app/risk-labels.js'
-import { riskCut, riskFace, riskRules, riskRuler, riskStrata } from '../app/risk-cut.js'
+import { inlay, firing } from '../app/risk-inlay.js'
 import { copyRisk } from '../lib/portfolio.js'
 import { recoveryEpisodes } from '../lib/recovery.js'
 import { example } from '../lib/examples.js'
@@ -74,14 +74,8 @@ test('the time axis labels whole periods from the first snapshot, notches stay u
    const at=list.map(l=>l.i).sort((a,b)=>a-b)
    assert.equal(new Set(at).size,at.length)
  }
- // Inside one month the month is named once, on the earliest label; the others give the day alone.
- for(const list of [axis.labels.narrow,axis.labels.wide]){
-   const order=list.slice().sort((a,b)=>a.i-b.i)
-   assert.equal(order[0].text,'05 Jan')
-   for(const l of order.slice(1))assert.match(l.text,/^\d\d$/,l.text)
- }
- const across=timeAxis(Array.from({length:60},(_,i)=>Date.UTC(2026,0,20)+i*86400000))
- assert.ok(across.labels.narrow.every(l=>/ [A-Z][a-z]{2}$/.test(l.text)),'two months: every label keeps its month')
+ // Every day label carries its month ("12 Jan", never a bare "12"), so a date is read without the first label.
+ for(const list of [axis.labels.narrow,axis.labels.wide])for(const l of list)assert.match(l.text,/^\d\d [A-Z][a-z]{2}$/,l.text)
  // A year of daily snapshots steps up to months.
  const year=Array.from({length:365},(_,i)=>Date.UTC(2025,0,1)+i*86400000)
  const long=timeAxis(year)
@@ -223,94 +217,37 @@ test('a chip stepping out past a line is pulled back inside the panel rather tha
  delete globalThis.document
 })
 
-// The cut's floor at every snapshot column, read back from the geometry: [snapshot, z of the floor].
-const riskFloors=c=>{
- const out=new Map()
- for(let v=0;v<c.position.length/3;v++)if(c.part[v]===1&&Number.isInteger(c.snapshot[v]))out.set(c.snapshot[v],c.position[v*3+2])
- return out
-}
-
-test('the cut into the tablet is as deep at every snapshot as lib/portfolio.js says equity was below balance',()=>{
- const points=example().equity,r=copyRisk(points)
- const scale=.002,k=.6,y=v=>v*scale
- const runs=bandRuns(points.map(p=>p.balance),points.map(p=>p.equity),i=>i*.1,y)
- const c=riskCut(runs,{k})
- const floors=riskFloors(c)
- assert.ok(floors.size>120,'a floor for nearly every snapshot: '+floors.size)
- for(const [i,z] of floors)assert.ok(Math.abs(-z-r.series[i].floating*scale*k)<1e-6,'snapshot '+i+': '+(-z)+' against '+r.series[i].floating*scale*k)
- // The deepest point of the cut is the worst open loss lib/ reports, and the ruler's full depth reaches past it.
- const deepest=[...floors].reduce((a,b)=>b[1]<a[1]?b:a)
- assert.equal(r.series[deepest[0]].floating,r.worstFloat)
- assert.ok(riskRuler(r.worstFloat,scale*k).at(-1).depth>=r.worstFloat*scale*k)
- // Every wall and floor faces out of the cut toward the viewer's side, so one light shades it as a solid.
- for(let v=0;v<c.position.length/3;v++)if(c.part[v]===1)assert.ok(c.normal[v*3+2]>0,'the floor faces the viewer')
-})
-
-test('in Drawdown the same cut is measured from the running peak, at the depth lib/ gives each snapshot',()=>{
- const points=example().equity,r=copyRisk(points)
- const downs=r.series.map(row=>-settled(row.dd)),scale=4,k=.6
- const c=riskCut(bandRuns(downs.map(()=>0),downs,i=>i,v=>v*scale),{k})
- for(const [i,z] of riskFloors(c))assert.ok(Math.abs(-z-settled(r.series[i].dd)*scale*k)<1e-6,'snapshot '+i)
-})
-
-test('a deposit moves the rim and the floor together, so the cut keeps its depth across it',()=>{
- // Balance and equity both step up by 1,250 at snapshot 2; the open loss stays 100.
- const hi=[1000,1000,2250,2250],lo=[900,900,2150,2150]
- const c=riskCut(bandRuns(hi,lo,i=>i,v=>v/1000),{k:1})
- const floors=riskFloors(c)
- assert.deepEqual([...floors.values()].map(z=>Math.round(-z*1000)/1000),[.1,.1,.1,.1])
-})
-
-test('the face of the tablet covers everything but the cut, so no part of the front hides or doubles a value',()=>{
- const hi=[10,10,10,10,10],lo=[10,9,6,9,10]
- const runs=bandRuns(hi,lo,i=>i,v=>v)
- const face=riskFace(runs,{left:-1,right:5,top:12,bottom:2})
- // Area of the face = the rectangle less the band between the two edges (1 + 4 + 1 over unit columns, by trapezoids).
- let area=0
- for(let t=0;t<face.index.length;t+=3){
-  const [a,b,c]=[0,1,2].map(j=>face.index[t+j]*3).map(v=>[face.position[v],face.position[v+1]])
-  area+=Math.abs((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]))/2
+test('the open loss lies on the face at one even height, so the 3D view claims no third value',()=>{
+ const points=example().equity
+ const runs=bandRuns(points.map(p=>p.balance),points.map(p=>p.equity),i=>i*.1,v=>v*.002)
+ let widest=0
+ for(const run of runs)for(const p of run)widest=Math.max(widest,Math.abs(p[2]-p[1]))
+ const b=inlay(runs,widest,{wall:.03,lift:.012})
+ const n=b.position.length/3
+ assert.ok(n>0)
+ // Every vertex stands the same distance off the face: the depth carries nothing a reader must decode.
+ for(let v=0;v<n;v++)assert.ok(Math.abs(b.position[v*3+2]-.042)<1e-9,'vertex '+v+' at '+b.position[v*3+2])
+ // Each column runs from the balance (first row) to equity (last row), so both edges stay true.
+ let base=0
+ for(const run of runs){
+  run.forEach((p,k)=>{
+   assert.ok(Math.abs(b.position[(base+k*b.rows)*3+1]-p[1])<1e-4)
+   assert.ok(Math.abs(b.position[(base+(k*b.rows+b.rows-1))*3+1]-p[2])<1e-4)
+  })
+  base+=run.length*b.rows
  }
- const band=.5+2.5+2.5+.5
- assert.ok(Math.abs(area-(6*10-band))<1e-9,'face area '+area)
- for(let v=0;v<face.position.length/3;v++)assert.equal(face.position[v*3+2],0)
+ // It grows from the balance edge.
+ for(let v=0;v<n;v++)assert.ok(Math.abs(b.rest[v*3+2]-.03)<.002)
 })
 
-test('grid rules are printed on the face only, broken where the cut opens',()=>{
- const runs=bandRuns([10,10,10],[10,6,10],i=>i,v=>v)
- const rules=riskRules(runs,[8,11],-1,3)
- // The level 8 crosses the cut between x .5 and 1.5; the level 11 lies above it and runs whole.
- const at=y=>rules.filter(r=>r[2]===y).map(r=>[r[0],r[1]].map(v=>Math.round(v*1000)/1000))
- assert.deepEqual(at(8),[[-1,.5],[1.5,3]])
- assert.deepEqual(at(11),[[-1,3]])
-})
-
-test('the depth ruler steps in round amounts from the face to past the deepest cut',()=>{
- const marks=riskRuler(1851.12,.01)
- assert.deepEqual(marks.map(m=>m.value),[0,500,1000,1500,2000])
- assert.ok(marks.every(m=>Math.abs(m.depth-m.value*.01)<1e-12))
- assert.deepEqual(riskRuler(.186,10,4).map(m=>m.value),[0,.05,.1,.15,.2])
-})
-
-test('the flat drawing marks each ruler step inside the loss band, where the gap is at least that deep',()=>{
- const loss=[[0,0,10,0],[1,0,30,1],[2,0,10,2]];loss.sign=-1
- const gain=[[3,10,0,3],[4,10,-20,4]];gain.sign=1
- assert.deepEqual(riskStrata([loss,gain],15),[[[.25,15],[1,15],[1.75,15]]])
- // A level the band only touches draws nothing; levels stop at the deepest gap.
- assert.deepEqual(riskStrata([loss],30),[])
- // The same on screen with the money axis pointing up (upper edge has the larger y).
- const up=[[0,30,20,0],[1,30,0,1],[2,30,20,2]];up.sign=-1
- assert.deepEqual(riskStrata([up],15),[[[.25,15],[1,15],[1.75,15]]])
- // Agrees with lib: on the example the 500 line runs only where copyRisk's floating loss is 500 or more.
- const points=example().equity,r=copyRisk(points),scale=.01
- const runs=bandRuns(points.map(p=>p.balance),points.map(p=>p.equity),i=>i,v=>-v*scale)
- const lines=riskStrata(runs,500*scale)
- const deep=r.series.map((row,i)=>row.floating>=500?i:-1).filter(i=>i>=0)
- for(const line of lines)for(const [x] of line){
-  const i=Math.round(x)
-  if(Math.abs(x-i)<1e-9)assert.ok(r.series[i].floating>=500-1e-6,'snapshot '+i)
- }
- assert.ok(deep.length>0&&deep.every(i=>lines.some(line=>line.some(([x])=>Math.abs(x-i)<1e-9))))
+test('the band is fired by how far equity is below balance there: never a white rim, darkest at the worst gap',()=>{
+ // At the widest gap the shade under the balance line is already well into the red, so the boundary stays sharp.
+ assert.ok(firing(1,0)>=.6,'lip at the widest gap: '+firing(1,0))
+ // A sliver stays a pale wash all the way across.
+ assert.ok(firing(.05,1)<.1)
+ // Deeper (more of the widest gap) is never paler, at every place across the band.
+ for(const s of [0,.5,1])for(let t=0;t<1;t+=.1)assert.ok(firing(t+.1,s)>=firing(t,s))
+ assert.equal(firing(1,1),1)
 })
 
 test('every snapshot of a file whose snapshots stand apart on screen can be picked with a pointer',()=>{
@@ -449,6 +386,14 @@ test('the cursor tag reads its own value, signed like the headline, so a hover i
  assert.deepEqual(cursorTag('recovery',{t,balance:10000,equity:8148.88},{dd:.196}),{when:'13 Jan · 16:00',figure:'-19.6%',sign:-1})
  // At the balance the value is a plain zero: no sign, no loss colour.
  assert.deepEqual(cursorTag('balance',{t,balance:10000,equity:10000},{dd:0}),{when:'13 Jan · 16:00',figure:'0.00',sign:0})
+ // A phone reads the value at the cursor too: no width hides it.
+ const css=readFileSync(new URL('../app/vault.css',import.meta.url),'utf8')
+ assert.doesNotMatch(css,/\.vault-cursor-tag b\s*\{\s*display:\s*none/)
+ // To keep the first phone screen inside its words, a phone's tag gives the day and the value; the hour stays in the live headline.
+ const phone=css.slice(css.indexOf('@media screen and (max-width:699px)'))
+ assert.match(phone,/\.vault-cursor-tag \.vault-time\s*\{\s*display:none/)
+ const src=readFileSync(new URL('../app/vault.js',import.meta.url),'utf8')
+ assert.match(src,/<span class="vault-time">/)
 })
 
 test('the stepper names the snapshot it is on, so its arrows plainly step snapshots',()=>{

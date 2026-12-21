@@ -53,9 +53,8 @@ export function timeAxis(times){
     const picked=list.filter((i,j)=>(j+1)%stride===0||list.length<most).filter(i=>i>=near)
     const out=[0,...picked]
     const order=[out[0],...(out.length>1?[out.at(-1)]:[]),...out.slice(1,-1)]
-    // Day labels inside one month name it once, on the earliest label: "05 Jan", "12", "19".
-    const one=p<2&&new Set(out.map(i=>month.format(times[i]))).size===1
-    return order.map(i=>({i,text:one&&i!==out[0]?periods[p].text(times[i]).split(' ')[0]:periods[p].text(times[i])}))
+    // Every label names its month ("12 Jan"), so a date is read without looking back to the first.
+    return order.map(i=>({i,text:periods[p].text(times[i])}))
   }
   const wide=labels(8),narrow=labels(4),major=new Set(wide.map(l=>l.i))
   return {ticks:(lists[fine]||[]).slice(0,60).map(i=>({i,major:major.has(i)})),labels:{wide,narrow}}
@@ -242,7 +241,8 @@ export function connectVault(ctx,r) {
       if(key===dated)return
       dated=key
       const c=cursorTag(mode,points[i],series[i])
-      chips.cursor.innerHTML='<span>'+c.when+'</span><b'+(c.sign<0?' class="down"':c.sign>0?' class="up"':'')+'>'+c.figure+'</b>'
+      const [date,hour]=c.when.split(' · ')
+      chips.cursor.innerHTML='<span>'+date+'</span><span class="vault-time">'+hour+'</span><b'+(c.sign<0?' class="down"':c.sign>0?' class="up"':'')+'>'+c.figure+'</b>'
     },
     quiet:on=>{hushed.scrub=on;speak()},
     clear:()=>scene.clear(),
@@ -287,9 +287,8 @@ export function connectVault(ctx,r) {
     root.classList.toggle('vault-peak',recovery)
     for(const b of modes)b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
     shown={recovery,worst,e}
-    // The cut's ruler counts the gap itself: money below balance, or the share below the peak.
-    const depthFormat=recovery?v=>Math.round(v*1000)/10+'%':v=>whole.format(v)
-    scene.set({n:points.length,hi,lo,values,floor,top,anchor:recovery?0:points[0].balance,format,depthFormat,depthTitle:recovery?'Below peak':'Open loss',
+    // cash: the deposit's step, drawn in cash grey on both lines so it never reads as a gain.
+    scene.set({n:points.length,hi,lo,values,floor,top,anchor:recovery?0:points[0].balance,format,
       ticks:axis.ticks,labels:axis.labels,episode:e?{trough:e.trough,end:e.end,recovered:e.recovered}:null,worst,flow,cash:recovery?null:flow,named:nameAt(values,worst)},regrow)
   }
   // The headline: the selected snapshot, or the hovered one while a pointer rests on the model.
