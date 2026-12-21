@@ -37,9 +37,10 @@ export function signalPanel(ctx,r,parts) {
   // green while the history still makes money and red past its break-even.
   const key=ticks?'slip':'spread',max=ticks?10:20,moved=ticks?slip:spread,name=ticks?'Slippage':'Spread'
   const zone=evenZone(sweep,0,max)
-  const style='--pct:'+moved/max*100+'%'+(zone?';--profit:'+zone.profit+'%;--loss:'+zone.loss+'%':'')
+  // A dark notch spans the break-even band the words state, end to end; none when no sample breaks even.
+  const style='--pct:'+moved/max*100+'%'+(zone?';--profit:'+zone.profit+'%;--loss:'+zone.loss+'%':'')+(zone?.notch?';--from:'+zone.notch[0]+'%;--to:'+zone.notch[1]+'%':'')
   const fine=ticks?'':`<span class="fine"><button type="button" aria-label="Decrease spread by 0.1 bps" data-action="decrease"><i class="sp-pm" aria-hidden="true"></i></button><button type="button" aria-label="Increase spread by 0.1 bps" data-action="increase"><i class="sp-pm plus" aria-hidden="true"></i></button></span>`
-  const handle=`<div class="sp-handle"><div class="slider sp-dial${zone?' zoned':''}">
+  const handle=`<div class="sp-handle"><div class="slider sp-dial${zone?' zoned':''}${zone?.notch?' notched':''}">
       <label for="ctrl-${key}">${name}</label><output for="ctrl-${key}">${moved} bps</output>${fine}
       <input type="range" id="ctrl-${key}" data-field="${key}" data-unit=" bps" style="${style}" min="0" max="${max}" step="0.1" value="${moved}"${even?' aria-describedby="sp-even"':''}>
     </div>${even?`<span class="sp-even" id="sp-even">${even}</span>`:''}</div>`

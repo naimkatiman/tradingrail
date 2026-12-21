@@ -142,11 +142,14 @@ body[data-view=signals] .stage-chip { display:none!important }
 .sp-pm.plus:after { content:""; position:absolute; inset:0; border-radius:1px; background:currentColor; rotate:90deg }
 .sp-handle input[type=range] { grid-area:track; width:100%; height:28px; margin:0; appearance:none; -webkit-appearance:none; background:none; cursor:pointer }
 .sp-handle input[type=range]::-webkit-slider-runnable-track { height:6px; border-radius:3px; background:linear-gradient(to right,#e8962a var(--pct,0%),#d3d9e4 var(--pct,0%)) }
-/* A dark notch marks the break-even on the track. */
-.sp-handle .zoned input[type=range]::-webkit-slider-runnable-track { --even:calc((var(--profit) + var(--loss)) / 2); background:linear-gradient(to right,transparent calc(var(--even) - 1.5px),#131f38 calc(var(--even) - 1.5px) calc(var(--even) + 1.5px),transparent calc(var(--even) + 1.5px)),linear-gradient(to right,#6fb89d var(--profit),#e3889a var(--loss)) }
+/* Green while the history makes money, red past it. A dark notch spans the
+   break-even band the words state, from its first sampled end to its last. */
+.sp-handle .zoned input[type=range]::-webkit-slider-runnable-track { background:linear-gradient(to right,#6fb89d var(--profit),#e3889a var(--loss)) }
+.sp-handle .notched input[type=range]::-webkit-slider-runnable-track { background:linear-gradient(to right,transparent calc(var(--from) - 1.5px),#131f38 calc(var(--from) - 1.5px) calc(var(--to) + 1.5px),transparent calc(var(--to) + 1.5px)),linear-gradient(to right,#6fb89d var(--profit),#e3889a var(--loss)) }
 .sp-handle input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:22px; height:22px; margin-top:-8px; border-radius:50%; background:#fff; border:5px solid #c4680a; box-shadow:0 2px 6px #1b2a4a40 }
 .sp-handle input[type=range]::-moz-range-track { height:6px; border-radius:3px; background:#d3d9e4 }
-.sp-handle .zoned input[type=range]::-moz-range-track { --even:calc((var(--profit) + var(--loss)) / 2); background:linear-gradient(to right,transparent calc(var(--even) - 1.5px),#131f38 calc(var(--even) - 1.5px) calc(var(--even) + 1.5px),transparent calc(var(--even) + 1.5px)),linear-gradient(to right,#6fb89d var(--profit),#e3889a var(--loss)) }
+.sp-handle .zoned input[type=range]::-moz-range-track { background:linear-gradient(to right,#6fb89d var(--profit),#e3889a var(--loss)) }
+.sp-handle .notched input[type=range]::-moz-range-track { background:linear-gradient(to right,transparent calc(var(--from) - 1.5px),#131f38 calc(var(--from) - 1.5px) calc(var(--to) + 1.5px),transparent calc(var(--to) + 1.5px)),linear-gradient(to right,#6fb89d var(--profit),#e3889a var(--loss)) }
 .sp-handle input[type=range]::-moz-range-thumb { width:12px; height:12px; border-radius:50%; background:#fff; border:5px solid #c4680a }
 /* How far that cost can grow before the history stops making money. */
 .sp-even { font-size:13px; line-height:16px; font-weight:560; color:var(--text-2) }
