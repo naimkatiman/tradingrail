@@ -28,7 +28,7 @@ export function signalPanel(ctx,r,parts) {
   // The sentence names the scope (after costs); the line beside the number says how many trades and which test.
   const scope=s.n?(ctx.experiment?(ticks?'With 2× slippage, ':'With 2× spread & slippage, '):'')+s.n+' trades':''
   const result=`<div class="sp-result${tone}">
-      <div class="sp-figure"><strong>${show(value)}</strong><p class="sp-side"><span class="sp-scope">${scope}</span></p></div>
+      <div class="sp-figure"><strong>${show(value)}</strong><p class="sp-side"><span class="sp-scope">${scope}</span><button type="button" class="sp-unit" data-action="units">1R = risk per trade</button></p></div>
       <p class="sp-verdict">${verdict(s,draw)}</p>
       <p class="sp-line">${terms}</p>
     </div>`
@@ -67,8 +67,7 @@ export function signalPanel(ctx,r,parts) {
       <details class="model-more sp-setup" ${ctx.advanced?'open':''}>
         <summary class="sp-summary" aria-controls="sp-costs-sheet">${icon('settings',17)}<b>Costs</b></summary>
         <div class="sp-sheet" id="sp-costs-sheet" role="group" aria-label="Cost assumptions">
-          <p class="sp-sheet-title">Trading costs used for every exit</p>
-          <p class="sp-units"><button type="button" class="sp-unit" data-action="units">1R = risk per trade</button></p>${share?`<p class="sp-share">${share.trim()}</p>`:""}
+          <p class="sp-sheet-title">Trading costs used for every exit</p>${share?`<p class="sp-share">${share.trim()}</p>`:""}
           ${even?`<p class="sp-share sp-even-note">${evenWords(sweep,true)}.${ticks?'':' A wider spread also moves where stops and targets fill, so the result before costs shifts a little.'}</p>`:''}
           ${rest}${trial}
           <p class="helper">Research only, not advice. 1 bp = 0.01%. Prices use the first observation at or after the delay. An explicit signal expiry overrides the holding limit.</p>

@@ -41,7 +41,6 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
 .sp-fee:before { background:#e49a2e }
 .sp-unit { pointer-events:auto; display:inline-flex; align-items:center; min-height:44px; margin-block:-11px; padding:0; border:0; background:none; font-size:13px; font-weight:560; color:#2348d0; text-decoration:underline; text-decoration-color:#2348d055; text-underline-offset:3px }
 .sp-unit:hover { color:#12339e; text-decoration-color:currentColor }
-.sp-units { margin:0 0 6px }
 
 /* A changed assumption: how far the result moved, and the way back. */
 .sp-compare { flex:none; pointer-events:auto; margin-top:clamp(10px,1.6vw,24px) }

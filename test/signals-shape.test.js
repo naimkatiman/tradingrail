@@ -181,6 +181,38 @@ test('date ticks name the first and the last exit first, and never repeat a day'
   assert.equal(dateTicks(Float64Array.from([0,1,2]),2).length,1)
 })
 
+// Round 05 review: on the phone the held exit's '-1.08R stopped' pill sat on the curve over the very point it names.
+test('the held exit tag rises clear of the run under its whole width, never past the roof',async()=>{
+  const {liftOver}=await import('../app/signals-shape.js')
+  const spans=[]
+  // The run's highest point under the tag's span: 250 px (screen y grows downward).
+  const high=(a,b)=>{spans.push([a,b]);return 250}
+  // The tag's bottom (foot less its 10 px stem less the lift) stands 6 px over the run's highest point.
+  assert.equal(liftOver({side:'',lift:0,top:200,shift:0},[200,300],176,high),46)
+  assert.deepEqual(spans.at(-1),[112,288])
+  // Leaning left or right, the span is the card's own.
+  liftOver({side:'sp-left',lift:0,top:200,shift:0},[200,300],176,high)
+  assert.deepEqual(spans.at(-1),[48,224])
+  liftOver({side:'sp-right',lift:0,top:200,shift:6},[200,300],176,high)
+  assert.deepEqual(spans.at(-1),[182,358])
+  // Never above the roof: the foot may rise at most to place.top.
+  assert.equal(liftOver({side:'',lift:0,top:200,shift:0},[200,300],176,()=>150),100)
+  // A foot already held at the roof does not rise; a lift over the cost card is kept.
+  assert.equal(liftOver({side:'',lift:0,top:320,shift:0},[200,300],176,high),0)
+  assert.equal(liftOver({side:'',lift:120,top:100,shift:0},[200,300],176,high),120)
+  // Nothing under the tag reaches it: no lift.
+  assert.equal(liftOver({side:'',lift:0,top:200,shift:0},[200,300],176,()=>400),0)
+})
+
+// Round 05 review: on the phone '11–12' stood alone beside '20 bps' with no unit and no axis name.
+test('the opened 3D names every depth tick with its unit, the break-even band too, on any screen',async()=>{
+  const {depthTicks}=await import('../app/signals-shape.js')
+  assert.deepEqual(depthTicks(20,[11,12],true,true).map(t=>t.text),['20 bps','11–12 bps','0 bps'])
+  assert.deepEqual(depthTicks(20,[11,12],false,true).map(t=>t.text),['20 bps','11–12 bps','0 bps'])
+  // Lite's narrow right end keeps its short names.
+  assert.deepEqual(depthTicks(20,[11,12],true).map(t=>t.text),['20 bps','11–12'])
+})
+
 test('exit group buttons keep their rows when roomy and fan apart, never overlapping, when rows are short', () => {
   // World heights: the top row first, each row's top above its bottom.
   const rows=[{top:0,bottom:-1},{top:-1.2,bottom:-2},{top:-2.2,bottom:-3}]

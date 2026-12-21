@@ -26,12 +26,13 @@ export function dateTicks(t,n,most=4){
 // What the depth axis names, in priority order: the dearest step at the
 // front with the unit, the break-even band between its two sampled ends
 // (band: [last profitable, first losing]), then the cheapest at the back,
-// which a phone leaves to the order of the range. Shared by the 3D depth
-// axis and Lite's right end.
-export function depthTicks(max,band,compact=false){
+// which Lite's phone leaves to the order of the range. Shared by the 3D depth
+// axis and Lite's right end. full: the opened 3D, which names all three, each
+// with its unit, on any screen.
+export function depthTicks(max,band,compact=false,full=false){
   const out=[{v:max,text:max+' bps'}]
-  if(band)out.push({v:(band[0]+band[1])/2,text:band[0]+'–'+band[1]})
-  if(!compact)out.push({v:0,text:'0 bps'})
+  if(band)out.push({v:(band[0]+band[1])/2,text:band[0]+'–'+band[1]+(full?' bps':'')})
+  if(!compact||full)out.push({v:0,text:'0 bps'})
   return out
 }
 
@@ -80,16 +81,30 @@ export function signalModel(points,draw=false,depth=null){
     run=v<0?run+1:0
     streak[i]=Math.max(streak[k],run)
   }
+  // own: the chosen run's scale alone, the one the stand reads at rest (shownDepth).
+  const own=scaleOf(n,lo,hi,5)
   if(depth&&n){lo=Math.min(lo,depth.lo);hi=Math.max(hi,depth.hi)}
   // Ridges either side of zero: finer levels, so the scale ends close to the data on both sides.
-  const marks=n?levels(lo,hi,depth?7:5):[0]
-  const step=marks.length>1?marks[1]-marks[0]:1
-  // The scale runs to the next round level past the data, so the top label
-  // sits on the model and the highest point can be read against it.
-  const top=hi>0?Math.ceil(hi/step-1e-9)*step:0,bottom=lo<0?Math.floor(lo/step+1e-9)*step:0
+  const {top,bottom,step}=depth&&n?scaleOf(n,lo,hi,7):own
   laneLo=Math.min(laneLo,-1);laneHi=Math.max(laneHi,1)
   const kinds=exitKinds(trade,kind,tradeGross)
-  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,depth:n?depth:null,lo,hi,top,bottom,step,laneLo,laneHi,wins,losses,spread,charges,spreadAt,chargesAt,streak}
+  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,depth:n?depth:null,lo,hi,top,bottom,step,own,laneLo,laneHi,wins,losses,spread,charges,spreadAt,chargesAt,streak}
+}
+
+// The scale runs to the next round level past the data, so the top label
+// sits on the model and the highest point can be read against it.
+function scaleOf(n,lo,hi,most){
+  const marks=n?levels(lo,hi,most):[0]
+  const step=marks.length>1?marks[1]-marks[0]:1
+  return {top:hi>0?Math.ceil(hi/step-1e-9)*step:0,bottom:lo<0?Math.floor(lo/step+1e-9)*step:0,step}
+}
+
+// What the 3D stand draws: at rest the chosen run alone on its own scale;
+// opened, every sampled spread in depth on the scale that holds them all.
+export function shownDepth(model,open){
+  const depth=open?model.depth:null
+  const {top,bottom,step}=depth?model:model.own||model
+  return {depth,top,bottom,step}
 }
 
 // Where the run stood at exit i, split the way the cost layer is drawn: the
@@ -294,6 +309,19 @@ export function leanFor(p,foot,knob,small,width,roof=0,left=4){
   // A card that only misses the screen or the levels stays at its point.
   if(clear(fallback))return {side:fallback,lift:0,top:low(fallback),shift}
   return {side:fallback,lift:Math.max(0,Math.min(y(fallback)-handle[2]+4,y(fallback)-low(fallback))),top:low(fallback),shift}
+}
+
+// How far the tag rises over its stem so it never covers the run it reads:
+// its bottom (the foot less the 10 px stem, signals-stage.css) stands 6 px
+// over the highest point of the run under the card's whole width, and the
+// foot rises no higher than place.top (leanFor's roof). place: leanFor's
+// answer; foot: the screen point in CSS px; w: the tag's width (TAG);
+// high(a,b): the run's highest screen y between screen x a and b.
+export function liftOver(place,foot,w,high){
+  const s=place.shift||0
+  const [a,b]=place.side==='sp-left'?[foot[0]-w+24,foot[0]+24]:place.side==='sp-right'?[foot[0]-24+s,foot[0]+w-24+s]:[foot[0]-w/2,foot[0]+w/2]
+  const y=Math.max(foot[1],place.top),need=y-10-(high(a,b)-6)
+  return Math.max(place.lift,Math.min(Math.max(0,y-place.top),Math.max(0,need)))
 }
 
 // The money line of one exit's readout: that trade's own cost, then where

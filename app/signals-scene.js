@@ -1,40 +1,43 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, phone, daylight, materials, corners, blocks, block, ground, SheetMaterial } from './clay-world.js'
 import { signalChart, scrubbing } from './signals-flat.js'
-import { crossings, laneSlots, leanFor, dateTicks, depthTicks, rowButtons, LOSS, GAIN, CARD } from './signals-shape.js'
+import { crossings, laneSlots, leanFor, liftOver, dateTicks, depthTicks, rowButtons, shownDepth, LOSS, GAIN, CARD, TAG } from './signals-shape.js'
 import { recede, colour } from '../lib/legible.js'
 import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BufferGeometry, BufferAttribute, DynamicDrawUsage, Color, DoubleSide } from '../lib/three.js'
 
-// SignalProof as a range of ridges in depth. Each ridge is the running result
-// after costs at one sampled spread (signals-even.js replays it through lib/),
-// from the cheapest at the back to the dearest at the front, so the range
-// steps down toward the viewer and every ridge's edge shows above the one in
-// front of it. A ridge that ends above zero is green, one that ends below it
-// red: where the colour changes is where the history stops making money. The
-// ridge at the chosen spread stands among them, full weight, with its costs
-// as two translucent amber strata on its face (fee and slippage, then
-// spread) up to the result before costs; the spread handle walks it through
-// the depth. A translucent sheet at zero carries the range: gains rise off
-// it, losses hang under it. In front, on its own panel, the trade lane: one
-// row per way a trade closed, every exit a mark that rises for a gain and
-// hangs for a loss from its row's zero, all on one R scale. One exit is
-// selected at a time: a hairline through the chosen ridge and the lane with
-// a dot on each edge, its mark stepped forward with its cost and its plan.
+// SignalProof. At rest, one porcelain stand: on its deck the running result
+// after costs at the chosen spread is a green ridge in front of a wall that
+// carries its value levels, with its costs as two translucent amber strata on
+// its face (fee and slippage, then spread) up to the result before costs.
+// Opened ("All spreads"), the wall gives way to a range of ridges in depth:
+// each is the running result after costs at one sampled spread
+// (signals-even.js replays it through lib/), from the cheapest at the back to
+// the dearest at the front, green when it ends above zero and red below it,
+// so where the colour changes is where the history stops making money. The
+// chosen ridge stands among them and the spread handle walks it through the
+// depth; a translucent sheet at zero carries the range. The depth lives only
+// there: on the first screen the sampled ridges under zero read as "this
+// loses money" beside a profitable headline (Round 05 review).
+// In front, on its own panel, the trade lane: one row per way a trade closed,
+// every exit a mark that rises for a gain and hangs for a loss from its row's
+// zero, all on one R scale. One exit is selected at a time: a hairline
+// through the chosen ridge and the lane with a dot on each edge, its mark
+// stepped forward with its cost and its plan.
 const MOST=480
 const spreadTone=new Color('#f5c063'),feeTone=new Color('#e49a2e'),lipTone=new Color('#b55f08')
 const levelTone=new Color('#c3cad8'),zeroTone=new Color('#56637c')
 const lift=1.14
 
-function sizes(compact,stacked=compact){
-  // World units. A phone gets a taller range, so the whole run fills half the screen.
-  // D: how deep the sampled spreads run, front ridge to back ridge.
-  const L=compact?12:16,rise=compact?12.8:7.4,lane=compact?3.6:2.2,D=compact?5.2:6.2
+function sizes(compact,stacked=compact,deep=false){
+  // World units. A phone gets a taller stand, so the whole run fills half the screen.
+  // D: how deep the sampled spreads run, front ridge to back ridge (opened only).
+  const L=compact?12:16,rise=deep?(compact?12.8:7.4):(compact?12.8:6.4),lane=deep?(compact?3.6:2.2):(compact?4.6:2.5),D=compact?5.2:6.2
   // gut: the left margin, where the value levels print. col: a wide screen's
   // right column, where the cost card and the exit groups stand. Under 1000 px
   // the cost control sits in the bar and the groups in a row under the lane,
-  // so there is no right column.
-  // A phone keeps a narrow right margin for the depth axis' labels.
-  return {compact,stacked,L,rise,lane,D,gap:compact?.62:.5,below:compact||stacked?1.0:.8,gut:compact?1.6:1.25,col:stacked?1.5:5.4,out:.07}
+  // so there is no right column; opened, a phone keeps a narrow one for the
+  // depth axis' names. wall: the resting stand's back wall, behind the ridge.
+  return {compact,stacked,deep,L,rise,lane,D,gap:compact?.62:.5,below:compact||stacked?1.0:.8,gut:compact?(deep?1.6:2.2):1.25,col:stacked?(deep?(compact?3.4:1.5):0):5.4,out:.07,wall:.13}
 }
 
 // A growing list of lit triangles with their own normals and colours. It
@@ -142,11 +145,12 @@ function model(host,targets,handlers){
   const resin=new MeshPhysicalMaterial({vertexColors:true,transparent:true,opacity:.86,roughness:.42,metalness:0,clearcoat:0,
     envMapIntensity:.7,emissive:'#d07a10',emissiveIntensity:.1,depthWrite:false})
   // Zero: a clear sheet the range stands on, so a gain rises off it and a loss hangs under it.
-  const film=new SheetMaterial({color:'#dfe5ef',roughness:.3,metalness:0,transparent:true,opacity:.42,depthWrite:false,side:DoubleSide,envMapIntensity:1,rimColor:'#ffffff',rimStrength:.45})
+  // Thin enough that the ridges' feet meet it as a line, not dissolve into a white haze (Round 05 review).
+  const film=new SheetMaterial({color:'#dfe5ef',roughness:.3,metalness:0,transparent:true,opacity:.24,depthWrite:false,side:DoubleSide,envMapIntensity:1,rimColor:'#ffffff',rimStrength:.45})
   const inlay=new MeshStandardMaterial({color:'#e3e7ef',roughness:.9,metalness:0})
   const capTone=new MeshStandardMaterial({color:'#f0a83a',roughness:.45,metalness:0,emissive:'#d07a10',emissiveIntensity:.12})
   const body=sheet(8000),cost=sheet(8000),edges=sheet(6000),fins=sheet(40000)
-  const set=blocks(fine,2),marks=blocks(rough,MOST),hero=blocks(fine,12),pieces=blocks(rough,8),zeroGeo=blocks(fine,1)
+  const set=blocks(fine,5),marks=blocks(rough,MOST),hero=blocks(fine,12),pieces=blocks(rough,8),zeroGeo=blocks(fine,1)
   const bodyMesh=new Mesh(body.geometry,glazed),costMesh=new Mesh(cost.geometry,resin),edgeMesh=new Mesh(edges.geometry,new MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:0}))
   const finMesh=new Mesh(fins.geometry,range),zeroMesh=new Mesh(zeroGeo,film)
   const setMesh=new Mesh(set,porcelain),markMesh=new Mesh(marks,glazed),heroMesh=new Mesh(hero,glazed),pieceMesh=new Mesh(pieces,line)
@@ -154,13 +158,18 @@ function model(host,targets,handlers){
   const rule=new MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0})
   const panelGeo=blocks(rough,4),panelMesh=new Mesh(panelGeo,inlay),capGeo=blocks(fine,1),capMesh=new Mesh(capGeo,capTone),grid=blocks(rough,12),gridMesh=new Mesh(grid,rule)
   const meshes=[bodyMesh,finMesh,costMesh,edgeMesh,setMesh,markMesh,heroMesh,pieceMesh,panelMesh,capMesh,gridMesh,zeroMesh]
-  // The ridges cast (onto each other and the floor); the lane panel is in the
-  // floor's baked set, so it does not cast twice. The selection, the marks and
-  // the costs never cast: a shadow of them would read as another series.
-  for(const mesh of meshes){mesh.castShadow=mesh===bodyMesh||mesh===finMesh;mesh.receiveShadow=mesh!==zeroMesh;mesh.frustumCulled=false}
+  // Opened, the ridges cast onto each other (build()); the stand is in the
+  // floor's baked set, so it does not cast twice, and it takes no shadow: the
+  // ridge's shadow on the resting wall read as a grey band beside its last
+  // exits. The selection, the marks and the costs never cast: a shadow of
+  // them would read as another series.
+  for(const mesh of meshes){mesh.castShadow=false;mesh.receiveShadow=mesh!==zeroMesh&&mesh!==setMesh;mesh.frustumCulled=false}
   zeroMesh.renderOrder=1;costMesh.renderOrder=2
   let stage=null,d=sizes(false),data=null,flat=false,chart=null,born=0,grown=1,selected=0,push=0,floor=null,slots=[]
   let show={net:null,gross:null,fees:null,trade:null},goal=null,scale={s:1,plate:0,sl:1,rows:[],low:0}
+  // open: the 3D is opened and there are ridges in depth to show. view: what
+  // the stand draws, the depth and the scale (signals-shape.js shownDepth).
+  let open=false,view={depth:null,top:0,bottom:0,step:1}
   // depth: the sampled steps (max: the dearest, at the front), cz the chosen ridge's place, eased.
   let span={max:20,pitch:.31},cz=0,czGoal=0,finKey=''
   const none={hx:0},box={x:0,y:0,z:0,hx:0,hy:0,hz:0,r:1,g:1,b:1}
@@ -174,18 +183,24 @@ function model(host,targets,handlers){
   // Depth: the dearest sampled step at the front (z 0), the cheapest at the back.
   const zOf=v=>-(span.max-v)*span.pitch
   // Thin blades with clear gaps, so each sampled ridge reads as its own.
-  const finHalf=()=>span.pitch*.12,chosenHalf=()=>data?.depth?span.pitch*.3:.25
+  const finHalf=()=>span.pitch*.12,chosenHalf=()=>view.depth?span.pitch*.3:.25
   const zf=()=>cz+chosenHalf(),zb=()=>cz-chosenHalf()
   // The lane panel's face, in front of the front ridge.
-  const front=()=>(data?.depth?span.pitch*.62:.6)
-  const deepest=()=>data?.depth?zOf(0)-finHalf():zb()
+  const front=()=>(view.depth?span.pitch*.62:.6)
+  // The resting stand's wall stands a little behind the ridge, so a level read
+  // off its grid agrees with the ridge's front edge.
+  const wallBack=()=>zb()-.05-d.wall
+  const deepest=()=>view.depth?zOf(0)-finHalf():wallBack()
+  // The resting stand: the wall ends with the run (and room for the last
+  // date under the lane), so the cost card stands beside it, not over it.
+  const side=()=>[-d.L/2-.3-d.gut,d.L/2+(d.compact?.3:.9)]
 
-  // The scale: the range always fills its height from its lowest round level
+  // The scale: the run always fills its height from its lowest round level
   // to its highest. The lane's rows share one R scale and stack under it.
   function measure(m){
     const range=(m.top-m.bottom)||1,s=d.rise/range
-    const sl=d.lane/m.rows.span,top=-d.gap
-    const rows=m.rows.rows.map(r=>({key:r.key,top:top-r.top*sl,zero:top-r.zero*sl,bottom:top-r.bottom*sl}))
+    const sl=d.lane/data.rows.span,top=-d.gap
+    const rows=data.rows.rows.map(r=>({key:r.key,top:top-r.top*sl,zero:top-r.zero*sl,bottom:top-r.bottom*sl}))
     const row={}
     rows.forEach((r,k)=>{row[r.key]=k})
     return {s,plate:-m.bottom*s,sl,rows,row,low:top-d.lane}
@@ -197,6 +212,15 @@ function model(host,targets,handlers){
 
   function build(){
     floor?.release()
+    // At rest only the stand casts, as the floor's baked shadow.
+    bodyMesh.castShadow=finMesh.castShadow=!!view.depth
+    if(!view.depth){
+      // At rest the floor's shadow is baked from the stand: its plinth and its wall.
+      const [x0,x1]=side(),z0=wallBack(),F=front()
+      floor=ground(stage,{boxes:[[x0,base(),z0,x1,0,F],[x0,0,z0,x1,d.rise+.18,z0+d.wall]],level:base()})
+      stage.cover([0,(base()+d.rise)/2,(z0+F)/2],Math.hypot(x1-x0,d.rise-base(),F-z0)/2+.6)
+      return
+    }
     // The floor's shadow is baked from the lane panel and the zero sheet only:
     // live shadows of thin ridges fell on it as a striped smear that read as data.
     const z0=deepest()-.12,z1=front()-.1,p=scale.plate
@@ -247,7 +271,7 @@ function model(host,targets,handlers){
   function hidden(v){return Math.abs(zOf(v)-cz)<chosenHalf()+finHalf()+.01}
   function drawFins(){
     fins.reset()
-    const depth=data.depth
+    const depth=view.depth
     if(!depth){fins.done();finKey='';return}
     const h=finHalf(),p0=scale.plate,count=grown
     // Under zero a sampled ridge is a strap about 7 px deep: the losing ridges read edge behind edge.
@@ -276,12 +300,28 @@ function model(host,targets,handlers){
   }
   function drawSet(){
     const L=d.L,F=front()
-    // The lane panel: a low porcelain board standing on the floor in front of the range.
-    part(set,fine,0,-L/2-.3,base(),F-.1,L/2+.3,-d.gap+.25,F,.05)
-    block(set,fine,1,none,0)
-    // Zero: the clear sheet under the range, as deep as the sampled steps.
-    const z0=deepest()-.12,z1=(data.depth?finHalf():chosenHalf())+.12
-    part(zeroGeo,fine,0,-L/2-.12,scale.plate-.012,Math.min(z0,zb()-.12),L/2+.12,scale.plate+.012,Math.max(z1,zf()+.12),.01)
+    if(view.depth){
+      // The lane panel: a low porcelain board standing on the floor in front of the range.
+      part(set,fine,0,-L/2-.3,base(),F-.1,L/2+.3,-d.gap+.25,F,.05)
+      for(let k=1;k<5;k++)block(set,fine,k,none,0)
+      // Zero: the clear sheet under the range, as deep as the sampled steps.
+      const z0=deepest()-.12,z1=finHalf()+.12
+      part(zeroGeo,fine,0,-L/2-.12,scale.plate-.012,Math.min(z0,zb()-.12),L/2+.12,scale.plate+.012,Math.max(z1,zf()+.12),.01)
+    }else{
+      // At rest the stand: a plinth whose deck is the ridge's floor and whose
+      // face carries the lane, and a wall behind the ridge for its levels.
+      const [x0,x1]=side(),z0=wallBack(),hole=scale.plate>.01
+      part(set,fine,0,x0,base(),z0,x1,0,F,.08)
+      part(set,fine,1,x0,0,z0,x1,d.rise+.18,z0+d.wall,.04)
+      // Zero on a porcelain plate on two posts, when the run has anything
+      // under zero: the losses hang into the open niche beneath it.
+      if(hole){
+        part(set,fine,2,-L/2-.3,scale.plate-.035,z0+d.wall,L/2+.3,scale.plate,zf()+.12,.02)
+        part(set,fine,3,-L/2-.3,0,z0+d.wall,-L/2-.12,scale.plate,zf()+.12,.02)
+        part(set,fine,4,L/2+.12,0,z0+d.wall,L/2+.3,scale.plate,zf()+.12,.02)
+      }else for(let k=2;k<5;k++)block(set,fine,k,none,0)
+      block(zeroGeo,fine,0,none,0)
+    }
     // Lane: one recessed panel per row across the front, each with its zero line.
     const zt=Math.max(.008,stage.pixels(0,-d.gap,F)*.55),pad=Math.max(.06,stage.pixels(0,-d.gap,F)*4)
     for(let k=0;k<4;k++){
@@ -296,7 +336,7 @@ function model(host,targets,handlers){
     // to that plane) each level is one screen row across the whole run.
     // They run from the label to the last exit and no further.
     let k=0
-    for(let v=data.bottom;v<=data.top+1e-9&&k<12;v+=data.step){
+    for(let v=view.bottom;v<=view.top+1e-9&&k<11;v+=view.step){
       const y=yOf(v),h=Math.max(.006,stage.pixels(0,y,zf())*(Math.abs(v)<1e-9?.75:.5))
       part(grid,rough,k++,-L/2-.12,y-h,zf()-.012,L/2,y+h,zf()-.006,.002,Math.abs(v)<1e-9?zeroTone:levelTone)
     }
@@ -306,7 +346,7 @@ function model(host,targets,handlers){
     // notch on the spread track. Nothing between the samples is singled out.
     // Only a short mark at the sheet's right edge, where its label stands:
     // across the whole width it read as a second zero line.
-    const band=data.depth?.band
+    const band=view.depth?.band
     if(band){
       const a=zOf(band[0])+finHalf(),b=zOf(band[1])-finHalf()
       part(grid,rough,11,L/2-.45,scale.plate+.012,Math.min(a,b),L/2+.12,scale.plate+.03,Math.max(a,b),.004,zeroTone)
@@ -389,7 +429,7 @@ function model(host,targets,handlers){
   }
   const redraw=()=>{dirty.ridge=dirty.fins=dirty.set=dirty.lane=dirty.pick=true}
   // Which sampled ridges the chosen one stands in for, as a key: they are rebuilt only when it changes.
-  const hiddenKey=()=>data?.depth?data.depth.rows.filter(r=>hidden(r.cost)).map(r=>r.cost).join():''
+  const hiddenKey=()=>view.depth?view.depth.rows.filter(r=>hidden(r.cost)).map(r=>r.cost).join():''
   function step(dt,time){
     if(!data)return false
     let moving=false
@@ -437,17 +477,25 @@ function model(host,targets,handlers){
     const compact=phone(size)
     const inset=handlers.inset(size,compact,stage?.exploring)
     const stacked=handlers.row(compact)
-    let next=compact===d.compact&&stacked===d.stacked?d:sizes(compact,stacked)
+    // Opening or closing the 3D brings the ridges in depth and their scale, or takes them away.
+    const deep=!!stage?.exploring&&!!data?.depth
+    if(deep!==open&&data){open=deep;view=shownDepth(data,open)}
+    let next=compact===d.compact&&stacked===d.stacked&&deep===d.deep?d:sizes(compact,stacked,deep)
     if(compact&&!stage?.exploring){
+      // A phone's stand takes the shape of the room it has: tall on a tall
+      // screen, lower and wider on a short one, so it always fills the width.
       const w=size.width-inset.left-inset.right,h=size.height-inset.top-inset.bottom
-      const fit=w>40&&h>40?(next.L+.9)*h/w*.9-(next.gap+next.lane+next.below+.3)-next.D*.35:next.rise
+      const fit=w>40&&h>40?(next.L+.9)*h/w*.98-(next.gap+next.lane+next.below+.3):next.rise
       const rise=Math.max(6.4,Math.min(18,fit))
-      // The dates under the lane keep their size: the panel is tall enough to hold them.
-      // The right margin holds the depth's labels ("20 bps") at their pixel width.
-      let col=next.col,unit=1
-      for(let k=0;k<3;k++){unit=Math.max(1,w/(next.L+next.gut+col+.9));col=Math.max(1.5,58/unit)}
-      const below=Math.max(1,30/unit)
-      if(Math.abs(rise-next.rise)>.2||Math.abs(below-next.below)>.05||Math.abs(col-next.col)>.1)next={...next,rise,below,col}
+      if(Math.abs(rise-next.rise)>.2)next={...next,rise}
+    }
+    if(compact&&deep&&size.room){
+      // Opened on a phone, the range takes the height of the room clear of
+      // Close and the bar, not a third of it.
+      const r=size.room,w=size.width-r.left-r.right,h=size.height-r.top-r.bottom
+      const fit=w>40&&h>40?(next.L+next.gut+next.col)*h/w*.85-(next.gap+next.lane+next.below)-next.D*.4:next.rise
+      const rise=Math.max(next.rise,Math.min(22,fit))
+      if(Math.abs(rise-next.rise)>.2)next={...next,rise}
     }
     // The cost card keeps its size in pixels, so the right column is as wide
     // as the card needs at this scale. The dates under the lane keep their size too.
@@ -456,26 +504,28 @@ function model(host,targets,handlers){
       const least=stacked?1:.8
       let col=next.col,below=next.below
       for(let k=0;k<3;k++){
-        const unit=Math.max(1,Math.min(w/(next.L+next.gut+col+.9),h/(next.rise+next.gap+next.lane+below+1.2+next.D*.3)))
-        if(!stacked)col=Math.max(4.5,(CARD.w+54+56)/unit)
+        const unit=Math.max(1,Math.min(w/(next.L+next.gut+col+.9),h/(next.rise+next.gap+next.lane+below+1.2)))
+        if(!stacked)col=Math.max(4.5,(CARD.w+54)/unit+.6)
         below=dated?Math.max(least,44/unit):least
       }
       if(Math.abs(col-next.col)>.15||Math.abs(below-next.below)>.05)next={...next,col,below}
     }
-    if(next!==d){d=next;spanFor(data);cz=czGoal;if(stage&&data){scale=measure(data);build();label(true)}}
+    if(next!==d){d=next;spanFor(data);cz=czGoal;if(stage&&data){scale=measure(view);finKey=hiddenKey();build();label(true)}}
     // A new resting camera changes how many pixels a world unit covers.
     redraw()
     // Opening or closing the 3D changes which levels are named.
     if(stage&&data)label()
-    // Square to the range and a little above it: the ridges step back and up,
-    // and a level read on the chosen ridge stays a horizontal line.
+    // At rest square to the stand and a little above its deck: a turned
+    // camera skewed the plinth and pulled the levels off the lines they name.
+    // Opened, higher, so the ridges in depth step back and up.
+    if(!d.deep)return {azimuth:0,elevation:compact?.13:.15,box:[[side()[0],base(),wallBack()],[side()[1]+d.col,d.rise+.3,front()+.2]],inset}
     return {azimuth:0,elevation:compact?.3:.27,box:[[-d.L/2-d.gut,base(),deepest()],[d.L/2+d.col,d.rise+.3,front()+.05]],inset}
   }
   function spanFor(m){
     const cols=m?.depth?.columns
     const max=cols?.length?cols.at(-1):20
     span={max,pitch:d.D/(max||1)}
-    czGoal=m?.depth?zOf(Math.max(0,Math.min(max,m.chosen??0))):0
+    czGoal=view.depth?zOf(Math.max(0,Math.min(max,m.chosen??0))):0
   }
   function start(){
     stage=createStage(host,{
@@ -550,7 +600,8 @@ function model(host,targets,handlers){
   // The cost card's top-left corner: on the right column, level with the top
   // value line on the chosen ridge, at least 30 px right of the run's last point.
   // With the depth drawn the depth axis' names stand between them: 56 px more.
-  const card=()=>[d.L/2+Math.max(.6,stage.pixels(d.L/2,yOf(data.top),zf())*(data.depth?86:30)),yOf(data.top),zf()]
+  // At rest it stands right of the stand's wall, so it never covers the run.
+  const card=()=>[view.depth?d.L/2+Math.max(.6,stage.pixels(d.L/2,yOf(view.top),zf())*86):side()[1]+Math.max(.3,stage.pixels(side()[1],yOf(view.top),zf())*18),yOf(view.top),zf()]
   // Which way the flag leans, worked out when the selection or the frame
   // changes, never per drawn frame.
   const foot=[0,0],spot=[0,0],edge=[0,0]
@@ -560,34 +611,56 @@ function model(host,targets,handlers){
     if(!at)return
     const small=handlers.small(phone(stage)),knob=!data.draw&&!handlers.docked()&&stage.project(...card(),spot)
     // The value levels stand just left of the range: the flag starts right of them.
-    const levels=stage.project(-d.L/2-.36,yOf(data.top),zf(),edge)
+    const levels=stage.project(-d.L/2-.36,yOf(view.top),zf(),edge)
     const place=leanFor(n>1?(selected-1)/(n-1):.5,at,knob||null,small,stage.width,(a,b)=>handlers.roof(small,a,b),levels?levels[0]+8:4)
+    // The tag rises clear of the run under its whole width, so it never
+    // covers the line it reads (signals-shape.js liftOver).
+    const w=!small?TAG.wide.w:stage.width<360?TAG.narrow.w:TAG.small.w
+    place.lift=liftOver(place,at,w,highest)
     tagTop=place.top
     handlers.lean(place)
   }
   let tagTop=0
+  // The run's highest screen y between screen x a and b: the exits whose
+  // places fall there, at the chosen ridge's face.
+  const ends=[0,0],peak=[0,0]
+  function highest(a,b){
+    const n=data.n,p0=stage.project(x(0),scale.plate,zf(),ends)
+    if(!p0)return Infinity
+    const x0=p0[0],p1=stage.project(x(n),scale.plate,zf(),ends)
+    if(!p1||p1[0]===x0)return Infinity
+    const per=(p1[0]-x0)/n,i0=Math.max(0,Math.floor((Math.min(a,b)-x0)/per)),i1=Math.min(n,Math.ceil((Math.max(a,b)-x0)/per))
+    let top=-Infinity
+    for(let i=i0;i<=i1;i++)top=Math.max(top,show.gross[i],show.net[i])
+    if(top===-Infinity)return Infinity
+    const at=stage.project(x(Math.min(n,Math.max(0,selected))),yOf(Math.max(0,top)),zf(),peak)
+    return at?at[1]:Infinity
+  }
   function label(force){
     if(!data||!axes)return
     // The levels move only when the round scale or the dates do, not on every cost step.
-    const open=!!stage?.exploring
-    const key=[data.n,data.draw,data.bottom,data.top,data.step,data.t[1],data.t[data.n],d.compact,open,data.depth?data.depth.rows.map(r=>r.final.toFixed(2)).join('/'):''].join()
+    const depth=view.depth,small=handlers.small(d.compact)
+    const key=[data.n,data.draw,view.bottom,view.top,view.step,data.t[1],data.t[data.n],d.compact,small,open,depth?depth.rows.map(r=>r.final.toFixed(2)).join('/'):''].join()
     if(!force&&key===labelled)return
     labelled=key
     const R=v=>(v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
     // Printed left of the chosen ridge, at the start of the line each names; they follow it in depth.
-    // Depth: the sampled spreads, beside the zero sheet's right edge, each at its ridge.
-    // Whole spreads stand at their ridge's final height; the break-even span sits on the sheet.
-    const end=v=>{const row=data.depth.rows.find(r=>r.cost===v);return row?yOf(row.final):scale.plate}
-    // Opened, seen from the right, the level lines' far ends reach past the
-    // sheet's edge at zero: the band's name steps out beyond them.
-    const out=v=>d.L/2+(open&&!Number.isInteger(v)?1.4:.15)
-    const steps=data.depth?depthTicks(span.max,data.depth.band,d.compact).map(t=>({at:[out(t.v),Number.isInteger(t.v)?end(t.v):scale.plate,zOf(t.v)],text:t.text})):[]
-    // Every level has its line; with the depth drawn only zero and the two ends
-    // are named, and a phone names zero and the top: the lines below step the same.
-    // Opened, the camera looks from the front right: under zero the left margin
-    // lies over the hanging straps, so only zero and the top are named there.
-    const named=v=>!data.depth||Math.abs(v)<1e-9||Math.abs(v-data.top)<1e-9||!d.compact&&!open&&Math.abs(v-data.bottom)<1e-9
-    const most=data.depth?Math.round((data.top-data.bottom)/data.step)+1:d.compact?4:5
+    // Depth (opened only): the sampled spreads, beside the zero sheet's right
+    // edge, each at its ridge, every name with its unit and the axis titled on
+    // any screen. Whole spreads stand at their ridge's final height; the
+    // break-even span sits on the sheet.
+    const end=v=>{const row=depth.rows.find(r=>r.cost===v);return row?yOf(row.final):scale.plate}
+    // Seen from the right, the level lines' far ends reach past the sheet's
+    // edge at zero: the band's name steps out beyond them.
+    const out=v=>d.L/2+(!Number.isInteger(v)?(d.compact?.9:1.4):.3)
+    const steps=depth?depthTicks(span.max,depth.band,d.compact,true).map(t=>({at:[out(t.v),Number.isInteger(t.v)?end(t.v):scale.plate,zOf(t.v)],text:t.text})):[]
+    // At rest every level is named. Opened, every level keeps its line and
+    // zero and the two ends are named: the lines between step the same.
+    const named=v=>!depth||Math.abs(v)<1e-9||Math.abs(v-view.top)<1e-9||Math.abs(v-view.bottom)<1e-9
+    const most=depth?Math.round((view.top-view.bottom)/view.step)+1:d.compact?4:5
+    // A phone has no room right of the depth names for their title: it stands
+    // over the cheapest one, at the back.
+    const above=()=>{const at=[out(0),end(0),zOf(0)],px=stage.pixels(...at);return [at[0]+px*34,at[1]+px*30,at[2]]}
     // No name stands under or against the cost card, the selected exit's flag
     // or an exit group's button: each is held 4 px wider than it is.
     const avoid=()=>{
@@ -601,11 +674,13 @@ function model(host,targets,handlers){
         return {x:r.left-origin.left-4,y:r.top-origin.top-4,w:r.width+8,h:r.height+8}
       })
     }
-    axes.set({quiet:true,avoid,value:{min:data.bottom,max:data.top,most,side:'left',format:v=>named(v)?R(v):'',at:v=>[-d.L/2-.12,yOf(v),zf()],stop:v=>[-d.L/2,yOf(v),zf()]},
-      ...(steps.length?{depth:{ticks:steps,side:'right',title:d.compact?null:data.depth.axis==='spread'?'Spread':'Slippage'}}:{})})
-    // Printed on the panel under the lane: when the run began and when it ended.
+    axes.set({quiet:true,avoid,value:{min:view.bottom,max:view.top,most,side:'left',format:v=>named(v)?R(v):'',at:v=>[-d.L/2-.12,yOf(v),zf()],stop:v=>[-d.L/2,yOf(v),zf()]},
+      ...(steps.length?{depth:{ticks:steps,side:'right',title:{text:depth.axis==='spread'?'Spread':'Slippage',...(d.compact?{at:above()}:{})}}}:{})})
+    // Printed on the panel under the lane: when the run began, ended, and one
+    // day between. A phone at rest reads the date of an exit in the headline
+    // while a finger holds it, so its narrow face carries no dates.
     const below=scale.low-Math.max(.06,stage.pixels(0,scale.low,front())*7)
-    lanes.set({quiet:true,avoid,along:{side:'below',ticks:dateTicks(data.t,data.n,2).map(({i,text})=>({at:[x(i),below,front()+.012],text}))}})
+    lanes.set({quiet:true,avoid,along:{side:'below',ticks:small&&!open?[]:dateTicks(data.t,data.n,3).map(({i,text})=>({at:[x(i),below,front()+.012],text}))}})
   }
   function fallback(){
     flat=true
@@ -639,12 +714,15 @@ function model(host,targets,handlers){
     set(next){
       if(flat){data=next;chart.set(next);return}
       const first=!data,fresh=first||next.n!==data.n||next.draw!==data.draw
-      const deeper=first||next.depth!==data.depth
+      const was=view.depth
       data=next
-      if(first){const compact=phone(stage.width?stage:{width:host.clientWidth});d=sizes(compact,handlers.row(compact))}
+      open=!!stage.exploring&&!!next.depth
+      view=shownDepth(next,open)
+      const deeper=first||view.depth!==was
+      if(first){const compact=phone(stage.width?stage:{width:host.clientWidth});d=sizes(compact,handlers.row(compact),open)}
       spanFor(next)
-      if(first||!next.depth)cz=czGoal
-      scale=measure(next)
+      if(first||!view.depth||was!==view.depth)cz=czGoal
+      scale=measure(view)
       slots=laneSlots(next.trade,MOST)
       goal={net:next.net,gross:next.gross,fees:next.fees,trade:next.trade}
       if(fresh){

@@ -102,6 +102,30 @@ test('the value scale holds every ridge in depth as well as the chosen one',asyn
   assert.equal(signalModel(points,true,rows).depth,null)
 })
 
+// Round 05 review: three of four critics read the first screen's sampled ridges under zero as "this loses
+// money" beside a +44.75R headline, and the chosen run shrank into the top third of a scale built for them.
+// At rest the stand draws the chosen run alone on its own scale; the ridges in depth and the scale that holds
+// them belong to the opened 3D ("All spreads"), where the depth is the question being asked.
+test('at rest the stand reads the chosen run on its own scale, and only the opened 3D draws the ridges in depth',async()=>{
+  const {depthRows}=await import('../app/signals-even.js')
+  const {signalModel,shownDepth}=await import('../app/signals-shape.js')
+  const {chartData}=await import('../app/charts.js')
+  const ctx={data,view:'signals',chart:'result',controls:{costs:defaults,rule:'import',fraction:.3,riskPct:1}}
+  const r=analyze('signals',data,ctx.controls)
+  const points=chartData(ctx,r).points
+  const rows=depthRows(breakEven(data.market,r.inputs,defaults))
+  const alone=signalModel(points),both=signalModel(points,false,rows)
+  const rest=shownDepth(both,false),open=shownDepth(both,true)
+  assert.equal(rest.depth,null)
+  assert.deepEqual([rest.bottom,rest.top,rest.step],[alone.bottom,alone.top,alone.step])
+  // The sample never goes under zero, so the resting scale starts at zero.
+  assert.equal(rest.bottom,0)
+  assert.equal(open.depth,rows)
+  assert.deepEqual([open.bottom,open.top,open.step],[both.bottom,both.top,both.step])
+  // Without a sweep (or on the drawdown chart) the opened 3D is the resting one.
+  assert.deepEqual(shownDepth(alone,true),shownDepth(alone,false))
+})
+
 test('a long history thins each ridge without moving its ends, its peak, its trough or a zero crossing',async()=>{
   const {thinRidge}=await import('../app/signals-even.js')
   const n=5000,y=new Float64Array(n+1)
