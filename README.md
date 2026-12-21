@@ -1,7 +1,7 @@
 TradingRail
 ===========
 
-[Open TradingRail](https://tradingrail.com/) · [Live quotes](https://tradingrail.com/quotes/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/tradingrail/releases/download/tradingrail-v1.3.1/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
+[Open TradingRail](https://tradingrail.com/) · [TradingRail in 30 seconds](https://naimkatiman.github.io/trading/tradingrail/) · [Live quotes](https://tradingrail.com/quotes/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/tradingrail/releases/download/tradingrail-v1.3.1/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
 
 **See what spread, slippage and your own habits really cost your trading.** Free and open source. It runs in your browser with no sign-up and no broker login, and your files never leave your device.
 
