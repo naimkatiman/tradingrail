@@ -23,6 +23,18 @@ export function dateTicks(t,n,most=4){
   return out
 }
 
+// What the depth axis names, in priority order: the dearest step at the
+// front with the unit, the break-even band between its two sampled ends
+// (band: [last profitable, first losing]), then the cheapest at the back,
+// which a phone leaves to the order of the range. Shared by the 3D depth
+// axis and Lite's right end.
+export function depthTicks(max,band,compact=false){
+  const out=[{v:max,text:max+' bps'}]
+  if(band)out.push({v:(band[0]+band[1])/2,text:band[0]+'–'+band[1]})
+  if(!compact)out.push({v:0,text:'0 bps'})
+  return out
+}
+
 // The numbers behind the SignalProof picture, shared by the 3D model, the
 // flat chart and the readouts so all of them show the same values. Nothing
 // here computes a result: every value is read from the summary series and the
@@ -119,8 +131,17 @@ export function costTerms(gross,spread,charges,net,format){
 // printed (costTerms).
 export function heldReading(model,i,format,rest){
   const at=runAt(model,i)
-  return {i:at.i,net:at.net,...costTerms(at.gross,at.spread,at.charges,at.net,format),
+  return {i:at.i,net:at.net,...costTerms(at.gross,at.spread,at.charges,at.net,format),kinds:kindsAt(model,at.i),
     streak:String(model.streak[at.i]),scope:at.i<model.n?String(rest).replace(/\d+ trades$/,at.i+' of '+model.n+' trades'):String(rest)}
+}
+
+// The exit groups over the first i exits: the same buttons in the same order
+// as the whole history (model.kinds), each with its count and its sum after
+// costs so far. They add up to the run's result at exit i.
+export function kindsAt(model,i){
+  const k=Math.max(0,Math.min(model.n,Math.round(i)||0)),sums=new Map(model.kinds.map(g=>[g.key,{key:g.key,n:0,net:0}]))
+  for(let j=0;j<k;j++){const g=sums.get(model.kind[j]);if(g){g.n++;g.net+=model.trade[j]}}
+  return [...sums.values()]
 }
 
 // The two cost strata over the whole history, summed from the verified rows

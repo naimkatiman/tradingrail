@@ -1,6 +1,6 @@
 import { scrubber } from './scrub.js'
 import { levels } from '../lib/levels.js'
-import { crossings, exitAt, placeOf, leanFor, dateTicks, rowButtons } from './signals-shape.js'
+import { crossings, exitAt, placeOf, leanFor, dateTicks, depthTicks, rowButtons } from './signals-shape.js'
 
 // What both the model and the flat chart hand to the kit's scrubber: p runs
 // from the first scored exit (0) to the last (1), one stop per exit. A press
@@ -42,12 +42,14 @@ export function signalChart(host,targets,handlers){
       // No handle rides the flat drawing, so its right side only needs the lane's levels.
       const inset=handlers.inset({width:w,height:h},w<700,false)
       // A phone keeps 34 px: the last exit's tag leans left on a stem 24 px from its right end and stays off the screen edge.
-      room={w,h,inset:{...inset,right:w<700?Math.max(inset.right,34):Math.min(inset.right,64)}}
+      // With the sampled spreads drawn it keeps room for their names ("20 bps") at the lines' right end.
+      room={w,h,inset:{...inset,right:w<700?Math.max(inset.right,data.depth?56:34):Math.min(inset.right,64)}}
       // The flat drawing centres its group row itself.
       host.parentElement.style.setProperty('--kinds-shift','0px')
     }
     const {w,h,inset}=room,compact=w<700,k=compact?TALL:SHARE,small=handlers.small(compact),row=handlers.row?.(compact)??small
-    const left=inset.left+(compact?34:48),right=w-inset.right-(row?0:214),top=inset.top,bottom=h-inset.bottom-22
+    // Where the group row stands under the lane, the dates take a line above it.
+    const left=inset.left+(compact?40:48),right=w-inset.right-(row?0:214),top=inset.top,bottom=h-inset.bottom-22-(row?16:0)
     if(right-left<20||bottom-top<40){svg.innerHTML='';return}
     const unit=(bottom-top)/(k.rise+k.gap+k.lane),n=data.n
     const ridgeLow=top+k.rise*unit,laneTop=ridgeLow+k.gap*unit,laneLow=laneTop+k.lane*unit
@@ -60,7 +62,7 @@ export function signalChart(host,targets,handlers){
     const x=i=>left+(n?i/n:0)*(right-left),y=v=>zero-v*s,ly=(v,i)=>rowOf(i).zero-v*sl
     area={left,right,top,bottom,zero,laneZero:laneTop+(laneLow-laneTop)/2,x,y,n}
     let body=rect('sp-wall',left-6,top-4,right-left+12,ridgeLow-top+4,10)
-    for(const v of levels(data.bottom,data.top,5))body+='<path class="sp-level'+(v===0?' zero':'')+'" d="M'+f(left-6)+' '+f(y(v))+'H'+f(right+6)+'"/>'+text('sp-axis',left-12,y(v)+4,plain(v))
+    for(const v of levels(data.bottom,data.top,data.depth?7:5))body+='<path class="sp-level'+(v===0?' zero':'')+'" d="M'+f(left-6)+' '+f(y(v))+'H'+f(right+6)+'"/>'+text('sp-axis',left-12,y(v)+4,plain(v))
     // Ridge: after costs, split at zero, then the two cost strata and the lip.
     if(n){
       let up='',down=''
@@ -69,6 +71,23 @@ export function signalChart(host,targets,handlers){
         if(ya+yb>=0)up+=piece;else down+=piece
       }
       body+='<path class="sp-net'+(data.draw?' fall':'')+'" d="'+up+'"/><path class="sp-net loss" d="'+down+'"/>'
+      // The depth, flat: every sampled spread's running result after costs as
+      // one thin line, point for point as signals-even.js replayed it, green
+      // when it ends above zero and red below. A sampled spread equal to the
+      // chosen one is the filled ridge itself. The right end names the
+      // dearest, the break-even band (on zero) and the cheapest.
+      const depth=data.depth
+      if(depth){
+        for(const row of depth.rows){
+          if(row.cost===data.chosen)continue
+          let d=''
+          for(let k=0;k<row.x.length;k++)d+=(k?'L':'M')+f(left+row.x[k]*(right-left))+' '+f(y(row.y[k]))
+          body+='<path class="sp-depth '+row.tone+'" d="'+d+'"/>'
+        }
+        const end=v=>{const row=depth.rows.find(r=>r.cost===v);return row?y(row.final):zero}
+        for(const tick of depthTicks(depth.columns.at(-1),depth.band,compact))
+          body+=text('sp-depth-axis',right+8,(Number.isInteger(tick.v)?end(tick.v):zero)+4,tick.text,'start')
+      }
       if(!data.draw){
         const strip=(lo,hi)=>{
           let d='M'+f(x(0))+' '+f(y(lo[0]))
@@ -92,9 +111,8 @@ export function signalChart(host,targets,handlers){
       body+=rect('sp-mark '+(v>=0?'gain':'loss')+(lit&&data.kind[i]!==lit?' dim':''),x(i+1)-full,Math.min(a,r.zero),full*2,Math.max(1,Math.abs(a-r.zero)),Math.min(full,1.5))
     }
     for(const r of rows)body+='<path class="sp-zero" d="M'+f(left-6)+' '+f(r.zero)+'H'+f(right+6)+'"/>'
-    // When the run began and ended, under the lane. A phone reads the date of
-    // a held exit in the headline, as on the model, so it prints none.
-    const ticks=small?[]:dateTicks(data.t,n,2),placed=[]
+    // When the run began and ended, under the lane, on every screen.
+    const ticks=dateTicks(data.t,n,2),placed=[]
     for(const tick of ticks){
       const cx=x(tick.i),half=tick.text.length*3.4+4
       if(cx-half<2||cx+half>w-2||placed.some(([a,b])=>cx+half>a-6&&cx-half<b+6))continue
@@ -139,7 +157,8 @@ export function signalChart(host,targets,handlers){
     targets.rows?.forEach((node,j)=>{const r=rows[j];put(node,left-24,r?(r.top+r.bottom)/2:0,n>0&&!!r)})
     targets.kinds.forEach((node,j)=>{
       const r=rows[j]
-      if(row)put(node,mid,laneLow+28,n>0&&!!r)
+      // The row stands under the dates.
+      if(row)put(node,mid,laneLow+(placed.length?44:28),n>0&&!!r)
       else put(node,right+12,r?stand[j]:0,n>0&&!!r)
     })
   }

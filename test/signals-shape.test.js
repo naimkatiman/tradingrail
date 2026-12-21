@@ -331,7 +331,7 @@ test('the exit groups row check reads one query list made once, not a new one pe
 })
 
 test('holding the run rewrites every scoped word of the headline, and the whole-history comparison steps aside',async()=>{
-  const {followInto}=await import('../app/signals-stage.js')
+  const {followInto}=await import('../app/signals-hold.js')
   const {heldReading}=await import('../app/signals-shape.js')
   const fake=()=>{
     const nodes={},classes=new Set(['sp-result','gain'])
@@ -353,4 +353,86 @@ test('holding the run rewrites every scoped word of the headline, and the whole-
   // The comparison (netNote, the Down/Up chip) is whole history: hidden while the board follows a finger.
   const {readFileSync}=await import('node:fs')
   assert.match(readFileSync(new URL('../app/signals-stage.css',import.meta.url),'utf8'),/\.sp-following \.sp-compare \{ visibility:hidden \}/)
+})
+
+// Evidence (Round 05 review): while a run was held the exit-group buttons still showed whole-history totals.
+test('a held exit scopes each exit group to the exits so far, and they add up to the held figure',async()=>{
+  const {kindsAt,heldReading}=await import('../app/signals-shape.js')
+  const m=signalModel(chartData(ctx,r).points)
+  // At the last exit the groups are the whole history's.
+  assert.deepEqual(kindsAt(m,m.n).map(g=>[g.key,g.n]),m.kinds.map(g=>[g.key,g.n]))
+  for(const [a,b] of kindsAt(m,m.n).map((g,k)=>[g.net,m.kinds[k].net]))assert.ok(Math.abs(a-b)<1e-9)
+  for(const i of [0,1,43,90]){
+    const groups=kindsAt(m,i)
+    assert.deepEqual(groups.map(g=>g.key),m.kinds.map(g=>g.key),'same buttons, same order at exit '+i)
+    assert.equal(groups.reduce((s,g)=>s+g.n,0),i)
+    assert.ok(Math.abs(groups.reduce((s,g)=>s+g.net,0)-m.net[i])<1e-9,'exit '+i)
+    for(const g of groups){
+      let n=0,net=0
+      for(let k=0;k<i;k++)if(m.kind[k]===g.key){n++;net+=m.trade[k]}
+      assert.equal(g.n,n);assert.ok(Math.abs(g.net-net)<1e-12)
+    }
+  }
+  assert.deepEqual(heldReading(m,43,multiple,'126 trades').kinds,kindsAt(m,43))
+})
+
+// A fake board: the headline's scoped words and the exit-group buttons, as signals-view.js and signals-stage.js write them.
+function board(m){
+  const nodes={},classes=new Set()
+  for(const q of ['.sp-figure strong','.sp-scope','.sp-verdict','.sp-gross b','.sp-spread b','.sp-fee b'])nodes[q]={textContent:'rest '+q}
+  nodes['.sp-scope'].textContent='126 trades'
+  const result={nodes,className:'sp-result gain',classes:new Set(['sp-result','gain']),querySelector:q=>nodes[q]||null,
+    classList:{toggle(c,on){on?result.classes.add(c):result.classes.delete(c)}},
+    get innerHTML(){return JSON.stringify(Object.fromEntries(Object.entries(nodes).map(([k,v])=>[k,v.textContent])))},
+    set innerHTML(html){for(const [k,v] of Object.entries(JSON.parse(html)))nodes[k].textContent=v}}
+  const chips=m.kinds.map(g=>{
+    const b={textContent:multiple(g.net),dataset:{tone:g.net>0?'gain':'loss'}},attrs={'aria-label':'whole '+g.key}
+    return {dataset:{kind:g.key},b,querySelector:q=>q==='b'?b:null,getAttribute:k=>attrs[k],setAttribute:(k,v)=>{attrs[k]=v},attrs}
+  })
+  return {result,chips,classes,classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c)},
+    querySelector:q=>q==='.sp-result'?result:null,querySelectorAll:q=>q==='.sp-kind[data-kind]'?chips:[]}
+}
+
+// Evidence (Round 05 review): no test drove a press through to the held headline, and after release the
+// headline read the whole history while the flag still read the held exit.
+test('a press on the run, a slide and a release read the held exit into the headline and the groups, then the whole history comes back with the flag veiled',async()=>{
+  const {holding}=await import('../app/signals-hold.js')
+  const {scrubbing}=await import('../app/signals-flat.js')
+  const {heldReading,kindsAt}=await import('../app/signals-shape.js')
+  const m=signalModel(chartData(ctx,r).points),b=board(m)
+  let timer=null,veiled=0,current=m.n
+  const hold=holding({board:()=>b,model:()=>m,what:i=>'exit '+i,format:multiple,phone:()=>true,
+    later:(fn,ms)=>{timer={fn,ms};return 1},cancel:()=>{timer=null},released:()=>{veiled++}})
+  // Wired the way signals-stage.js wires its handlers to the scrub.
+  const scrub=scrubbing({current:()=>current,select(i){current=i;hold.move(i)},quiet:on=>hold.quiet(on,current),read:()=>null},()=>m.n,()=>{},()=>null)
+  const rest=JSON.parse(b.result.innerHTML),chipsAtRest=b.chips.map(c=>c.b.textContent)
+  const at=p=>exitAt(p,m.n)
+  scrub.start(.34)
+  const first=heldReading(m,at(.34),multiple,'126 trades')
+  assert.ok(b.classes.has('sp-following'))
+  assert.equal(b.result.nodes['.sp-figure strong'].textContent,first.figure)
+  assert.equal(b.result.nodes['.sp-scope'].textContent,at(.34)+' of 126 trades')
+  assert.deepEqual(b.chips.map(c=>c.b.textContent),kindsAt(m,at(.34)).map(g=>multiple(g.net)))
+  assert.match(b.chips[0].attrs['aria-label'],new RegExp('to exit '+at(.34)))
+  scrub.move(.7)
+  assert.equal(b.result.nodes['.sp-figure strong'].textContent,heldReading(m,at(.7),multiple,'').figure)
+  assert.deepEqual(b.chips.map(c=>c.b.textContent),kindsAt(m,at(.7)).map(g=>multiple(g.net)))
+  scrub.end(.7)
+  // Still held for a moment after the finger lifts, then everything is whole history again.
+  assert.equal(b.result.nodes['.sp-figure strong'].textContent,heldReading(m,at(.7),multiple,'').figure)
+  assert.ok(timer&&timer.ms>=1000)
+  timer.fn()
+  assert.deepEqual(JSON.parse(b.result.innerHTML),rest)
+  assert.deepEqual(b.chips.map(c=>c.b.textContent),chipsAtRest)
+  assert.equal(b.chips[0].attrs['aria-label'],'whole '+m.kinds[0].key)
+  assert.ok(!b.classes.has('sp-following'))
+  assert.equal(veiled,1,'the flag and hairline are veiled with the headline back on the whole history')
+  // A second press before the pause ends keeps holding: no restore in between.
+  scrub.start(.2);scrub.end(.2);scrub.start(.5)
+  assert.equal(timer,null)
+  assert.equal(b.result.nodes['.sp-figure strong'].textContent,heldReading(m,at(.5),multiple,'').figure)
+  // A wide screen does not follow: the reading stands on the hairline.
+  const wide=board(m),still=holding({board:()=>wide,model:()=>m,what:()=>'',format:multiple,phone:()=>false,later:()=>1,cancel:()=>{},released:()=>{}})
+  still.quiet(true,43);still.move(44)
+  assert.equal(wide.result.nodes['.sp-figure strong'].textContent,'rest .sp-figure strong')
 })

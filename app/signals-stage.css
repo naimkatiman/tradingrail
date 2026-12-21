@@ -41,6 +41,7 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
 .sp-fee:before { background:#e49a2e }
 .sp-unit { pointer-events:auto; display:inline-flex; align-items:center; min-height:44px; margin-block:-11px; padding:0; border:0; background:none; font-size:13px; font-weight:560; color:#2348d0; text-decoration:underline; text-decoration-color:#2348d055; text-underline-offset:3px }
 .sp-unit:hover { color:#12339e; text-decoration-color:currentColor }
+.sp-units { margin:0 0 6px }
 
 /* A changed assumption: how far the result moved, and the way back. */
 .sp-compare { flex:none; pointer-events:auto; margin-top:clamp(10px,1.6vw,24px) }
@@ -223,6 +224,12 @@ body[data-view=signals] .stage-chip { display:none!important }
 .sp-axis { font-size:12px; font-weight:620; fill:#3a4763; font-variant-numeric:tabular-nums }
 .sp-net { fill:#4d9c82 }
 .sp-net.loss,.sp-net.fall { fill:#cc4b61 }
+/* The sampled spreads, flat: thin lines over the chosen ridge, green or red by where each ends. */
+.sp-depth { fill:none; stroke-width:1.1; stroke-linejoin:round; stroke-opacity:.6 }
+.sp-depth.gain { stroke:#1f6b52 }
+.sp-depth.loss { stroke:#b23a52 }
+.sp-depth.flat { stroke:#5d6880 }
+.sp-depth-axis { font-size:12px; font-weight:620; fill:#3a4763; font-variant-numeric:tabular-nums }
 .sp-band { fill:#f5c063; fill-opacity:.8 }
 .sp-band.fee { fill:#e49a2e; fill-opacity:.8 }
 .sp-lip { fill:none; stroke:#b55f08; stroke-width:2.2; stroke-linejoin:round }
@@ -327,6 +334,8 @@ body[data-view=signals] .stage-chip { display:none!important }
   .sp-bar .stage-explore { padding:0 14px }
   /* The phone keeps to its word budget: the exit count reads in the headline while a finger holds the run, the break-even in the track's colour and in the Costs sheet. */
   .sp-scope,.sp-even { display:none!important }
+  /* The research line keeps its two facts, modeled fills and the unscored rows; "Research only" moves into the Costs sheet's note. */
+  .sp-research { display:none }
   /* Lite has no Explore: the bar takes the whole row. */
   .sp-flat .sp-bar { right:var(--gutter) }
   /* A phone's tag on the hairline: the trade's result and how it closed. */

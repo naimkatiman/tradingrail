@@ -1,7 +1,7 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, phone, daylight, materials, corners, blocks, block, ground, SheetMaterial } from './clay-world.js'
 import { signalChart, scrubbing } from './signals-flat.js'
-import { crossings, laneSlots, leanFor, dateTicks, rowButtons, LOSS, GAIN, CARD } from './signals-shape.js'
+import { crossings, laneSlots, leanFor, dateTicks, depthTicks, rowButtons, LOSS, GAIN, CARD } from './signals-shape.js'
 import { recede, colour } from '../lib/legible.js'
 import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BufferGeometry, BufferAttribute, DynamicDrawUsage, Color, DoubleSide } from '../lib/three.js'
 
@@ -294,10 +294,12 @@ function model(host,targets,handlers){
     // The break-even band on the zero sheet: the gap between the last sampled
     // ridge that made money and the first that did not, end to end, as the
     // notch on the spread track. Nothing between the samples is singled out.
+    // Only a short mark at the sheet's right edge, where its label stands:
+    // across the whole width it read as a second zero line.
     const band=data.depth?.band
     if(band){
       const a=zOf(band[0])+finHalf(),b=zOf(band[1])-finHalf()
-      part(grid,rough,11,-L/2-.12,scale.plate+.012,Math.min(a,b),L/2+.12,scale.plate+.03,Math.max(a,b),.004,zeroTone)
+      part(grid,rough,11,L/2-.45,scale.plate+.012,Math.min(a,b),L/2+.12,scale.plate+.03,Math.max(a,b),.004,zeroTone)
     }else block(grid,rough,11,none,0)
   }
   // Lane marks: a gain rises, a loss hangs, each in its own row, so how a
@@ -430,8 +432,11 @@ function model(host,targets,handlers){
       const fit=w>40&&h>40?(next.L+.9)*h/w*.9-(next.gap+next.lane+next.below+.3)-next.D*.35:next.rise
       const rise=Math.max(6.4,Math.min(18,fit))
       // The dates under the lane keep their size: the panel is tall enough to hold them.
-      const below=Math.max(1,30/Math.max(1,w/(next.L+next.gut+next.col+.9)))
-      if(Math.abs(rise-next.rise)>.2||Math.abs(below-next.below)>.05)next={...next,rise,below}
+      // The right margin holds the depth's labels ("20 bps") at their pixel width.
+      let col=next.col,unit=1
+      for(let k=0;k<3;k++){unit=Math.max(1,w/(next.L+next.gut+col+.9));col=Math.max(1.5,58/unit)}
+      const below=Math.max(1,30/unit)
+      if(Math.abs(rise-next.rise)>.2||Math.abs(below-next.below)>.05||Math.abs(col-next.col)>.1)next={...next,rise,below,col}
     }
     // The cost card keeps its size in pixels, so the right column is as wide
     // as the card needs at this scale. The dates under the lane keep their size too.
@@ -441,7 +446,7 @@ function model(host,targets,handlers){
       let col=next.col,below=next.below
       for(let k=0;k<3;k++){
         const unit=Math.max(1,Math.min(w/(next.L+next.gut+col+.9),h/(next.rise+next.gap+next.lane+below+1.2+next.D*.3)))
-        if(!stacked)col=Math.max(4.5,(CARD.w+54)/unit)
+        if(!stacked)col=Math.max(4.5,(CARD.w+54+56)/unit)
         below=dated?Math.max(least,44/unit):least
       }
       if(Math.abs(col-next.col)>.15||Math.abs(below-next.below)>.05)next={...next,col,below}
@@ -473,7 +478,7 @@ function model(host,targets,handlers){
       // the ridges part and their right ends step down toward the front, the
       // result at each spread side by side.
       explore:{label:'Explore every spread in 3D',text:'All spreads',dock:handlers.bar?.()||null,lift:true,fill:true,
-        pose:({width})=>width<700?{azimuth:.85,elevation:.55,zoom:.85}:{azimuth:.95,elevation:.6,zoom:.95}},
+        pose:({width})=>width<700?{azimuth:.85,elevation:.55,zoom:1}:{azimuth:.95,elevation:.6,zoom:.95}},
       lost(){fallback()},
       restored(){if(flat)revive()}
     })
@@ -531,7 +536,8 @@ function model(host,targets,handlers){
   let labelled=''
   // The cost card's top-left corner: on the right column, level with the top
   // value line on the chosen ridge, at least 30 px right of the run's last point.
-  const card=()=>[d.L/2+Math.max(.6,stage.pixels(d.L/2,yOf(data.top),zf())*30),yOf(data.top),zf()]
+  // With the depth drawn the depth axis' names stand between them: 56 px more.
+  const card=()=>[d.L/2+Math.max(.6,stage.pixels(d.L/2,yOf(data.top),zf())*(data.depth?86:30)),yOf(data.top),zf()]
   // Which way the flag leans, worked out when the selection or the frame
   // changes, never per drawn frame.
   const foot=[0,0],spot=[0,0],edge=[0,0]
@@ -550,21 +556,26 @@ function model(host,targets,handlers){
   function label(force){
     if(!data||!axes)return
     // The levels move only when the round scale or the dates do, not on every cost step.
-    const key=[data.n,data.draw,data.bottom,data.top,data.step,data.t[1],data.t[data.n],d.compact,!!data.depth].join()
+    const key=[data.n,data.draw,data.bottom,data.top,data.step,data.t[1],data.t[data.n],d.compact,data.depth?data.depth.rows.map(r=>r.final.toFixed(2)).join('/'):''].join()
     if(!force&&key===labelled)return
     labelled=key
     const R=v=>(v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
     // Printed left of the chosen ridge, at the start of the line each names; they follow it in depth.
     // Depth: the sampled spreads, beside the zero sheet's right edge, each at its ridge.
-    const steps=data.depth?depthTicks(span.max,data.depth.band).map(t=>({at:[d.L/2+.15,scale.plate,zOf(t.v)],text:t.text})):[]
-    // Every level has its line; a phone names zero and the two ends only.
-    const named=v=>!d.compact||!data.depth||Math.abs(v)<1e-9||Math.abs(v-data.top)<1e-9||Math.abs(v-data.bottom)<1e-9
+    // Whole spreads stand at their ridge's final height; the break-even span sits on the sheet.
+    const end=v=>{const row=data.depth.rows.find(r=>r.cost===v);return row?yOf(row.final):scale.plate}
+    const steps=data.depth?depthTicks(span.max,data.depth.band,d.compact).map(t=>({at:[d.L/2+.15,Number.isInteger(t.v)?end(t.v):scale.plate,zOf(t.v)],text:t.text})):[]
+    // Every level has its line; with the depth drawn only zero and the two ends
+    // are named, and a phone names zero and the top: the lines below step the same.
+    const named=v=>!data.depth||Math.abs(v)<1e-9||Math.abs(v-data.top)<1e-9||!d.compact&&Math.abs(v-data.bottom)<1e-9
     const most=data.depth?Math.round((data.top-data.bottom)/data.step)+1:d.compact?4:5
-    axes.set({quiet:true,value:{min:data.bottom,max:data.top,most,side:'left',format:v=>named(v)?R(v):'',at:v=>[-d.L/2-.12,yOf(v),cz],stop:v=>[-d.L/2,yOf(v),cz]},
-      ...(steps.length?{depth:{ticks:steps,side:'right',title:data.depth.axis==='spread'?'Spread':'Slippage'}}:{})})
-    // Printed on the panel under the lane: when the run began, ended, and one day between.
+    // No name stands under the cost card or the selected exit's flag.
+    const avoid=()=>[handlers.docked()?null:targets.knob,selected&&!handlers.veiled?.()?targets.tag:null]
+    axes.set({quiet:true,avoid,value:{min:data.bottom,max:data.top,most,side:'left',format:v=>named(v)?R(v):'',at:v=>[-d.L/2-.12,yOf(v),cz],stop:v=>[-d.L/2,yOf(v),cz]},
+      ...(steps.length?{depth:{ticks:steps,side:'right',title:d.compact?null:data.depth.axis==='spread'?'Spread':'Slippage'}}:{})})
+    // Printed on the panel under the lane: when the run began and when it ended.
     const below=scale.low-Math.max(.06,stage.pixels(0,scale.low,front())*7)
-    lanes.set({quiet:true,along:{side:'below',ticks:dateTicks(data.t,data.n,3).map(({i,text})=>({at:[x(i),below,front()+.012],text}))}})
+    lanes.set({quiet:true,along:{side:'below',ticks:dateTicks(data.t,data.n,2).map(({i,text})=>({at:[x(i),below,front()+.012],text}))}})
   }
   function fallback(){
     flat=true
@@ -650,15 +661,6 @@ function model(host,targets,handlers){
   flat=!start()
   if(flat)fallback()
   return api
-}
-
-// What the depth axis names, in priority order: the dearest step at the
-// front with the unit, the cheapest at the back, then the break-even band
-// between its two sampled ends (band: [last profitable, first losing]).
-export function depthTicks(max,band){
-  const out=[{v:max,text:max+' bps'},{v:0,text:'0'}]
-  if(band)out.push({v:(band[0]+band[1])/2,text:band[0]+'–'+band[1]})
-  return out
 }
 
 export function signalScene(host,lite,targets,handlers){
