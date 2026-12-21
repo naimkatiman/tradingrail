@@ -6,6 +6,7 @@ import { analyze } from '../lib/workspace.js'
 import { defaults,settings,verifySignals,result,halfSpread } from '../lib/proof.js'
 import { deskModel,opening,outcomes,resultAxis,stripAt,stripBars,stripTicks,stripNames,floorSummary } from '../app/replay-model.js'
 import { multiple } from '../app/ui.js'
+import { stripHeight } from '../app/replay-flat.js'
 
 const data=example()
 const base={data,view:'replay',controls:{costs:defaults},speed:1,practiceStop:30,practiceReward:1.5,page:0}
@@ -116,6 +117,16 @@ test('the floor is summed up in words for a screen reader, from the same rows',(
   assert.match(text,new RegExp(losses+' behind'))
   assert.match(text,/after costs/)
   assert.equal(floorSummary(rows.map(()=>null),'If bought here'),'')
+})
+
+test('the strip takes about an eighth of a short board and never crowds the candles out',()=>{
+  // An upright 390 x 844 phone and a 320 x 640 one, a desktop and a phone on its side.
+  assert.equal(stripHeight(true,460),52)
+  assert.equal(stripHeight(true,300),36)
+  assert.equal(stripHeight(true,200),34,'never thinner than its two labels')
+  assert.equal(stripHeight(false,640),64)
+  assert.equal(stripHeight(false,330),40)
+  for(const [small,room] of [[true,300],[true,460],[false,330],[false,640]])assert.ok(stripHeight(small,room)<=room*.12+1)
 })
 
 test('a finished session has no plan and no floor rows',()=>{

@@ -1,7 +1,7 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, phone, daylight, materials, corners, blocks, block, ground, SheetMaterial } from './clay-world.js'
 import { Mesh, BoxGeometry, CylinderGeometry, MeshStandardMaterial, DataTexture, RGBAFormat, RepeatWrapping, LinearFilter } from '../lib/three.js'
-import { flatDesk, scrubbing, frameOf } from './replay-flat.js'
+import { flatDesk, scrubbing, frameOf, stripHeight } from './replay-flat.js'
 import { tagLayer } from './replay-tags.js'
 import { stripAt } from './replay-model.js'
 
@@ -95,7 +95,7 @@ function model(host,targets,handlers){
     // The margins carry the labels: the left one the prices, the bottom one
     // the times, then the strip. All are sized in screen pixels, as the flat
     // chart's are, so no label leaves the board.
-    const S=scored()?(narrow?52:64):0
+    const S=scored()?stripHeight(narrow,roomH):0
     let base=.6,label=.9,wide=10,unit=40,strip=0,foot=.6
     for(let pass=0;pass<4;pass++){
       wide=Math.max(4.6,Math.min(24,roomW/roomH*(TOP+LIP+foot)*.97-label-LIP))

@@ -216,7 +216,12 @@ export function deskModel(ctx,r,narrow=false) {
     // A fill already off the desk starts the zones at its left edge.
     const at=points.findIndex(p=>p.t===row.entryAt),from=at>=0?at:row.entryAt<points[0].t?0:-1
     const to=row.state==='time'?candleAt(points,row.at-1):points.findIndex(p=>p.t===seen)
-    if(from>=0&&to>=from)closed={dir:row.dir,planned:row.planned,entry:row.entry,exit:row.exit,stop:row.stop,target:row.target,state:row.state,net:row.net,from,to,cut:at<0,fresh:row.observedCount===r.cursor}
+    // A stop the exit open gapped through: the trade left at a worse price
+    // than the level, and its tag names that price (out) rather than the
+    // stop's. A target filled past its level keeps the level's name.
+    const level=row.state==='stop'||row.state==='target'?row[row.state]:null
+    const gapped=row.state==='stop'&&row.dir*(row.exit-level)<-1e-9
+    if(from>=0&&to>=from)closed={dir:row.dir,planned:row.planned,entry:row.entry,exit:row.exit,stop:row.stop,target:row.target,state:row.state,net:row.net,from,to,cut:at<0,fresh:row.observedCount===r.cursor,gapped,out:level==null?null:gapped?row.exit:level}
   }
   let low=Infinity,high=-Infinity
   for(const p of points){low=Math.min(low,p.l);high=Math.max(high,p.h)}
@@ -231,7 +236,7 @@ export function deskModel(ctx,r,narrow=false) {
   // shows that trade with its own stop and target, and the next order rests
   // until the next step or until its settings are touched on this one.
   const rest=Boolean(closed?.fresh)&&!position&&Boolean(plan)&&ctx.practicePlan!==ctx.practice
-  const range=rest?scale(low,high,[closed.stop,closed.target,closed.entry]):
+  const range=rest?scale(low,high,[closed.stop,closed.target,closed.entry,closed.out]):
     scale(low,high,[plan?.stop,plan?.target,entry],closed?.fresh?[closed.stop,closed.target]:[])
   // Axis ticks are round numbers: they carry only the decimals that tell
   // them apart, so the gutter stays narrow. Prices keep the full format.

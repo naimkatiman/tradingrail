@@ -187,8 +187,9 @@ export function tagLayer(targets){
       [targets.now,m.last.c,!m.rest,'left'],
       [targets.entry,entry,false,'left'],
       // The trade that closed this step, at its own levels, where its box ends.
-      [targets.wasTarget,m.rest&&!m.trial?m.closed?.target:NaN,true,'left'],
-      [targets.wasStop,m.rest&&!m.trial?m.closed?.stop:NaN,true,'left']
+      // A stop the exit gapped through stands at the exit, the price it names.
+      [targets.wasTarget,m.rest&&!m.trial?(m.closed?.state==='target'?m.closed.out:m.closed?.target):NaN,true,'left'],
+      [targets.wasStop,m.rest&&!m.trial?(m.closed?.state==='stop'?m.closed.out:m.closed?.stop):NaN,true,'left']
     ]
     // A tried or closed trade's levels lie on the board, not at the front of the
     // glass, so their tags take the height their rods have on screen.

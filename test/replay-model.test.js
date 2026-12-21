@@ -199,9 +199,13 @@ test('after a gapped fill the level pills measure R in the headline\'s unit',()=
     for(const narrow of [false,true]){
       const html=replay(ctx,r,narrow)
       const pill=kind=>html.match(new RegExp('rp-was-'+kind+'"[^>]*><i></i><span>[^<]*</span><b>[^<]*</b><em[^>]*>([^<]*)</em>'))[1]
-      for(const kind of ['target','stop'])assert.equal(pill(kind),multiple(libR(row.dir,row.planned,row.stop,row.entry,row[kind])),row.state+' '+kind)
+      // A stop the exit open gapped through names where the trade left;
+      // every other pill names its own level.
+      const past=row.state==='stop'&&row.dir*(row.exit-row.stop)<0
+      const at=kind=>kind===row.state&&past?row.exit:row[kind]
+      for(const kind of ['target','stop'])assert.equal(pill(kind),multiple(libR(row.dir,row.planned,row.stop,row.entry,at(kind))),row.state+' '+kind)
       // The level that was hit reads within the trade's costs of the headline.
-      const hit=libR(row.dir,row.planned,row.stop,row.entry,row[row.state])
+      const hit=libR(row.dir,row.planned,row.stop,row.entry,at(row.state))
       assert.ok(Math.abs(hit-row.net)<=row.cost,row.state+': pill '+multiple(hit)+', headline '+multiple(row.net))
     }
   }
@@ -221,6 +225,34 @@ test('after a gapped fill the level pills measure R in the headline\'s unit',()=
     tried++
   }
   assert.ok(tried>0)
+})
+
+test('a stop that gaps through at the exit open names where the trade left, with that R, not the level\'s own -1R',()=>{
+  // Every open 6 under the close before it: a buy's stop is gapped through.
+  const copy=structuredClone(data),bars=copy.market.bars
+  for(let i=1;i<bars.length;i++){const b=bars[i],o=bars[i-1].c-6;b.o=o;b.h=Math.max(b.h,o);b.l=Math.min(b.l,o)}
+  const ctl={...base,data:copy}
+  let s=begin(copy.market),row=null
+  for(let k=0;k<60&&!row;k++){
+    s=advance(s,copy.market,'buy',control)
+    while(s.position)s=advance(s,copy.market,'next',control)
+    const last=s.history.at(-1)
+    if(last.state==='stop'&&last.exit<last.stop-1)row=last
+  }
+  assert.ok(row,'a buy stopped out through a gap')
+  const ctx={...ctl,practice:s},r=analyze('replay',copy,ctx.controls,s)
+  for(const narrow of [false,true]){
+    const html=replay(ctx,r,narrow)
+    const pill=html.match(/rp-was-stop"[^>]*><i><\/i><span>([^<]*)<\/span><b>([^<]*)<\/b><em[^>]*>([^<]*)<\/em>/)
+    assert.ok(pill,'the stop tag is drawn')
+    const m=deskModel(ctx,r,narrow)
+    assert.equal(pill[1],'Stop gapped')
+    assert.equal(pill[2],m.show(row.exit),'the price the trade left at')
+    assert.equal(pill[3],multiple(libR(row.dir,row.planned,row.stop,row.entry,row.exit)))
+    // Its R is within the trade's costs of the headline, as a level that was hit cleanly is.
+    assert.ok(Math.abs(libR(row.dir,row.planned,row.stop,row.entry,row.exit)-row.net)<=row.cost)
+    assert.equal(m.closed.out,row.exit,'the tag stands at the exit, where its words put it')
+  }
 })
 
 test('the first screen names the sample once, says what to do, and shows the sample\'s own levels',()=>{

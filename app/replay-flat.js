@@ -17,6 +17,11 @@ export function frameOf(host,targets,size,compact,exploring=false){
   return {top,bottom,left:side,right:side}
 }
 
+// The strip's height in pixels on a board of the given free height: about
+// an eighth of it, so a short screen keeps most of its height for the
+// candles, within 34 and 52 px on a phone and 64 px elsewhere.
+export const stripHeight=(small,room)=>Math.round(Math.min(small?52:64,Math.max(34,room*.12)))
+
 // What both the board and the flat chart hand to the kit's scrubber: p runs
 // from the oldest candle on the desk (0) to the newest (1), one stop per
 // candle. The axis ends at "now": a scrub inspects history, it never reveals.
@@ -47,7 +52,7 @@ export function flatDesk(host,targets,handlers,live=true){
     const {points,min,max,plan}=model,n=points.length
     const x0=inset.left,x1=w-inset.right,y0=inset.top,y1=h-inset.bottom
     // Under the times, the strip: one bar per revealed close, under its candle.
-    const rows=model.floor?.some(row=>Number.isFinite(row?.net))?model.floor:null,S=rows?(small?52:64):0
+    const rows=model.floor?.some(row=>Number.isFinite(row?.net))?model.floor:null,S=rows?stripHeight(small,y1-y0):0
     const left=x0+labels.gutter(small),right=n0(x1-10),top=y0+10,bottom=Math.max(top+40,y1-34-(S&&S+14))
     const future=Math.max((right-left)*(small?.24:.13),labels.rail(small)),now=right-future
     const start=left+8,end=now-8,pitch=n0(end-start)/Math.max(n,6),half=Math.max(1.25,Math.min(16,pitch*.34)),wick=Math.max(.75,pitch*.05)

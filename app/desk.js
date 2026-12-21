@@ -58,10 +58,12 @@ export function replay(ctx,r,narrow=false) {
   // box ends; the R beside each is its distance from the fill in the
   // headline's unit of risk.
   const was=model.rest?model.closed:null
+  // A stop the exit open gapped through names the price the trade left at,
+  // with that R, so it never reads -1R beside a worse headline.
   const level=(key,label,value)=>{const r=was?levelR(was,value):NaN
     return `<span class="rp-pin rp-level rp-was rp-was-${key}" data-rp="was-${key}"${was?'':' hidden'}>${was?`<i></i><span>${label}</span><b>${show(value)}</b><em class="tone" data-tone="${shape(r)}">${multiple(r)}</em>`:''}</span>`}
-  const wasLevels=level('target',was?.state==='target'?'Target hit':'Target',was?.target)+
-    level('stop',was?.state==='stop'?'Stop hit':'Stop',was?.stop)
+  const hit=(key,name)=>was?.state!==key?[name,was?.[key]]:was.gapped?[name+' gapped',was.out]:[name+' hit',was[key]]
+  const wasLevels=level('target',...hit('target','Target'))+level('stop',...hit('stop','Stop'))
   return `<section class="rp-stage practice-desk${ctx.lite?' rp-plain':''}" data-rpa="stage" data-state="${state}" data-tone="${tone(open?open.net:closed?closed.net:model.change)}">
     <div class="rp-scene" id="desk-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
     <div class="rp-result" data-rp="result">${figure}</div>
