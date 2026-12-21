@@ -116,7 +116,7 @@ export function flatDesk(host,targets,handlers,live=true){
     handlers.hover(next)
   }
   const count=()=>model?model.points.length:1
-  const scrub=live?scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null)),claim:inside,relay:[targets.tag],span:()=>{
+  const scrub=live?scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null)),claim:inside,span:()=>{
     if(!area)return [0,0,host.clientWidth,0]
     const a=area.end-(area.n-.5)*area.pitch,b=area.end-.5*area.pitch
     return [a,area.bottom,b,area.bottom]

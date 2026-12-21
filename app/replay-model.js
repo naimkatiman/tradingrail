@@ -146,6 +146,27 @@ export function trial(ctx,r,model,i){
   return {...base,entry:row.entry,exit:row.exit,net:row.net,to:to<0?model.points.length-1:to,open:false}
 }
 
+// The floor in front of the board: for every revealed close but the newest,
+// what the desk's plan would have scored had it been placed there, in R after
+// costs (trial() above, lib/proof.js's own scoring over revealed candles).
+// The newest close is the live order, so its row is null; a plan that never
+// filled has net null.
+export function outcomes(ctx,r,model){
+  return model.points.map((p,i)=>{
+    const t=trial(ctx,r,model,i)
+    return t?{i,net:t.entry==null?null:t.net,state:t.state,open:t.open,to:t.to}:null
+  })
+}
+// The depth scale of the floor in R: one loss of the planned risk behind
+// zero, the planned target in front, widened only to hold every row.
+export function depthAxis(reward,rows){
+  let lo=-1.25,hi=reward+.25
+  for(const row of rows)if(Number.isFinite(row?.net)){lo=Math.min(lo,row.net-.1);hi=Math.max(hi,row.net+.1)}
+  return {lo,hi,ticks:[{r:-1},{r:0},{r:reward}]}
+}
+// Distance along a floor of depth D for a result of v R: lo at 0, hi at D.
+export const depthAt=(axis,v,D)=>(v-axis.lo)/(axis.hi-axis.lo)*D
+
 // Everything the desk draws, from revealed observations only.
 export function deskModel(ctx,r,narrow=false) {
   const {market}=ctx.data,data=chartData(ctx,r)

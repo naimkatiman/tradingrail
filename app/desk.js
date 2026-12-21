@@ -29,17 +29,25 @@ export function replay(ctx,r,narrow=false) {
   const state=done?'done':signal?'open':closed?'closed':'flat'
   // The headline is what is being practised: the open result, a trade that
   // just closed, or else the price coloured by the last move.
+  // A sample is never a result of the visitor's: the price leads, and the
+  // sample is named in the line under it, with its result after costs.
+  const price=`<p class="rp-figure"><strong class="rp-price">${show(last.c)}</strong><span class="tone" data-tone="${shape(model.change)}">${signed(model.change)}</span></p>`
   const figure=open?`<p class="rp-figure"><strong class="tone" data-tone="${shape(open.net)}">${multiple(open.net)}</strong><span class="rp-side-tag">${signal.dir===1?'Buy':'Sell'} open</span></p>
       <p class="rp-line">Step to see how it ends.</p>`:
-    closed?`<p class="rp-figure"><strong class="tone" data-tone="${shape(closed.net)}">${multiple(closed.net)}</strong><span class="rp-side-tag">${closed.sample?(closed.dir===1?'Sample buy':'Sample sell'):escape(ending(closed))}</span></p>
-      <p class="rp-line">${closed.sample?'<span class="rp-wide">After costs. </span>Your turn: Buy or Sell.':(closed.dir===1?'Buy ':'Sell ')+'<b>'+show(closed.entry)+'</b> → <b>'+show(closed.exit)+'</b>'}</p>`:
-    `<p class="rp-figure"><strong class="rp-price">${show(last.c)}</strong><span class="tone" data-tone="${shape(model.change)}">${signed(model.change)}</span></p>
+    closed?.sample?`${price}
+      <p class="rp-line">${closed.dir===1?'Sample buy':'Sample sell'}, ${escape(ending(closed).toLowerCase())}: <b class="tone" data-tone="${shape(closed.net)}">${multiple(closed.net)}</b> after costs.</p>`:
+    closed?`<p class="rp-figure"><strong class="tone" data-tone="${shape(closed.net)}">${multiple(closed.net)}</strong><span class="rp-side-tag">${escape(ending(closed))}</span></p>
+      <p class="rp-line">${(closed.dir===1?'Buy ':'Sell ')+'<b>'+show(closed.entry)+'</b> → <b>'+show(closed.exit)+'</b>'}</p>`:
+    `${price}
       <p class="rp-line">${done?'Session complete. Every candle is revealed.':'<b>No position.</b> Buy or Sell, then Step.'}</p>`
   const orders=done?`<button type="button" class="rp-go" data-action="restart" id="desk-restart">${icon('reset')}Start again</button>`:
     signal?`<button type="button" class="rp-go" data-action="close-trade" id="desk-close">${icon('close')}Close at next open</button>`:
     `<button type="button" class="rp-buy" id="desk-buy" data-action="buy">${icon('trend')}Buy</button>
       <button type="button" class="rp-sell" id="desk-sell" data-action="sell">${icon('drop')}Sell</button>`
   const {shown,counts,chosen}=windows(r.cursor,ctx.candles,narrow)
+  // On an upright phone the desk moves the speed into the settings sheet
+  // (app/replay-desk.js), so the transport row keeps room for the 3D button.
+  const speed=`<select id="speed" aria-label="Playback speed">${[1,2,5].map(x=>'<option '+(ctx.speed===x?'selected':'')+' value="'+x+'">'+x+'×</option>').join('')}</select>`
   const review=i=>`<button type="button" class="review-link" data-action="review-attempt" data-index="${i}">Review ${icon('right',14)}</button>`
   // Your trades, newest first, then the sample under them at review index -1.
   const sample=sampleOf(ctx,r)
@@ -62,9 +70,10 @@ export function replay(ctx,r,narrow=false) {
   return `<section class="rp-stage practice-desk${ctx.lite?' rp-plain':''}" data-rpa="stage" data-state="${state}" data-tone="${tone(open?open.net:closed?closed.net:model.change)}">
     <div class="rp-scene" id="desk-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
     <div class="rp-result" data-rp="result">${figure}</div>
-    <div class="rp-labels" aria-hidden="true">${pin('rp-tick').repeat(TICKS)}${pin('rp-time').repeat(TIMES)}${pin('rp-tag')}
+    <div class="rp-result rp-reading" aria-hidden="true"><p class="rp-figure"><strong></strong><span class="rp-side-tag"></span></p><p class="rp-line"></p></div>
+    <div class="rp-labels" aria-hidden="true">${pin('rp-tick').repeat(TICKS)}${pin('rp-time').repeat(TIMES)}
       ${pin('rp-level rp-now','<i></i><b></b><small></small>')}${pin('rp-level rp-entry','<i></i><span>Entry</span><b></b>')}
-      ${wasLevels}${pin('rp-level rp-was rp-try rp-try-target')}${pin('rp-level rp-was rp-try rp-try-stop')}${pin('rp-hidden','<b>Hidden</b>')}${pin('rp-hint','<span class="rp-point">Point at a candle to try an entry</span><span class="rp-press">Hold to try entries</span>')}${pin('rp-exit')}<span class="rp-ring"></span></div>
+      ${wasLevels}${pin('rp-level rp-was rp-try rp-try-target')}${pin('rp-level rp-was rp-try rp-try-stop')}${pin('rp-hidden','<b>Hidden</b>')}${pin('rp-exit')}<span class="rp-ring"></span></div>
     ${handle('target','Target',REWARD)}${handle('stop','Stop',STOP)}
     <p class="rp-say" aria-live="polite"></p>
     <div class="rp-bar" role="group" aria-label="Practice controls">
@@ -72,7 +81,7 @@ export function replay(ctx,r,narrow=false) {
       <div class="rp-transport">
         <button type="button" id="desk-play" data-action="play" data-rp="play" aria-pressed="${Boolean(ctx.playing)}" ${done?'disabled':''}>${icon(ctx.playing?'pause':'play')}<span class="rp-label">${ctx.playing?'Pause':'Play'}</span></button>
         <button type="button" id="desk-step" data-action="step" data-rpa="step" ${done?'disabled':''}>${icon('step')}<span class="rp-step"><b>Step</b><span data-rp="progress"><small>${r.cursor.toLocaleString('en-US')}/${market.bars.length.toLocaleString('en-US')}</small><i style="--at:${(100*r.cursor/market.bars.length).toFixed(2)}%"></i></span></span></button>
-        <select id="speed" aria-label="Playback speed">${[1,2,5].map(x=>'<option '+(ctx.speed===x?'selected':'')+' value="'+x+'">'+x+'×</option>').join('')}</select>
+        ${speed}
         <button type="button" class="rp-chip" id="desk-plan" aria-expanded="false" aria-controls="rp-ticket" aria-label="Settings and how this works: stop ${ctx.practiceStop} bps, target ${ctx.practiceReward}R" title="Settings and how this works">
           ${icon('settings',18)}</button>
       </div>
@@ -92,6 +101,7 @@ export function replay(ctx,r,narrow=false) {
         .map(([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join(''):''}</dl>
       <label class="rp-window">Candles shown<select id="desk-window" data-rp="window" ${counts.length<2?'disabled':''}>${counts.map(n=>
         '<option value="'+n+'"'+(n===chosen?' selected':'')+'>Last '+Math.min(shown,n)+'</option>').join('')}</select></label>
+      <label class="rp-window rp-speed">Playback speed</label>
       <button type="button" class="rp-restart" id="desk-reset" data-action="restart">${icon('reset')}Restart session</button>
       <div class="rp-more">
       <p class="desk-terms">${market.step?opts.spread+' bps spread':'Recorded spread'} · ${opts.slip} bps slip per side · ${opts.fee} bps fee · ${opts.minutes} min limit</p>

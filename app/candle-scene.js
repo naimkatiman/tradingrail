@@ -1,16 +1,27 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, phone, daylight, materials, corners, blocks, block, ground, SheetMaterial } from './clay-world.js'
-import { Mesh, BoxGeometry, CylinderGeometry, MeshStandardMaterial, DataTexture, RGBAFormat, RepeatWrapping, LinearFilter } from '../lib/three.js'
+import { Mesh, Group, BoxGeometry, CylinderGeometry, MeshStandardMaterial, DataTexture, RGBAFormat, RepeatWrapping, LinearFilter } from '../lib/three.js'
 import { flatDesk, scrubbing, frameOf } from './replay-flat.js'
 import { tagLayer } from './replay-tags.js'
+import { depthAt } from './replay-model.js'
+import { multiple } from './ui.js'
 
 // The revealed candles stand on a porcelain board, newest at the right. Past
-// "now" the board is covered by a frosted pane: the hidden history. A step
-// slides one candle out from under it. Nothing behind the pane is drawn from
-// data, and the scale and framing come from revealed candles only. The trade
-// is drawn where it lives: the plan over the hidden part, an open position
-// from its fill candle onward, a closed one between its fill and its exit.
-const RISE=6,EDGE=.34,TOP=RISE+EDGE*2,BOARD=.22,LIP=.2,BODY=.2,THIN=.12,PANE=.04,SHELF=.7,SLOTS=56,TICKS=10,TRAY=.08,STUD=BODY+.07,LEVEL=TRAY+.012
+// "now" the board is covered by a block of frosted glass: the hidden history.
+// A step slides one candle out from under it. Nothing behind the glass is
+// drawn from data, and the scale and framing come from revealed candles only.
+// The trade is drawn where it lives: the plan over the hidden part, an open
+// position from its fill candle onward, a closed one between fill and exit.
+//
+// The board leans back by LEAN and the camera looks at it from exactly that
+// height, so its face is square to the view: prices read as on a flat chart.
+// In front of it lies the floor, where depth carries one variable: for every
+// revealed close, the result in R after costs of the desk's plan placed there
+// (outcomes() in replay-model.js). A fin runs toward the viewer for a gain,
+// back toward the board for a loss; rails mark -1R (the stop), 0 and the
+// target. The newest close has no fin: it is the live order.
+const RISE=6,EDGE=.34,TOP=RISE+EDGE*2,BOARD=.22,LIP=.2,BODY=.2,THIN=.12,SHELF=.7,SLOTS=56,TICKS=10,TRAY=.08,STUD=BODY+.07,LEVEL=TRAY+.012
+const LEAN=.3,COS=Math.cos(LEAN),SIN=Math.sin(LEAN),FIN=.13,FRONT=1.45,PLATE=.05
 const hash=t=>((Math.sin(t*.0001+12.9898)*43758.5453)%1+1)%1
 const none={r:0,g:0,b:0,x:0,y:0,z:0,hx:0,hy:0,hz:0}
 
@@ -35,9 +46,9 @@ function model(host,targets,handlers){
   rough||=corners(4)
   fine||=corners(8)
   const labels=tagLayer(targets)
-  let stage=null,set=null,data=null,now=[],goal=[],lay=null,hovered=-1,picked=-1,born=0,held=null,flat=false,chart=null,pitch=.3,framed='',tried=null,aside=false
+  let stage=null,set=null,data=null,now=[],goal=[],lay=null,hovered=-1,picked=-1,born=0,held=null,flat=false,chart=null,pitch=.3,framed='',tried=null,aside=false,axes=null,ticked=''
   const view={min:0,max:1},aim={min:0,max:1},lv={},lg={}
-  const row=blocks(rough,SLOTS*2),marks=blocks(rough,TICKS+6),board=blocks(fine,3)
+  const row=blocks(rough,SLOTS*2),marks=blocks(rough,TICKS+6),board=blocks(fine,3),field=blocks(rough,SLOTS),tray=blocks(fine,1)
   const pane=new BoxGeometry(1,1,1),rod=new CylinderGeometry(1,1,1,14),post=new CylinderGeometry(1,1,1,14)
   rod.rotateZ(Math.PI/2)
   const tint=(color,opacity)=>new SheetMaterial({color,roughness:.75,metalness:0,transparent:true,opacity,depthWrite:false,envMapIntensity:.3,rimColor:'#ffffff',rimStrength:.35})
@@ -64,18 +75,38 @@ function model(host,targets,handlers){
   const latest=new Mesh(rod,glaze),edge=new Mesh(post,glaze),path=new Mesh(rod,new MeshStandardMaterial({color:paint.gain,roughness:.7,metalness:0,transparent:true,opacity:.5}))
   const curtain=new Mesh(pane,veil)
   curtain.renderOrder=2
-  const setPieces=new Mesh(board,porcelain),data3d=new Mesh(row,matte),bits=new Mesh(marks,matte)
-  for(const mesh of [setPieces,data3d,bits]){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
-  bits.castShadow=false
+  const setPieces=new Mesh(board,porcelain),data3d=new Mesh(row,matte),bits=new Mesh(marks,matte),fins=new Mesh(field,matte)
+  // The floor's plate spans exactly the revealed closes and the depth scale,
+  // lo to hi: it takes the fins' shadows, and it ends where the scale ends.
+  const plate=new Mesh(tray,porcelain)
+  plate.receiveShadow=true;plate.frustumCulled=false
+  for(const mesh of [setPieces,data3d,bits,fins]){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
+  // The board casts nothing: a leaning card's shadow on the wall behind it
+  // would be a drop shadow that says nothing.
+  bits.castShadow=setPieces.castShadow=false
   made.push(path.material)
+  // The floor's three rails: the stop's -1R, zero and the target.
+  const rails={stop:new Mesh(rod,solid(paint.deep)),zero:new Mesh(rod,line),target:new Mesh(rod,solid(paint.gain))}
+  made.push(rails.stop.material,rails.target.material)
   const lines=[...Object.values(rods),latest,edge,path]
-  for(const mesh of [...lines,...Object.values(zones),curtain]){mesh.frustumCulled=false;mesh.castShadow=false}
+  for(const mesh of [...lines,...Object.values(zones),curtain,...Object.values(rails)]){mesh.frustumCulled=false;mesh.castShadow=false}
+  // Everything on the board leans back together.
+  const lean=new Group()
+  lean.rotation.x=-LEAN
+  lean.add(setPieces,data3d,bits,...lines,...Object.values(zones),curtain)
   const spot=[0,0]
   const touch=()=>stage?.invalidate()
   const Y=value=>EDGE+(value-view.min)/(view.max-view.min||1)*RISE
   // A level beyond the scale waits on the edge of the well.
   const shelf=value=>Math.max(.06,Math.min(TOP-.06,Y(value)))
   const nowX=()=>lay.wide/2-lay.future
+  // Board coordinates to the world: the board pivots on its foot.
+  const floorY=()=>-(lay?.base??.6)
+  const W=(x,y,z,out=[0,0,0])=>{const dy=y-floorY();out[0]=x;out[1]=floorY()+dy*COS+z*SIN;out[2]=-dy*SIN+z*COS;return out}
+  const P=(x,y,z,o)=>{const w=W(x,y,z);return stage.project(w[0],w[1],w[2],o)}
+  // The floor: z of a result in R.
+  const depth=()=>lay.floor
+  const floorZ=v=>FRONT+depthAt(data.depth,v,depth())
 
   // The board takes the shape of the free part of the canvas, so a phone gets
   // a taller board with fewer candles instead of a shrunken wide one.
@@ -85,39 +116,49 @@ function model(host,targets,handlers){
     const roomW=Math.max(40,size.width-inset.left-inset.right),roomH=Math.max(40,size.height-inset.top-inset.bottom)
     // The margins carry the labels: the left one the prices, the bottom one
     // the times. Both are sized in screen pixels, so no label leaves the board.
-    let base=.6,label=.9,wide=10,unit=40
+    let base=.6,label=.9,wide=10,unit=40,floor=3
     for(let pass=0;pass<4;pass++){
-      wide=Math.max(4.6,Math.min(24,roomW/roomH*(TOP+LIP+base)*.97-label-LIP))
+      // The floor takes about a fifth of the picture's height on screen.
+      floor=(TOP+LIP+base)*(narrow?.26:.22)/SIN
+      const tall=(TOP+LIP+base)+floor*SIN+(FRONT)*SIN
+      wide=Math.max(4.6,Math.min(24,roomW/roomH*tall*.97-label-LIP))
       unit=roomW/(wide+label+LIP)
       label=Math.max(.4,Math.min(1.8,labels.gutter(narrow)/unit))
       base=Math.max(.36,Math.min(1.2,(narrow?30:34)/unit))
     }
-    const future=Math.max(narrow?wide*.24:wide*.13,labels.rail(narrow)/unit)
-    const next={wide,label,base,small:narrow,future,unit,gutter:labels.gutter(narrow),rail:labels.rail(narrow)}
-    if(!lay||['wide','label','base','future'].some(key=>Math.abs(next[key]-lay[key])>.01)||next.small!==lay.small){lay=next;relay()}
-    return {azimuth:0,elevation:.035,box:[[-wide/2-label,-base,-BOARD],[wide/2+LIP,TOP+LIP,SHELF]],inset}
+    const future=Math.max(narrow?wide*.2:wide*.13,labels.rail(narrow)/unit)
+    const next={wide,label,base,small:narrow,future,unit,floor,gutter:labels.gutter(narrow),rail:labels.rail(narrow)}
+    if(!lay||['wide','label','base','future','floor'].some(key=>Math.abs(next[key]-lay[key])>.01)||next.small!==lay.small){lay=next;relay()}
+    // The box around the leaning board and the floor in front of it.
+    const x0=-wide/2-label,x1=wide/2+LIP,top=W(0,TOP+LIP,-BOARD),foot=W(0,-base,SHELF)
+    return {azimuth:0,elevation:LEAN,box:[[x0,-base,top[2]],[x1,top[1],Math.max(foot[2],FRONT+floor)]],inset}
   }
   function relay(){
     if(!stage||!lay)return
     const x0=-lay.wide/2-lay.label,x1=lay.wide/2+LIP
+    // The pivot is the board's foot: the group turns about it.
+    const b=lay.base
+    lean.position.set(0,-b+b*COS,-b*SIN)
     block(board,fine,0,{x:(x0+x1)/2,y:(TOP+LIP-lay.base)/2,z:-BOARD/2,hx:(x1-x0)/2,hy:(TOP+LIP+lay.base)/2,hz:BOARD/2,r:1,g:1,b:1},.17)
     block(board,fine,1,none,0)
     block(board,fine,2,none,0)
     board.getAttribute('position').needsUpdate=true
     const n=nowX(),right=lay.wide/2
-    curtain.scale.set(right-n,TOP,PANE)
-    // A thin frosted sheet at the front: no side face shows past now.
-    curtain.position.set((n+right)/2,TOP/2,SHELF-.08)
+    // A block of frosted glass over the hidden part, as deep as the shelf.
+    curtain.scale.set(right-n,TOP,SHELF)
+    curtain.position.set((n+right)/2,TOP/2,SHELF/2)
     edge.position.set(n,TOP/2,SHELF+.05)
     set?.release()
-    set=ground(stage,{boxes:[[x0,-lay.base,-BOARD,x1,TOP+LIP,0]],depth:.5})
+    set=ground(stage,{boxes:[[-lay.wide/2-.1,-b,FRONT-.1,n+.1,-b+PLATE,FRONT+lay.floor+.1]],level:-b,depth:.5})
+    block(tray,fine,0,{x:(n-lay.wide/2)/2,y:-b+PLATE/2,z:FRONT+lay.floor/2,hx:(n+lay.wide/2)/2+.1,hy:PLATE/2,hz:lay.floor/2+.1,r:1,g:1,b:1},.04)
+    tray.getAttribute('position').needsUpdate=true
     if(data)aims()
   }
   function aims(){
     const n=data.points.length,start=-lay.wide/2+.12,end=nowX()-.1
     pitch=(end-start)/Math.max(n,6)
     flutes.repeat.x=Math.max(1,Math.round((lay.wide/2-nowX())/pitch))
-    goal=data.points.map((p,i)=>({t:p.t,x:end-(n-i-.5)*pitch,o:p.o,h:p.h,l:p.l,c:p.c,lift:i===chosen()?1:0}))
+    goal=data.points.map((p,i)=>({t:p.t,x:end-(n-i-.5)*pitch,o:p.o,h:p.h,l:p.l,c:p.c,lift:i===chosen()?1:0,fin:Number.isFinite(data.floor?.[i]?.net)?data.floor[i].net:0}))
     aim.min=data.min
     aim.max=data.max
     const plan=data.plan,closed=data.closed
@@ -125,6 +166,21 @@ function model(host,targets,handlers){
     Object.assign(lg,{stop:plan?.stop,target:plan?.target,entry:data.entry,last:data.last.c,exit:closed?.exit,was:closed?.entry,wasStop:closed?.stop,wasTarget:closed?.target,
       tryEntry:t?.entry??t?.plan,tryStop:t?.stop,tryTarget:t?.target,tryExit:t?.exit})
     for(const key of Object.keys(lg))if(!Number.isFinite(lv[key])||data.live)lv[key]=lg[key]
+    axis()
+  }
+  // The floor's depth axis: -1R, 0 and the target at the left end of the rails.
+  function axis(){
+    if(!axes||!data?.depth)return
+    const key=data.depth.ticks.map(t=>t.r).join()+'/'+data.depth.lo+'/'+data.depth.hi+'/'+lay.floor+'/'+lay.wide+'/'+data.floorTitle
+    if(key===ticked)return
+    ticked=key
+    // Under the hidden part the floor holds no fin: its scale is read there,
+    // just right of now, beside the ends of the rails.
+    const x=nowX()+.12,y=floorY()
+    // Its name is a caption over the middle of the floor, between the board's
+    // foot and the floor's back rail.
+    axes.set({depth:{ticks:data.depth.ticks.map(t=>({at:[x,y,floorZ(t.r)],text:multiple(t.r)})),side:'right',
+      title:{text:data.floorTitle,at:[(nowX()-lay.wide/2)/2,y,FRONT*.45]}},quiet:true})
   }
   const chosen=()=>hovered>=0?hovered:picked
   // A flat bar of a volume between two prices, from x0 to x1.
@@ -144,19 +200,43 @@ function model(host,targets,handlers){
     mesh.scale.set(x1-x0,radius,radius)
     mesh.position.set((x0+x1)/2,shelf(value),z)
   }
+  // A rail on the floor at the depth of v R, from x0 to x1.
+  function rail(mesh,x0,x1,v,radius){
+    const on=Number.isFinite(v)&&x1>x0&&Boolean(data.depth)
+    mesh.visible=on
+    if(!on)return
+    mesh.scale.set(x1-x0,radius,radius)
+    mesh.position.set((x0+x1)/2,floorY()+PLATE+radius,floorZ(v))
+  }
   function rebuild(){
-    const at=now[0]?stage.pixels(now[0].x,TOP/2,BODY):0
+    const w=W(now[0]?.x??0,TOP/2,BODY),at=now[0]?stage.pixels(w[0],w[1],w[2]):0
     const body=Math.max(pitch*.34,at*1.5),wick=Math.max(pitch*.05,at*.75)
     for(let i=0;i<SLOTS;i++){
       const c=now[i]
       if(!c){block(row,rough,i*2,none,.02);block(row,rough,i*2+1,none,.02);continue}
       const up=c.c>=c.o,base=up?paint.gain:paint.loss,lit=(.95+.08*hash(c.t))*(1+c.lift*.16)
       const top=Y(Math.max(c.o,c.c)),low=Y(Math.min(c.o,c.c)),hy=Math.max((top-low)/2,at*1.2,.02)
-      // A rising candle stands proud of the board; a falling one sits back.
-      const deep=(up?BODY:THIN)+c.lift*.16,grow=c.grow
+      // Every candle stands the same depth proud of the board: depth on the
+      // board says nothing, so it shows nothing.
+      const deep=BODY+c.lift*.12,grow=c.grow
       block(row,rough,i*2,{x:c.x,y:(Y(c.h)+Y(c.l))/2,z:deep/2,hx:wick*grow,hy:Math.max((Y(c.h)-Y(c.l))/2,hy),hz:Math.min(.05,deep/2),r:base.r*.7,g:base.g*.7,b:base.b*.7},.012)
       block(row,rough,i*2+1,{x:c.x,y:(top+low)/2,z:deep/2,hx:body*grow,hy,hz:deep/2,r:base.r*lit,g:base.g*lit,b:base.b*lit},Math.min(.05,body*.3))
     }
+    // The floor: one fin per scored close, from zero to its result.
+    const y0=floorY()
+    for(let i=0;i<SLOTS;i++){
+      const c=now[i],o=data.floor?.[i]
+      if(!c||!o||!Number.isFinite(o.net)||!data.depth){block(field,rough,i,none,.02);continue}
+      const a=floorZ(0),b=floorZ(c.fin),gain=c.fin>=0,base=gain?paint.gain:paint.loss
+      // A plan still open at the last close is lighter: its result can still change.
+      const lit=(o.open?1.28:1)*(1+c.lift*.18),mix=o.open?.35:0
+      const r=Math.min(1,base.r*lit+mix*.3),g=Math.min(1,base.g*lit+mix*.3),bl=Math.min(1,base.b*lit+mix*.3)
+      block(field,rough,i,{x:c.x,y:y0+PLATE+FIN/2*(1+c.lift*.6),z:(a+b)/2,hx:body*c.grow,hy:FIN/2*(1+c.lift*.6),hz:Math.max(.02,Math.abs(b-a)/2),r,g,b:bl},Math.min(.05,body*.4))
+    }
+    const xa=-lay.wide/2,xb=nowX()
+    rail(rails.stop,xa,xb,-1,.018)
+    rail(rails.zero,xa,xb,0,.012)
+    rail(rails.target,xa,xb,data.depth?.ticks.at(-1).r,.018)
     const groove=paint.ground
     for(let k=0;k<TICKS;k++){
       const tick=data.ticks[k],y=tick?Y(tick.v):-1
@@ -204,14 +284,14 @@ function model(host,targets,handlers){
     const draft=Boolean(plan)&&!plan.locked,thick=draft?.018:.026
     // While another plan is tried on a candle, the next order steps back.
     zone.reward.opacity=zone.risk.opacity=(draft?.12:.26)*(tried?.45:1)
-    slab(zones.reward,n,right,base,plan?lv.target:NaN,.03,SHELF-.03)
-    slab(zones.risk,n,right,base,plan?lv.stop:NaN,.03,SHELF-.03)
+    slab(zones.reward,n,right,base,plan?lv.target:NaN,.03,SHELF+.02)
+    slab(zones.risk,n,right,base,plan?lv.stop:NaN,.03,SHELF+.02)
     slab(zones.rewardPast,from,n,base,plan?lv.target:NaN,TRAY)
     slab(zones.riskPast,from,n,base,plan?lv.stop:NaN,TRAY)
-    const rail=(key,x0,value,radius)=>{bar(rods[key],Math.max(x0,n),right,value,radius,SHELF+.01);bar(rods[key+'Past'],x0,n,value,radius,LEVEL)}
-    rail('target',from,plan?lv.target:NaN,thick)
-    rail('stop',from,plan?lv.stop:NaN,thick)
-    rail('entry',fill?fill.x:since?since.x-pitch/2:n,since?lv.entry:NaN,.016)
+    const level=(key,x0,value,radius)=>{bar(rods[key],Math.max(x0,n),right,value,radius,SHELF+.04);bar(rods[key+'Past'],x0,n,value,radius,LEVEL)}
+    level('target',from,plan?lv.target:NaN,thick)
+    level('stop',from,plan?lv.stop:NaN,thick)
+    level('entry',fill?fill.x:since?since.x-pitch/2:n,since?lv.entry:NaN,.016)
     // Its zones stay only for the step that closed it; then the studs remain.
     // The plan tried on an inspected candle takes the same place: its zones
     // from its fill to where it ended, a stud at the fill and one at the exit.
@@ -220,10 +300,10 @@ function model(host,targets,handlers){
     const was=t?null:closed?.fresh?closed:null
     const a=t?(filled?filled.x-pitch/2:now[t.from].x+pitch/2):was?now[was.from].x-pitch/2:0
     const b=t?Math.max(a+pitch*.5,now[t.to].x+pitch/2):was?now[was.to].x+pitch/2:0
-    const level=key=>t?lv['try'+key]:was?lv[key==='Entry'?'was':'was'+key]:NaN
+    const named=key=>t?lv['try'+key]:was?lv[key==='Entry'?'was':'was'+key]:NaN
     zone.wasReward.opacity=t?.24:.34;zone.wasRisk.opacity=t?.2:.28
-    slab(zones.wasReward,a,b,level('Entry'),level('Target'),TRAY)
-    slab(zones.wasRisk,a,b,level('Entry'),level('Stop'),TRAY)
+    slab(zones.wasReward,a,b,named('Entry'),named('Target'),TRAY)
+    slab(zones.wasRisk,a,b,named('Entry'),named('Stop'),TRAY)
     // A level past the scale has no rod: its zone runs off the edge instead of
     // drawing a line at a price it is not at.
     const onScale=v=>v>=view.min&&v<=view.max?v:NaN
@@ -231,8 +311,8 @@ function model(host,targets,handlers){
     // one under the pointer: their levels run on to now, where their tags stand.
     const reach=was&&data.rest||t?Math.max(b,n):b
     // They lie at the depth of their zones, so a rod and its box edge are one line on screen.
-    bar(rods.wasTarget,a,reach,onScale(level('Target')),.014,LEVEL)
-    bar(rods.wasStop,a,reach,onScale(level('Stop')),.014,LEVEL)
+    bar(rods.wasTarget,a,reach,onScale(named('Target')),.014,LEVEL)
+    bar(rods.wasStop,a,reach,onScale(named('Stop')),.014,LEVEL)
     mark(TICKS+4,filled&&t.entry!=null?filled:null,-1,lv.tryEntry,ink)
     const toned=t?.net<0?paint.loss:paint.gain
     mark(TICKS+5,t&&!t.open&&t.entry!=null?now[t.to]:null,1,lv.tryExit,{r:toned.r*.85,g:toned.g*.85,b:toned.b*.85})
@@ -240,9 +320,9 @@ function model(host,targets,handlers){
     // Beside a trade that just closed, its levels own the edge; the last close is its candle.
     bar(latest,last?last.x:n,n,last&&!data.rest?lv.last:NaN,Math.max(at*.9,.012),BODY+.04)
     // The now line is a hairline of light, not the heaviest stroke on the board.
-    const px=stage.pixels(n,TOP/2,SHELF+.05)
+    const e=W(n,TOP/2,SHELF+.05),px=stage.pixels(e[0],e[1],e[2])
     edge.scale.set(px*1.15,TOP+.04,px*1.15)
-    for(const g of [row,marks]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
+    for(const g of [row,marks,field]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
   }
   function step(dt,time){
     if(!data)return false
@@ -258,7 +338,7 @@ function model(host,targets,handlers){
     for(let i=0;i<goal.length;i++){
       const c=now[i],t=goal[i]
       if(!snap&&time<born+i/goal.length*420){moving=true;continue}
-      c.x=reach(c.x,t.x,11);c.grow=reach(c.grow,1,12);c.lift=reach(c.lift,t.lift,16)
+      c.x=reach(c.x,t.x,11);c.grow=reach(c.grow,1,12);c.lift=reach(c.lift,t.lift,16);c.fin=reach(c.fin,t.fin,10,.001)
       c.o=reach(c.o,t.o,10,near);c.h=reach(c.h,t.h,8,near);c.l=reach(c.l,t.l,8,near);c.c=reach(c.c,t.c,10,near)
     }
     for(const key of Object.keys(lg))lv[key]=held||!Number.isFinite(lg[key])?lg[key]:reach(lv[key],lg[key],12,near)
@@ -268,18 +348,22 @@ function model(host,targets,handlers){
   // Screen geometry for the labels, from projections only: no layout reads.
   function geometry(){
     if(!data||!lay||!now.length)return null
-    const n=nowX(),p=(x,y,z)=>stage.project(x,y,z,spot)?.slice()||[0,0]
+    const n=nowX(),p=(x,y,z)=>P(x,y,z,spot)?.slice()||[0,0]
     const left=p(-lay.wide/2,TOP/2,0)[0],now0=p(n,TOP/2,SHELF)[0],right=p(lay.wide/2-.06,TOP/2,SHELF)[0]
-    // The band labels may use: where the front of the pane and the board overlap on screen.
+    // The band labels may use: where the front of the glass and the board overlap on screen.
     const top=Math.max(p(n,TOP,SHELF)[1],p(n,TOP,0)[1]),bottom=Math.min(p(n,0,SHELF)[1],p(n,0,0)[1])
     const a=p(-lay.wide/2-lay.label,TOP+LIP,0),b=p(lay.wide/2+LIP,-lay.base,0)
     return {left,now:now0,right,top,bottom,n:now.length,board:[a[0],a[1],b[0],b[1]],edge:v=>p(-lay.wide/2,Y(v),0)[1],under:i=>(p(now[i].x,0,0)[1]+p(now[i].x,-lay.base,0)[1])/2,small:lay.small,width:stage.width,height:stage.height,
       y:v=>p(n,shelf(v),SHELF)[1],back:v=>p(n,shelf(v),LEVEL)[1],x:i=>p(now[i].x,TOP/2,BODY)[0],high:i=>p(now[i].x,Y(now[i].h),BODY)[1],low:i=>p(now[i].x,Y(now[i].l),BODY)[1]}
   }
+  // A pointer over the face of the well, found on the leaning board.
   const inWell=event=>{
-    const r=stage.ray(event),o=r.origin,v=r.direction
-    if(!data||Math.abs(v.z)<1e-9)return false
-    const t=(BODY-o.z)/v.z,x=o.x+v.x*t,y=o.y+v.y*t
+    const r=stage.ray(event),o=r.origin,v=r.direction,f=floorY()
+    if(!data)return false
+    // The ray in board coordinates (the inverse of W).
+    const oy=o.y-f,lo=[o.x,oy*COS-o.z*SIN+f,oy*SIN+o.z*COS],lv2=[v.x,v.y*COS-v.z*SIN,v.y*SIN+v.z*COS]
+    if(Math.abs(lv2[2])<1e-9)return false
+    const t=(BODY-lo[2])/lv2[2],x=lo[0]+lv2[0]*t,y=lo[1]+lv2[1]*t
     return x>=-lay.wide/2&&x<=nowX()&&y>=-.1&&y<=TOP+.1
   }
   function hover(i){
@@ -298,16 +382,21 @@ function model(host,targets,handlers){
       home:fit,
       // Sideways scrubs back through the revealed candles; it never reveals.
       scrub:{...scrubbing(handlers,()=>now.length,(i,event)=>hover(i!==null&&inWell(event)?i:null)),axis:()=>{
-        const a=now[0]?.x??-1,b=now.at(-1)?.x??1
-        return [[a,TOP/2,BODY],[b,TOP/2,BODY]]
-      },claim:event=>inWell(event),relay:[targets.tag]},
-      explore:{before:targets.bar},
+        const a=W(now[0]?.x??-1,TOP/2,BODY),b=W(now.at(-1)?.x??1,TOP/2,BODY)
+        return [a,b]
+      },claim:event=>inWell(event)},
+      // Opened, the camera turns away from the key and rises, so the floor of
+      // results lies open beside the board.
+      explore:{dock:targets.dock,text:'Every entry',label:'Open 3D: the result of this plan from every revealed close',
+        pose:({width})=>width<700?{azimuth:.6,elevation:.62,zoom:.9}:{azimuth:.8,elevation:.62,zoom:.95}},
       drawn(){labels.place(geometry(),data,chosen(),held)},
       lost(){fallback()},
       restored(){if(flat)revive()}
     })
     if(!stage)return false
-    stage.add(setPieces,data3d,bits,...lines,...Object.values(zones),curtain)
+    stage.add(lean,plate,fins,...Object.values(rails))
+    axes=stage.axes()
+    ticked=''
     relay()
     stage.animate(step)
     host.classList.add('rp-live')
@@ -318,6 +407,7 @@ function model(host,targets,handlers){
     host.classList.remove('rp-live')
     set?.release()
     set=null
+    axes=null
     chart=flatDesk(host,targets,handlers)
     if(data){chart.set(data);chart.pick(picked);chart.trial(tried,aside)}
   }
@@ -344,7 +434,7 @@ function model(host,targets,handlers){
       // A new candle slides out from under the hidden part.
       now=goal.map(t=>{
         const from=old.get(t.t)
-        return from?{...from}:first?{...t,grow:1}:{...t,x:t.x+pitch,h:t.o,l:t.o,c:t.o,grow:.2,lift:0}
+        return from?{...from}:first?{...t,grow:1}:{...t,x:t.x+pitch,h:t.o,l:t.o,c:t.o,grow:.2,lift:0,fin:0}
       })
       if(first){born=performance.now();view.min=aim.min;view.max=aim.max;Object.assign(lv,lg)}
       labels.measure()
@@ -374,7 +464,7 @@ function model(host,targets,handlers){
     // Pixels on screen for one unit of price, for a handle dragged in the page.
     span(){
       if(chart)return chart.span()
-      const a=stage.project(nowX(),Y(view.max),SHELF,[0,0]),b=stage.project(nowX(),Y(view.min),SHELF,[0,0])
+      const a=P(nowX(),Y(view.max),SHELF,[0,0]),b=P(nowX(),Y(view.min),SHELF,[0,0])
       return a&&b?Math.abs(b[1]-a[1])/(view.max-view.min||1):1
     },
     // Print uses the flat drawing, then the stage takes over again.
@@ -389,7 +479,8 @@ function model(host,targets,handlers){
       set?.release()
       stage?.dispose()
       stage=null
-      for(const item of [row,marks,board,pane,rod,post,flutes,...made])item.dispose()
+      axes=null
+      for(const item of [row,marks,board,field,tray,pane,rod,post,flutes,...made])item.dispose()
       host.classList.remove('rp-live')
       host.style.cursor=''
     }

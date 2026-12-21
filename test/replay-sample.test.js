@@ -47,7 +47,7 @@ for(const key of ['XAUUSD','BTCUSDT'])test(key+': the sample trade is shown as a
   assert.deepEqual(saved.results,clean.results)
   assert.equal(saved.results.total,0)
   // The sample still shows: on the board, in the headline, nowhere as a total.
-  assert.match(html,/Sample (buy|sell)<\/span>/)
+  assert.match(html,/Sample (buy|sell),/)
   assert.ok(deskModel(ctx,r).closed?.fresh,'the board draws the sample')
   assert.match(html,/id="desk-history"[^>]*hidden>/)
   const stepped=advance(practice,data.market,'next',control),later=view(data,stepped,sample)
@@ -60,7 +60,7 @@ for(const key of ['XAUUSD','BTCUSDT'])test(key+': the sample trade is shown as a
   const one=view(data,mine,sample)
   assert.equal(one.r.summary.total,1)
   assert.equal(one.r.summary.net,row.net)
-  assert.doesNotMatch(one.html,/Sample (buy|sell)<\/span>/,'your trade leads the headline')
+  assert.doesNotMatch(one.html,/Sample (buy|sell),/,'your trade leads the headline')
   assert.equal(cardInfo('replay',true,one.r,true).value,'1')
   assert.match(cardInfo('replay',true,one.r,false).foot,/^1 of 1 attempts scored/)
   assert.equal(cardInfo('replay',true,one.r,false).value,multiple(row.net))

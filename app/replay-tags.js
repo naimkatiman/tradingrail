@@ -75,10 +75,10 @@ export function clear(g,x,w,h,side='above',gap=8){
   return pick?[left,pick[1]]:null
 }
 
-// The DOM side. targets: {ticks,times,tag,now,entry,exit,wasTarget,wasStop,tryTarget,tryStop,hidden,hint,stop,target}.
+// The DOM side. targets: {ticks,times,now,entry,exit,wasTarget,wasStop,tryTarget,tryStop,hidden,stop,target}.
 export function tagLayer(targets){
   const size=new Map(),seen=new Map()
-  const all=()=>[...targets.ticks,...targets.times,targets.tag,targets.now,targets.entry,targets.exit,targets.wasTarget,targets.wasStop,targets.tryTarget,targets.tryStop,targets.hidden,targets.hint,targets.stop,targets.target].filter(Boolean)
+  const all=()=>[...targets.ticks,...targets.times,targets.now,targets.entry,targets.exit,targets.wasTarget,targets.wasStop,targets.tryTarget,targets.tryStop,targets.hidden,targets.stop,targets.target].filter(Boolean)
   let band=''
   function measure(){
     for(const node of all())if(!node.hidden)size.set(node,[node.offsetWidth,node.offsetHeight])
@@ -149,29 +149,6 @@ export function tagLayer(targets){
       if(ok)right=x+w/2
       put(node,x-w/2,(mark?g.under(mark.i):0)-h/2,ok)
     })
-    // The inspected candle: its tag stands clear of every candle under it,
-    // left of now; it is hidden rather than laid over a candle.
-    {
-      const node=targets.tag,[w,h]=dims(node),on=chosen>=0&&chosen<g.n
-      const spot=on?clear(g,g.x(chosen),w,h,'above'):null
-      put(node,spot?spot[0]:0,spot?spot[1]:0,Boolean(spot))
-    }
-    // Until a candle is tried, a quiet line says the past answers what-ifs,
-    // over the early candles where it covers none of them.
-    {
-      const node=targets.hint
-      if(node){
-        // It stays left of any trade box, so it never lies on a level.
-        const pitch=g.n>1?Math.abs(g.x(1)-g.x(0)):0
-        const from=[m.closed?.fresh?m.closed.from:-1,m.since??-1].filter(i=>i>=0&&i<g.n)
-        const edge=Math.min(g.now,...from.map(i=>g.x(i)-pitch))
-        const [w,h]=dims(node),on=!node.hidden&&chosen<0&&g.n>5
-        const found=on?clear({...g,now:edge},g.x(Math.floor(g.n*.2)),w,h,'above',12):null
-        // Wholly on the board, or not at all.
-        const spot=found&&(!g.board||found[1]>=g.board[1]+6&&found[1]+h<=g.board[3]-6)?found:null
-        put(node,spot?spot[0]:0,spot?spot[1]:0,Boolean(spot))
-      }
-    }
     // The trade column over the hidden part.
     const plan=m.plan,entry=m.entry
     const desk=targets.host?.parentElement,live=Boolean(m.trial)&&Boolean(desk?.hasAttribute('data-scrub')||desk?.hasAttribute('data-hover'))

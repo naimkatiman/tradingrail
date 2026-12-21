@@ -230,7 +230,12 @@ test('the first screen names the sample once, says what to do, and shows the sam
     const r=analyze('replay',data,ctx.controls,state)
     const m=deskModel(ctx,r,narrow),html=replay(ctx,r,narrow)
     assert.equal(m.rest,true)
-    assert.match(html,/Your turn: Buy or Sell\./)
+    // The headline is the visitor's own state, the price; the sample is named
+    // as a sample in the line under it, with its result after costs.
+    const head=html.match(/<div class="rp-result"[^]*?<\/div>/)[0]
+    assert.match(head,new RegExp('<strong class="rp-price">'+m.show(m.last.c).replace(/[.]/g,'\\.')+'</strong>'))
+    assert.match(head,new RegExp('Sample buy[^<]*<b class="tone" data-tone="gain">'+multiple(row.net).replace(/[+.]/g,'\\$&')+'</b> after costs'))
+    assert.doesNotMatch(head,/rp-figure"><strong class="tone"/,'no result leads the headline before the visitor trades')
     assert.match(html,/rp-was-target[^>]*>[^]*?Target hit/,'the sample hit its target')
     for(const kind of ['target','stop'])assert.match(html,new RegExp('class="rp-pin rp-level rp-handle rp-'+kind+'"[^>]*hidden><i>'),'the draft '+kind+' handle is off the board')
   }
@@ -341,7 +346,7 @@ test('the example opens on a finished sample trade the engine played, drawn from
     const ctx={...base,practice:state,practiceSample:row}
     const r=analyze('replay',data,ctx.controls,state)
     const html=replay(ctx,r,narrow)
-    assert.match(html,/Sample buy<\/span>/)
+    assert.match(html,/Sample buy/)
     assert.match(html,/id="desk-history"[^>]*hidden>/,'one trade already in the headline is not repeated in the corner')
     assert.ok(deskModel(ctx,r,narrow).closed?.fresh,'the closed sample is drawn')
     const changed=later(r.cursor),ctx2={...ctx,data:changed}
