@@ -30,7 +30,12 @@ body[data-view=risk] #heading .phone-brand,body[data-view=risk] #heading .period
 .vault-line>b { font-weight:660; color:var(--ink); font-variant-numeric:tabular-nums }
 .vault-line>b:empty,.vault-line>i:empty { display:none }
 /* The state of the headline: the worst moment, now, or another selected snapshot. */
-.vault-line>i { font-style:normal; font-size:13px; font-weight:650; line-height:22px; padding:0 9px; border-radius:999px; background:var(--ink); color:#fff; letter-spacing:.01em }
+/* A name, not a control: plain words after a dot, never a pill. */
+.vault-line>i { font-style:normal; font-weight:680; color:var(--ink) }
+.vault-line>i:before,.vault-note:before { content:"·"; margin-right:8px; color:var(--text-3,#56637c); font-weight:400 }
+.vault-line>b:empty+i:before,.vault-line>b:empty+i:empty+span+.vault-note:before { content:none }
+/* What the series can and cannot see, on the first screen. */
+.vault-note { font-style:normal; font-size:14px }
 .vault-result.vault-hovering .vault-line>span { color:var(--ink); font-weight:600 }
 .vault-result.loss .vault-line>b { color:#a83d27 }
 .vault-result.gain .vault-line>b { color:#1c7559 }

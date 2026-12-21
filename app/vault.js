@@ -82,13 +82,14 @@ const chevron=d=>'<svg class="icon" aria-hidden="true" width="20" height="20" vi
 export function reading(mode,point,row){
   if(mode==='recovery'){
     const dd=settled(row.dd)
-    if(dd==null)return {figure:'–',unit:'below peak',rate:'',sign:0}
+    if(dd==null)return {figure:'–',unit:'below peak',rate:'',share:'',sign:0}
     const figure=dd?share(-dd):'0.0%'
-    return {figure,unit:printed(figure)?'below peak':'at peak',rate:'',sign:printed(figure)?-dd:0}
+    return {figure,unit:printed(figure)?'below peak':'at peak',rate:'',share:'',sign:printed(figure)?-dd:0}
   }
   const gap=point.equity-point.balance,figure=signed(gap),zero=!printed(figure)
+  const part=point.balance>0&&!zero?share(gap/point.balance):''
   return {figure,unit:zero?'equity = balance':gap<0?'below balance':'above balance',
-    rate:point.balance>0&&!zero?share(gap/point.balance)+' of balance':'',sign:zero?0:gap}
+    rate:part&&part+' of balance',share:part,sign:zero?0:gap}
 }
 
 // The cursor's own reading: its time and the value it reads, so a hover is read at the cursor.
@@ -108,7 +109,7 @@ export function vaultPanel(ctx,r) {
     <svg class="vault-ties" aria-hidden="true" width="100%" height="100%"></svg>
     <div class="vault-result" role="status" aria-live="polite" aria-atomic="true">
       <p class="vault-figure"><strong id="floating"></strong><b data-unit></b></p>
-      <p class="vault-line"><b data-rate></b><i data-state></i><span class="vault-when" data-when></span></p>
+      <p class="vault-line"><b data-rate></b><i data-state></i><span class="vault-when" data-when></span><em class="vault-note">Seen at snapshots only.</em></p>
     </div>
     <div class="vault-marks">
       <button type="button" class="vault-pin" data-mark="worst"></button>
@@ -299,7 +300,7 @@ export function connectVault(ctx,r) {
     result.classList.toggle('gain',s.sign>0)
     result.classList.toggle('vault-hovering',Boolean(hovering))
     write('unit',s.unit)
-    write('rate',s.rate)
+    write('rate',s.share)
     const flow=domain.flow
     write('state',moment(i,{worst:shown?.worst,e:shown?.e,flow,flowSign:flow==null?0:points[flow].flow,last,recovery:mode==='recovery'}))
     write('when',day(p.t)+' '+time(p.t))

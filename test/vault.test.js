@@ -54,8 +54,12 @@ test('the open loss carries one sign and one named percentage everywhere',()=>{
  assert.equal(s.unit,'below balance')
  assert.equal(s.rate,'-18.6% of balance')
  assert.equal(s.rate.slice(0,5),'-'+(r.floatRate*100).toFixed(1))
+ // The headline prints the share bare under "below balance", so "of balance" is not said twice.
+ assert.equal(s.share,'-18.6%')
  const even=reading('balance',{balance:100,equity:100},r.series[0])
  assert.equal(even.rate,'')
+ assert.equal(even.share,'')
+ assert.equal(reading('recovery',points[worst],r.series[worst]).share,'')
  assert.equal(even.unit,'equity = balance')
 })
 

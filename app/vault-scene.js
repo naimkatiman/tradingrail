@@ -220,7 +220,7 @@ function model(host,targets,handlers){
   function marks(){
     let slot=0
     const put=(x,y,z,hx,hy,hz,c,f=.01)=>block(bits,rough,slot++,{x,y,z,hx,hy,hz,r:c.r,g:c.g,b:c.b},f)
-    const tick=new Color('#7d889f'),rule=new Color('#dde2ea'),groove=new Color('#9aa4b8'),half=d.L/2,most=6
+    const tick=new Color('#7d889f'),rule=new Color('#dde2ea'),groove=new Color('#9aa4b8'),half=d.L/2,most=d.compact?4:6
     const ref=anchored(data.floor,data.top,most,data.anchor)
     const ys=[]
     for(const v of levels(data.floor-ref,data.top-ref,most)){
@@ -260,7 +260,11 @@ function model(host,targets,handlers){
       value:{min:data.floor-ref,max:data.top-ref,most,format:v=>data.format(v+ref),side:'left',
         at:v=>[-half-.12,yOf(v+ref),0],stop:v=>[-half-.02,yOf(v+ref),0]},
       along:{side:'below',ticks:(d.compact?data.labels.narrow:data.labels.wide).map(t=>({at:[xAt(t.i),bottom()-.1,0],text:t.text}))},
-      depth:{side:'left',ticks:ruler.map(m=>({at:[r0-.06,0,-m.depth],text:data.depthFormat(m.value)})),title:data.depthTitle},
+      // On a phone the pressed measure under the model names the ruler, so it carries figures only.
+      // Every groove is a step of the ruler; every other one is named (0, 1,000, 2,000), so the figures never crowd.
+      depth:{side:'left',ticks:ruler.filter((m,i)=>i%2===0||ruler.length<4).map(m=>({at:[r0-.06,0,-m.depth],text:data.depthFormat(m.value)})),title:d.compact?null:data.depthTitle},
+      // A ruler figure under the cursor's handle or a chip gives way to it.
+      avoid:()=>targets.marks,
       quiet:true
     })
   }
@@ -362,7 +366,8 @@ function model(host,targets,handlers){
     if(data)tags.measure(targets.chips)
     // The set is rebuilt only for a real change of room, never during the first fit.
     if(next.compact!==d.compact||next.deep!==d.deep){d=next;if(built.length){build();if(data)refresh()}}
-    return {...REST,box:[[left(),floorY(),-d.cut],[right(),0,d.front+.06]],inset:room.inset}
+    // A phone looks further down at rest, so the ruler on the block's top and the floor of the cut show on the first screen.
+    return {...REST,elevation:d.compact?.54:REST.elevation,box:[[left(),floorY(),-d.cut],[right(),0,d.front+.06]],inset:room.inset}
   }
   // Opened, the camera swings further round and up, away from the key, to look down into the cut.
   const pose=({width})=>width<700?{azimuth:.75,elevation:.2,zoom:.86}:{azimuth:.8,elevation:.15,zoom:.94}
