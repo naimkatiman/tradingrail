@@ -225,15 +225,17 @@ function model(host,targets,handlers){
       block(row,rough,i*2+1,{x:c.x,y:(top+low)/2,z:deep/2,hx:body*grow,hy,hz:deep/2,r:base.r*lit,g:base.g*lit,b:base.b*lit},Math.min(.05,body*.3))
     }
     // The floor: one fin per scored close, from zero to its result.
-    const y0=floorY()
+    const y0=floorY(),fade=now.reduce((m,c)=>Math.max(m,c.lift),0)
     for(let i=0;i<SLOTS;i++){
       const c=now[i],o=data.floor?.[i]
       if(!c||!o||!Number.isFinite(o.net)||!data.depth){block(field,rough,i,none,.02);continue}
       const a=floorZ(0),b=floorZ(c.fin),gain=c.fin>=0,base=gain?paint.gain:paint.loss
       // A plan still open at the last close is lighter: its result can still change.
-      const lit=(o.open?1.28:1)*(1+c.lift*.18),mix=o.open?.35:0
-      const r=Math.min(1,base.r*lit+mix*.3),g=Math.min(1,base.g*lit+mix*.3),bl=Math.min(1,base.b*lit+mix*.3)
-      block(field,rough,i,{x:c.x,y:y0+PLATE+FIN/2*(1+c.lift*.6),z:(a+b)/2,hx:body*c.grow,hy:FIN/2*(1+c.lift*.6),hz:Math.max(.02,Math.abs(b-a)/2),r,g,b:bl},Math.min(.05,body*.4))
+      // While one close is read, its fin stands taller and deeper in tone and
+      // the others step back toward the plate, so the eye finds it at once.
+      const lit=(o.open?1.28:1)*(1-c.lift*.2),mix=(o.open?.35:0)+(1-c.lift)*.55*fade
+      const r=Math.min(1,base.r*lit*(1-mix)+mix*.95),g=Math.min(1,base.g*lit*(1-mix)+mix*.95),bl=Math.min(1,base.b*lit*(1-mix)+mix*.96)
+      block(field,rough,i,{x:c.x,y:y0+PLATE+FIN/2*(1+c.lift),z:(a+b)/2,hx:body*c.grow,hy:FIN/2*(1+c.lift),hz:Math.max(.02,Math.abs(b-a)/2),r,g,b:bl},Math.min(.05,body*.4))
     }
     const xa=-lay.wide/2,xb=nowX()
     rail(rails.stop,xa,xb,-1,.018)
