@@ -1,5 +1,5 @@
 import { replay, ending } from './desk.js'
-import { deskModel, fromStop, fromTarget, levelLines, levelR, trial, outcomes, depthAxis, floorSummary, STOP, REWARD } from './replay-model.js'
+import { deskModel, fromStop, fromTarget, levelLines, levelR, trial, outcomes, resultAxis, stripNames, floorSummary, STOP, REWARD } from './replay-model.js'
 import { candleScene } from './candle-scene.js'
 import { readout } from './readout.js'
 import { states } from './proof-view.js'
@@ -36,8 +36,9 @@ export function mountDesk(el,ctx,first){
   const host=q('.rp-scene'),say=q('.rp-say'),summed=q('.rp-floor-sum')
   const targets={
     ticks:Array.from(board.querySelectorAll('.rp-tick')),times:Array.from(board.querySelectorAll('.rp-time')),
+    rticks:Array.from(board.querySelectorAll('.rp-rtick')),rtitle:q('.rp-rtitle'),
     now:q('.rp-now'),entry:q('.rp-entry'),exit:q('.rp-exit'),wasTarget:q('.rp-was-target'),wasStop:q('.rp-was-stop'),tryTarget:q('.rp-try-target'),tryStop:q('.rp-try-stop'),hidden:q('.rp-hidden'),
-    stop:q('.rp-stop'),target:q('.rp-target'),result:q('.rp-result'),bar:q('.rp-bar'),dock:q('.rp-transport'),corner:q('.rp-corner'),ring:q('.rp-ring'),host
+    stop:q('.rp-stop'),target:q('.rp-target'),result:q('.rp-result'),bar:q('.rp-bar'),corner:q('.rp-corner'),ring:q('.rp-ring'),host
   }
   // An upright phone draws fewest and widest candles; a phone on its side,
   // with a short wide board, a middle count so candles keep their shape.
@@ -85,6 +86,8 @@ export function mountDesk(el,ctx,first){
     if(live!==trying||t!==tried&&JSON.stringify(t)!==JSON.stringify(tried)){tried=t;trying=live;tryLevels(t);scene.trial(t,live);scene.measure();board.toggleAttribute('data-trial',Boolean(t))}
     board.toggleAttribute('data-reading',Boolean(p))
     if(!p)return
+    // The hint under the headline goes once a candle has been tried.
+    if(!ctx.replayTried){ctx.replayTried=true;q('.rp-hint')?.remove()}
     const scored=Boolean(t)&&t.entry!=null
     const text=[
       t?(scored?multiple(t.net):states[t.state]):model.show(p.c),
@@ -151,14 +154,18 @@ export function mountDesk(el,ctx,first){
     targets.exit.innerHTML=closed&&!named?'<b class="tone" data-tone="'+polar(closed.net??0)+'">'+ending(closed)+'</b>':''
     targets.ticks.forEach((node,k)=>{node.textContent=model.ticks[k]?.label??''})
     targets.times.forEach((node,k)=>{node.textContent=model.times[k]?.label??''})
+    // The strip's scale: the stop's -1R and the target, in the headline's unit.
+    const names=stripNames(model.depth)
+    targets.rticks.forEach((node,k)=>{const t=names[k];node.textContent=t?multiple(t.r):'';node.dataset.r=t?polar(t.r):''})
+    targets.rtitle.textContent=model.floorTitle
   }
   function draw(live=false){
     model=deskModel(ctx,r,narrow.matches)
     if(hold)Object.assign(model,hold)
     model.live=live
-    // The floor: the plan's result from every revealed close.
+    // The strip under the chart: the plan's result from every revealed close.
     model.floor=outcomes(ctx,r,model)
-    model.depth=depthAxis(ctx.practiceReward,model.floor)
+    model.depth=resultAxis(ctx.practiceReward,model.floor)
     model.floorTitle=model.plan?.dir===-1?'If sold here':'If bought here'
     const sum=floorSummary(model.floor,model.floorTitle)
     if(summed.textContent!==sum)summed.textContent=sum
@@ -305,20 +312,13 @@ export function mountDesk(el,ctx,first){
   board.addEventListener('keydown',keys)
   // Crossing the phone width changes the default window: the markup and the
   // board follow together.
-  // On an upright phone the speed sits in the settings sheet, so the
-  // transport row has room for the 3D button; elsewhere it is in the row.
-  function speed(){
-    const node=q('#speed'),home=upright.matches?q('.rp-speed'):q('.rp-transport')
-    if(node&&home&&node.parentElement!==home)home.insertBefore(node,upright.matches?null:q('#desk-plan'))
-  }
-  const resize=()=>{sync(board,replay(ctx,r,narrow.matches));speed();draw();scene.measure()}
+  const resize=()=>{sync(board,replay(ctx,r,narrow.matches));draw();scene.measure()}
   for(const query of [upright,side])query.addEventListener('change',resize)
   const paper=event=>scene.paper(event.type==='beforeprint')
   window.addEventListener('beforeprint',paper)
   window.addEventListener('afterprint',paper)
 
   sync(board,replay(ctx,r,narrow.matches))
-  speed()
   draw()
   return {
     update(next){

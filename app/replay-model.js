@@ -146,8 +146,8 @@ export function trial(ctx,r,model,i){
   return {...base,entry:row.entry,exit:row.exit,net:row.net,to:to<0?model.points.length-1:to,open:false}
 }
 
-// The floor in front of the board: for every revealed close but the newest,
-// what the desk's plan would have scored had it been placed there, in R after
+// The strip under the chart: for every revealed close but the newest, what
+// the desk's plan would have scored had it been placed there, in R after
 // costs (trial() above, lib/proof.js's own scoring over revealed candles).
 // The newest close is the live order, so its row is null; a plan that never
 // filled has net null.
@@ -157,24 +157,24 @@ export function outcomes(ctx,r,model){
     return t?{i,net:t.entry==null?null:t.net,state:t.state,open:t.open,to:t.to}:null
   })
 }
-// The depth scale of the floor in R: one loss of the planned risk behind
-// zero, the planned target in front, widened only to hold every row.
-export function depthAxis(reward,rows){
+// The strip's scale in R: one loss of the planned risk under zero, the
+// planned target over it, widened only to hold every row.
+export function resultAxis(reward,rows){
   let lo=-1.25,hi=reward+.25
   for(const row of rows)if(Number.isFinite(row?.net)){lo=Math.min(lo,row.net-.1);hi=Math.max(hi,row.net+.1)}
   return {lo,hi,ticks:[{r:-1},{r:0},{r:reward}]}
 }
-// Distance along a floor of depth D for a result of v R: lo at 0, hi at D.
-export const depthAt=(axis,v,D)=>(v-axis.lo)/(axis.hi-axis.lo)*D
-// The flat strip under the chart: the floor read from above. Each scored
-// close is a bar from the zero rail to its result; losses run up toward the
-// chart, gains down, as the 3D fins run back and forward. a and b are y.
-export function floorBars(rows,axis,top,height){
-  const y=v=>top+depthAt(axis,v,height),zero=y(0)
+// Distance down a strip of height H for a result of v R: hi at 0, lo at H,
+// so a gain rises over the zero line and a loss hangs under it.
+export const stripAt=(axis,v,H)=>(axis.hi-v)/(axis.hi-axis.lo)*H
+// Each scored close is a bar from the zero line to its result, under its own
+// candle. a and b are screen y.
+export function stripBars(rows,axis,top,height){
+  const y=v=>top+stripAt(axis,v,height),zero=y(0)
   return rows.filter(row=>Number.isFinite(row?.net)).map(row=>({i:row.i,a:zero,b:y(row.net),tone:row.net<0?'loss':'gain',open:Boolean(row.open)}))
 }
-// The floor in words, for a screen reader: what the 3D floor and the flat
-// strip show, counted from the same rows. Empty when nothing is scored.
+// The strip in words, for a screen reader, counted from the same rows.
+// Empty when nothing is scored.
 export function floorSummary(rows,title){
   const scored=rows.filter(row=>Number.isFinite(row?.net))
   if(!scored.length)return ''
@@ -182,7 +182,10 @@ export function floorSummary(rows,title){
   const open=count(row=>row.open),even=count(row=>row.net===0)
   return title+', at '+scored.length+' revealed closes: '+count(row=>row.net>0)+' ahead, '+count(row=>row.net<0)+' behind'+(even?', '+even+' even':'')+(open?', '+open+' still open':'')+', after costs. Best '+multiple(Math.max(...nets))+', worst '+multiple(Math.min(...nets))+'.'
 }
-export const floorTicks=(axis,top,height)=>axis.ticks.map(t=>({r:t.r,y:top+depthAt(axis,t.r,height)}))
+export const stripTicks=(axis,top,height)=>axis.ticks.map(t=>({r:t.r,y:top+stripAt(axis,t.r,height)}))
+// The ticks named in words: the stop's -1R and the target. Zero is the
+// strip's dark line between them.
+export const stripNames=axis=>axis.ticks.filter(t=>t.r!==0)
 
 // Everything the desk draws, from revealed observations only.
 export function deskModel(ctx,r,narrow=false) {

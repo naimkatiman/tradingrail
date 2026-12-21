@@ -230,15 +230,52 @@ test('the first screen names the sample once, says what to do, and shows the sam
     const r=analyze('replay',data,ctx.controls,state)
     const m=deskModel(ctx,r,narrow),html=replay(ctx,r,narrow)
     assert.equal(m.rest,true)
-    // The headline is the visitor's own state, the price; the sample is named
-    // as a sample in the line under it, with its result after costs.
-    const head=html.match(/<div class="rp-result"[^]*?<\/div>/)[0]
-    assert.match(head,new RegExp('<strong class="rp-price">'+m.show(m.last.c).replace(/[.]/g,'\\.')+'</strong>'))
-    assert.match(head,new RegExp('Sample buy[^<]*<b class="tone" data-tone="gain">'+multiple(row.net).replace(/[+.]/g,'\\$&')+'</b> after costs'))
-    assert.doesNotMatch(head,/rp-figure"><strong class="tone"/,'no result leads the headline before the visitor trades')
+    assert.match(html,/Your turn: Buy or Sell\./)
     assert.match(html,/rp-was-target[^>]*>[^]*?Target hit/,'the sample hit its target')
     for(const kind of ['target','stop'])assert.match(html,new RegExp('class="rp-pin rp-level rp-handle rp-'+kind+'"[^>]*hidden><i>'),'the draft '+kind+' handle is off the board')
   }
+})
+
+test('the first screen leads with the sample result after costs and says how to try entries in the headline, until a candle is tried',()=>{
+  const {practice:state,sample:row}=opening(data.market,defaults)
+  for(const narrow of [false,true]){
+    const ctx={...base,practice:state,practiceSample:row}
+    const r=analyze('replay',data,ctx.controls,state)
+    const html=replay(ctx,r,narrow)
+    const head=html.match(/<div class="rp-result" data-rp="result">[^]*?<\/div>/)[0]
+    // The result leads, named as a sample, with its cost basis where the
+    // width allows (a phone keeps its first screen inside 50 words).
+    assert.match(head,new RegExp('<strong class="tone" data-tone="gain">'+multiple(row.net).replace(/[+.]/g,'\\$&')+'</strong><span class="rp-side-tag">Sample buy</span>'))
+    assert.match(head,/<p class="rp-line"><span class="rp-wide">After costs\. <\/span>Your turn: Buy or Sell\.<\/p>/)
+    // The hint, both for a pointer and for a finger, lives in the headline.
+    assert.match(head,/<p class="rp-hint"><span class="rp-point">Point at a candle to try an entry<\/span><span class="rp-press">Hold a candle to try an entry<\/span><\/p>/)
+    const labels=html.match(/<div class="rp-labels"[^]*?<\/div>/)[0]
+    assert.doesNotMatch(labels,/rp-hint/,'nothing of the hint is placed over the board')
+    // Once a candle has been tried the hint is gone, on every later render.
+    assert.doesNotMatch(replay({...ctx,replayTried:true},r,narrow),/rp-hint/)
+  }
+  // The visitor's own trade leads without the hint.
+  const control={...defaults,stopBps:30,reward:1.5}
+  let s=advance(state,data.market,'buy',control)
+  for(let k=0;k<40&&!s.history.length;k++)s=advance(s,data.market,'next',control)
+  assert.ok(s.history.length,'the trade closed')
+  const ctx={...base,practice:s,practiceSample:row},r=analyze('replay',data,ctx.controls,s)
+  assert.doesNotMatch(replay(ctx,r,false),/rp-hint/)
+})
+
+test('the desk carries the strip\'s scale and name as labels, and the inspected reading in the headline\'s place',()=>{
+  const {practice:state,sample:row}=opening(data.market,defaults)
+  const ctx={...base,practice:state,practiceSample:row}
+  const r=analyze('replay',data,ctx.controls,state)
+  const html=replay(ctx,r,false)
+  const labels=html.match(/<div class="rp-labels"[^]*?<\/div>/)[0]
+  assert.equal(labels.match(/rp-pin rp-rtick"/g)?.length,2,'-1R and the target; zero is the strip\'s dark line')
+  assert.match(labels,/rp-pin rp-rtitle"/)
+  assert.doesNotMatch(labels,/rp-tag/,'no reading floats over the candles')
+  assert.match(html,/<div class="rp-result rp-reading" aria-hidden="true">/)
+  // The reading and the headline share one slot: only one shows at a time.
+  const css=readFileSync(new URL('../app/desk.css',import.meta.url),'utf8')
+  assert.match(css,/\.rp-stage\[data-reading\] \.rp-result:not\(\.rp-reading\),\.rp-stage:not\(\[data-reading\]\) \.rp-reading \{ visibility:hidden \}/)
 })
 
 test('the practice review writes every price in the desk format',()=>{
@@ -346,7 +383,7 @@ test('the example opens on a finished sample trade the engine played, drawn from
     const ctx={...base,practice:state,practiceSample:row}
     const r=analyze('replay',data,ctx.controls,state)
     const html=replay(ctx,r,narrow)
-    assert.match(html,/Sample buy/)
+    assert.match(html,/Sample buy<\/span>/)
     assert.match(html,/id="desk-history"[^>]*hidden>/,'one trade already in the headline is not repeated in the corner')
     assert.ok(deskModel(ctx,r,narrow).closed?.fresh,'the closed sample is drawn')
     const changed=later(r.cursor),ctx2={...ctx,data:changed}

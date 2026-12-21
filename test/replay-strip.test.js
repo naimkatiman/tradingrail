@@ -4,7 +4,8 @@ import { example } from '../lib/examples.js'
 import { begin,advance } from '../lib/practice.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults,settings,verifySignals,result,halfSpread } from '../lib/proof.js'
-import { deskModel,opening,outcomes,depthAxis,depthAt,floorBars,floorTicks,floorSummary } from '../app/replay-model.js'
+import { deskModel,opening,outcomes,resultAxis,stripAt,stripBars,stripTicks,stripNames,floorSummary } from '../app/replay-model.js'
+import { multiple } from '../app/ui.js'
 
 const data=example()
 const base={data,view:'replay',controls:{costs:defaults},speed:1,practiceStop:30,practiceReward:1.5,page:0}
@@ -48,16 +49,17 @@ test('the floor holds, for every revealed close, the result lib/proof.js scores 
       if(Number.isFinite(row.net))scored++
     }
     assert.ok(scored>=m.points.length/2,'most closes have a scored row')
-    // The depth scale holds every row and names stop, zero and target.
-    const axis=depthAxis(reward,rows)
+    // The scale holds every row and names stop, zero and target.
+    const axis=resultAxis(reward,rows)
     for(const row of rows)if(Number.isFinite(row?.net))assert.ok(row.net>=axis.lo&&row.net<=axis.hi,row.net+' in '+axis.lo+'..'+axis.hi)
     assert.deepEqual(axis.ticks.map(t=>t.r),[-1,0,reward])
-    // A row's depth is linear in R: zero at the zero tick, each tick at its own place.
-    const D=5
-    assert.ok(Math.abs(depthAt(axis,axis.lo,D))<1e-9&&Math.abs(depthAt(axis,axis.hi,D)-D)<1e-9)
+    // A row's place is linear in R, measured down from the strip's top: the
+    // highest result at the top, the lowest at the bottom.
+    const H=5
+    assert.ok(Math.abs(stripAt(axis,axis.hi,H))<1e-9&&Math.abs(stripAt(axis,axis.lo,H)-H)<1e-9)
     for(const row of rows)if(Number.isFinite(row?.net)){
-      const z=depthAt(axis,row.net,D),z0=depthAt(axis,0,D),z1=depthAt(axis,1,D)
-      assert.ok(Math.abs((z-z0)/(z1-z0)-row.net)<1e-9)
+      const y=stripAt(axis,row.net,H),y0=stripAt(axis,0,H),y1=stripAt(axis,1,H)
+      assert.ok(Math.abs((y-y0)/(y1-y0)-row.net)<1e-9)
     }
   }
 })
@@ -69,28 +71,37 @@ test('the floor is drawn from revealed candles only',()=>{
     const r=analyze('replay',data,ctx.controls,practice),m=deskModel(ctx,r,narrow)
     const changed=later(r.cursor),ctx2={...ctx,data:changed},r2=analyze('replay',changed,ctx.controls,practice),m2=deskModel(ctx2,r2,narrow)
     assert.deepEqual(outcomes(ctx2,r2,m2),outcomes(ctx,r,m))
-    assert.deepEqual(depthAxis(1.5,outcomes(ctx2,r2,m2)),depthAxis(1.5,outcomes(ctx,r,m)))
+    assert.deepEqual(resultAxis(1.5,outcomes(ctx2,r2,m2)),resultAxis(1.5,outcomes(ctx,r,m)))
   }
 })
 
-test('the flat strip draws each row as a bar from zero to its own result, on the same scale',()=>{
+test('the strip under the chart draws each row as a bar from zero to its own result: gains rise, losses hang',()=>{
   const {practice,sample}=opening(data.market,defaults)
   const ctx={...base,practice,practiceSample:sample}
   const r=analyze('replay',data,ctx.controls,practice),m=deskModel(ctx,r,false)
-  const rows=outcomes(ctx,r,m),axis=depthAxis(1.5,rows),top=200,height=80
-  const bars=floorBars(rows,axis,top,height)
+  const rows=outcomes(ctx,r,m),axis=resultAxis(1.5,rows),top=200,height=80
+  const bars=stripBars(rows,axis,top,height)
   const scored=rows.filter(row=>Number.isFinite(row?.net))
   assert.equal(bars.length,scored.length,'one bar per scored close, none for the live order')
-  const y=v=>top+depthAt(axis,v,height)
+  const y=v=>top+stripAt(axis,v,height)
   for(const bar of bars){
     const row=rows[bar.i]
     assert.ok(Math.abs(Math.min(bar.a,bar.b)-Math.min(y(0),y(row.net)))<1e-9&&Math.abs(Math.max(bar.a,bar.b)-Math.max(y(0),y(row.net)))<1e-9,'bar '+bar.i)
     assert.equal(bar.tone,row.net<0?'loss':'gain')
     assert.equal(bar.open,Boolean(row.open))
   }
-  // Losses lie above the zero rail (toward the chart), gains below it, as on the 3D floor.
-  for(const bar of bars)if(rows[bar.i].net<0)assert.ok(Math.max(bar.a,bar.b)<=y(0)+1e-9)
-  assert.deepEqual(floorTicks(axis,top,height).map(t=>[t.r,t.y]),axis.ticks.map(t=>[t.r,y(t.r)]))
+  // Screen y grows downward: a gain ends above the zero line, a loss below it.
+  assert.ok(bars.some(bar=>rows[bar.i].net>0)&&bars.some(bar=>rows[bar.i].net<0),'the example has both')
+  for(const bar of bars){
+    const net=rows[bar.i].net
+    if(net>0)assert.ok(Math.max(bar.a,bar.b)<=y(0)+1e-9&&Math.min(bar.a,bar.b)<y(0),'gain '+bar.i+' rises')
+    if(net<0)assert.ok(Math.min(bar.a,bar.b)>=y(0)-1e-9&&Math.max(bar.a,bar.b)>y(0),'loss '+bar.i+' hangs')
+  }
+  const ticks=stripTicks(axis,top,height)
+  assert.deepEqual(ticks.map(t=>[t.r,t.y]),axis.ticks.map(t=>[t.r,y(t.r)]))
+  assert.ok(ticks[2].y<ticks[1].y&&ticks[1].y<ticks[0].y,'the target is the top tick, the stop the bottom one')
+  // Named in words: the stop's -1R and the target; zero is the dark line between.
+  assert.deepEqual(stripNames(axis).map(t=>multiple(t.r)),['-1.00R','+1.50R'])
 })
 
 test('the floor is summed up in words for a screen reader, from the same rows',()=>{

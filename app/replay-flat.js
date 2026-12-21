@@ -1,8 +1,7 @@
 import { scrubber } from './scrub.js'
 import { phone } from './clay-world.js'
 import { tagLayer } from './replay-tags.js'
-import { floorBars, floorTicks } from './replay-model.js'
-import { multiple, escape } from './ui.js'
+import { stripAt, stripBars } from './replay-model.js'
 
 // Space the headline and the control bar claim, measured from the page, so
 // the board and the flat chart always clear them. Read on resize only.
@@ -47,21 +46,23 @@ export function flatDesk(host,targets,handlers,live=true){
     const small=phone({width:w}),inset=frameOf(host,targets,{width:w,height:h},small||h<=610&&w>h)
     const {points,min,max,plan}=model,n=points.length
     const x0=inset.left,x1=w-inset.right,y0=inset.top,y1=h-inset.bottom
-    // Under the chart, the floor read from above: one bar per revealed close.
-    const rows=model.floor?.some(row=>Number.isFinite(row?.net))?model.floor:null,strip=rows?(small?72:84):0
-    const left=x0+labels.gutter(small),right=n0(x1-10),top=y0+10,bottom=Math.max(top+40,y1-34-(strip&&strip+10))
+    // Under the times, the strip: one bar per revealed close, under its candle.
+    const rows=model.floor?.some(row=>Number.isFinite(row?.net))?model.floor:null,S=rows?(small?52:64):0
+    const left=x0+labels.gutter(small),right=n0(x1-10),top=y0+10,bottom=Math.max(top+40,y1-34-(S&&S+14))
     const future=Math.max((right-left)*(small?.24:.13),labels.rail(small)),now=right-future
     const start=left+8,end=now-8,pitch=n0(end-start)/Math.max(n,6),half=Math.max(1.25,Math.min(16,pitch*.34)),wick=Math.max(.75,pitch*.05)
     const pad=10,X=i=>end-(n-i-.5)*pitch,Y=v=>bottom-pad-(v-min)/(max-min||1)*n0(bottom-top-pad*2)
     const shelf=v=>Math.max(top+3,Math.min(bottom-3,Y(v)))
-    area={left,right,now,top,bottom,start,end,pitch,n}
+    const fy=bottom+34
+    area={left,right,now,top,bottom,start,end,pitch,n,low:S?fy+S:bottom}
     const rect=(cls,x,y,width,height,r=0,extra='')=>'<rect class="'+cls+'" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+n0(width).toFixed(1)+'" height="'+n0(height).toFixed(1)+'" rx="'+n0(Math.min(r,width/2,height/2)).toFixed(1)+'"'+extra+'/>'
     const line=(cls,a,b,y)=>b>a?'<path class="'+cls+'" d="M'+a.toFixed(1)+' '+y.toFixed(1)+'H'+b.toFixed(1)+'"/>':''
     const band=(cls,a,b,p,q)=>Number.isFinite(p)&&Number.isFinite(q)&&b>a?rect(cls,a,Math.min(shelf(p),shelf(q)),b-a,Math.abs(shelf(p)-shelf(q)),2):''
     let body=rect('rp-board',x0,y0,x1-x0,y1-y0,16)+rect('rp-well',left,top,right-left,bottom-top,6)
     for(const tick of model.ticks){const y=Y(tick.v);if(y>top+2&&y<bottom-2)body+=line('rp-groove',left+4,right-4,y)}
     const c=chosen()
-    if(points[c])body+='<path class="rp-column" d="M'+X(c).toFixed(1)+' '+(top+3).toFixed(1)+'V'+(bottom-3).toFixed(1)+'"/>'
+    // The inspected candle's hairline runs down through its bar on the strip.
+    if(points[c])body+='<path class="rp-column" d="M'+X(c).toFixed(1)+' '+(top+3).toFixed(1)+'V'+(S?bottom+34+S:bottom-3).toFixed(1)+'"/>'
     const closed=model.closed&&points[model.closed.from]&&points[model.closed.to]?model.closed:null
     // The plan tried on the inspected candle, else a trade closed this step.
     const t=tried&&points[tried.from]&&points[tried.to]?tried:null
@@ -103,21 +104,20 @@ export function flatDesk(host,targets,handlers,live=true){
     if(t&&t.entry!=null&&points[t.fill])body+=mark('',t.fill,-1,t.entry)
     if(t&&t.entry!=null&&!t.open)body+=mark(t.net<0?' loss':' gain',t.to,1,t.exit)
     body+=(model.rest?'':line('rp-now',X(n-1)+half,now,Y(model.last.c)))+'<path class="rp-edge" d="M'+now.toFixed(1)+' '+(top-2).toFixed(1)+'V'+(bottom+2).toFixed(1)+'"/>'
-    if(rows){
-      const fy=bottom+34,fh=n0(y1-10-fy),ticks=floorTicks(model.depth,fy,fh)
-      body+=rect('rp-strip',left,fy-4,now-left,fh+8,6)
-      for(const t of ticks)body+=line(t.r<0?'rp-rail thin stop':t.r>0?'rp-rail thin target':'rp-groove zero',left+4,now-4,t.y)
-      for(const bar of floorBars(rows,model.depth,fy,fh))body+=rect('rp-fin '+bar.tone+(bar.open?' open':'')+(bar.i===c?' on':''),X(bar.i)-half,Math.min(bar.a,bar.b),half*2,Math.max(1.5,Math.abs(bar.b-bar.a)),Math.min(2,half*.4))
-      body+='<text class="rp-floor-title" x="'+(now+8).toFixed(1)+'" y="'+(fy-12).toFixed(1)+'">'+escape(model.floorTitle||'')+'</text>'
-      for(const t of ticks)body+='<text class="rp-floor-tick" x="'+(now+8).toFixed(1)+'" y="'+(t.y+4).toFixed(1)+'">'+multiple(t.r)+'</text>'
+    // The strip ends at now: past it nothing is scored.
+    const ry=v=>fy+stripAt(model.depth,v,S)
+    if(S){
+      body+=rect('rp-well rp-strip',left,fy-5,now-left,S+10,5)
+      for(const t of model.depth.ticks)body+=line(t.r<0?'rp-rail thin stop':t.r>0?'rp-rail thin target':'rp-groove zero',left+4,now-4,ry(t.r))
+      for(const b of stripBars(rows,model.depth,fy,S))body+=rect('rp-fin '+b.tone+(b.i===c?' on':''),X(b.i)-half,Math.min(b.a,b.b),half*2,Math.max(1.5,Math.abs(b.b-b.a)),Math.min(2,half*.4))
     }
     svg.innerHTML=body
-    labels.place({left,now,right,top,bottom,board:[x0,y0,x1,y1],under:()=>rows?bottom+17:(bottom+y1)/2,n,small,width:w,height:h,y:shelf,x:X,high:i=>Y(points[i].h),low:i=>Y(points[i].l)},model,c,held)
+    labels.place({left,now,right,top,bottom,board:[x0,y0,x1,y1],under:()=>bottom+17,strip:S?{at:v=>[left,ry(v)],name:[now,fy+S/2],end:x1}:null,n,small,width:w,height:h,y:shelf,x:X,high:i=>Y(points[i].h),low:i=>Y(points[i].l)},model,c,held)
   }
   const inside=event=>{
     if(!area)return false
     const box=host.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top
-    return x>=area.left&&x<=area.now&&y>=area.top-6&&y<=area.bottom+6
+    return x>=area.left&&x<=area.now&&y>=area.top-6&&y<=area.low+6
   }
   function hover(i){
     const next=i??-1
