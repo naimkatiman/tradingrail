@@ -287,6 +287,30 @@ test('before costs less both strata is the headline after costs as printed, at r
   }
 })
 
+// Evidence: with the spread slider focused at 1040 px, a resize under 1000 px re-docked the handle and focus fell to the page.
+test('moving the cost handle between the stand and the bar keeps a focused control focused',async()=>{
+  const {carry}=await import('../app/signals-stage.js')
+  const doc={body:{},activeElement:null}
+  const slider={ownerDocument:doc,focus(o){this.options=o;doc.activeElement=slider}}
+  const handle={ownerDocument:doc,parentElement:'knob',contains:n=>n===slider}
+  const slot={append(node){node.parentElement=slot;doc.activeElement=doc.body}}
+  doc.activeElement=slider
+  carry(handle,slot)
+  assert.equal(handle.parentElement,slot)
+  assert.equal(doc.activeElement,slider)
+  assert.deepEqual(slider.options,{preventScroll:true})
+  // Focus elsewhere is not pulled into the handle, and a handle already in place is not moved.
+  const other={ownerDocument:doc},knob={append(node){node.parentElement=knob;doc.activeElement=doc.body}}
+  doc.activeElement=other
+  carry(handle,knob)
+  assert.equal(handle.parentElement,knob)
+  assert.equal(doc.activeElement,doc.body)
+  let moved=false
+  carry(handle,{append(){moved=true}})
+  carry(handle,null)
+  assert.equal(moved,true)
+})
+
 test('holding the run rewrites every scoped word of the headline, and the whole-history comparison steps aside',async()=>{
   const {followInto}=await import('../app/signals-stage.js')
   const {heldReading}=await import('../app/signals-shape.js')

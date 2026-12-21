@@ -371,8 +371,15 @@ function dock(){
   const docked=!host.classList.contains('sp-live')||!model.n||model.draw||!!live.narrow?.matches
   board.classList.toggle('sp-docked',docked)
   if(!handle)return
-  const into=docked?slot:knob
-  if(into&&handle.parentElement!==into)into.append(handle)
+  carry(handle,docked?slot:knob)
+}
+// Moves a node into a new parent. A move drops focus to the page, so a
+// control focused inside it (the spread slider, its − and +) gets it back.
+export function carry(node,into){
+  if(!into||node.parentElement===into)return
+  const active=node.ownerDocument?.activeElement,held=active&&active!==node.ownerDocument.body&&node.contains(active)?active:null
+  into.append(node)
+  if(held&&held.ownerDocument.activeElement!==held)held.focus({preventScroll:true})
 }
 
 function gone(){
