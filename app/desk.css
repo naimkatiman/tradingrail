@@ -100,19 +100,26 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:0; right:0; b
 .rp-try[data-off=down] b::after { content:" \2193" / ""; font-weight:700 }
 .rp-stage[data-trial] .rp-was:not(.rp-try) { opacity:0 }
 .rp-stage[data-trial]:not([data-scrub]):not([data-hover]) .rp-handle { opacity:.45 }
-/* Once, until a candle is tried: the past answers what-ifs. */
-.rp-hint { display:flex; align-items:center; gap:7px; font-size:13px; line-height:18px; color:var(--text-3); white-space:nowrap; pointer-events:none }
-.rp-hint::before { content:""; width:7px; height:7px; border-radius:50%; border:1.5px solid #3d5fd6; box-shadow:0 0 0 3px #3d5fd624 }
-.rp-hint[hidden] { display:none }
+/* Once, until a candle is tried, a quiet line under the headline: the past
+   answers what-ifs. It is in the headline, never over the candles. */
+.rp-hint { display:flex; align-items:center; gap:7px; width:fit-content; margin-top:5px !important; font-size:13px; line-height:18px; color:var(--text-3) }
+.rp-hint::before { content:""; flex:none; width:7px; height:7px; border-radius:50%; border:1.5px solid #3d5fd6; box-shadow:0 0 0 3px #3d5fd624 }
 .rp-hint .rp-press { display:none }
 @media (hover:none) { .rp-hint .rp-point { display:none } .rp-hint .rp-press { display:inline } }
 .rp-hidden { display:grid; justify-items:center; gap:1px; text-align:center; pointer-events:none }
 .rp-hidden b { font-size:13px; font-weight:650; color:var(--text-2); letter-spacing:.04em; text-transform:uppercase }
-.rp-tag,.rp-exit { display:grid; justify-items:center; padding:5px 11px 6px; border-radius:12px; background:#fff; box-shadow:0 1px 2px #1b2a4a2e,0 8px 20px #1b2a4a24; font-size:12px; line-height:16px; color:var(--text-3); pointer-events:none; z-index:5 }
-.rp-tag:not([data-on]) { display:none }
-.rp-tag b { font-size:15px; line-height:20px; color:var(--text); font-weight:700 }
-.rp-tag b.tone[data-tone=gain],.rp-exit b.tone[data-tone=gain] { color:var(--gain) }
-.rp-tag b.tone[data-tone=loss],.rp-exit b.tone[data-tone=loss] { color:var(--loss) }
+.rp-exit { padding:5px 11px 6px; border-radius:12px; background:#fff; box-shadow:0 1px 2px #1b2a4a2e,0 8px 20px #1b2a4a24; line-height:16px; pointer-events:none; z-index:5 }
+.rp-exit b.tone[data-tone=gain] { color:var(--gain) }
+.rp-exit b.tone[data-tone=loss] { color:var(--loss) }
+/* The strip under the chart: its scale under the prices, its name where it ends. */
+.rp-rtick { font-size:12px; line-height:16px; font-weight:600; color:var(--text-3); pointer-events:none }
+.rp-rtick[data-r=gain] { color:var(--gain) }
+.rp-rtick[data-r=loss] { color:var(--loss) }
+.rp-rtitle { font-size:13px; line-height:16px; font-weight:650; color:var(--text-2); pointer-events:none }
+.rp-groove.zero { stroke:#1b2947; stroke-width:1 }
+.rp-fin.gain { fill:#3f8f74 }
+.rp-fin.loss { fill:#c47c5d }
+.rp-fin.on { stroke:#131f38; stroke-width:1.5 }
 .rp-exit { display:flex; gap:6px; align-items:center; font-size:13px; color:var(--text-2); font-weight:600 }
 .rp-exit b { font-size:14px }
 
@@ -184,7 +191,15 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:0; right:0; b
 /* The finger reading docks in the strip above the board, left of the hidden
    part (app/replay-tags.js sets the strip); explore keeps the kit's box. */
 html:not(.stage-locked) body[data-view=replay] .stage-safe { top:var(--rp-safe-top,max(var(--top-h,0px),env(safe-area-inset-top,0px))); right:var(--rp-safe-right,env(safe-area-inset-right,0px)); left:var(--rp-safe-left,max(var(--rail-w,0px),env(safe-area-inset-left,0px))) }
-.rp-stage[data-scrub] .rp-tag,.rp-stage[data-drag] .rp-tag,body:has(.stage-chip[data-state]) .rp-stage .rp-tag,.rp-stage[data-drag] .rp-corner { opacity:0 }
+.rp-stage[data-drag] .rp-corner { opacity:0 }
+/* The inspected candle's reading takes the headline's place: one slot above
+   the board, never over the candles or under the thumb. While a scrub holds
+   it there, the kit's floating chip would only repeat it. The reading is
+   aria-hidden, so the headline under it is only made transparent: a screen
+   reader still hears the desk's own result. */
+.rp-stage[data-reading] .rp-result:not(.rp-reading) { opacity:0 }
+.rp-stage:not([data-reading]) .rp-reading { visibility:hidden }
+body:has(.rp-stage[data-scrub]) .stage-chip { visibility:hidden }
 
 .rp-sheet { position:absolute; z-index:7; left:50%; translate:-50% 0; bottom:96px; width:min(400px,calc(100vw - 24px)); max-height:calc(100svh - var(--top-h) - 130px); overflow:auto; padding:18px; border-radius:22px; background:#fffffff5; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a; outline:0 }
 #rp-log { left:auto; translate:none; right:calc(var(--gutter) + 4px); top:calc(var(--top-h) + 64px); bottom:auto }
@@ -250,12 +265,19 @@ html:not(.stage-locked) body[data-view=replay] .stage-safe { top:var(--rp-safe-t
    controls in the thumb zone: the two orders, then transport. */
 @media screen and (max-width:699px) {
   .rp-stage { --stage-explore-bottom:calc(100% - var(--top-h) - 50px); --stage-explore-right:12px }
-  .rp-result { left:16px; right:132px; top:calc(var(--top-h) + 4px) }
+  /* Explore is its icon (its words stay its accessible name), so the
+     headline and a reading keep their number and their name on one row. */
+  .rp-stage .stage-explore { width:44px; height:44px; min-height:0; padding:0; justify-content:center; border-radius:50% }
+  .rp-stage .stage-explore span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .rp-result { left:16px; right:68px; top:calc(var(--top-h) + 4px) }
   .rp-figure { gap:8px }
   .rp-figure strong,.rp-figure strong.rp-price { font-size:clamp(34px,10.5vw,42px) }
   .rp-figure>span { font-size:15px }
   .rp-side-tag { font-size:13px !important; padding:2px 8px }
-  .rp-line { margin-top:4px !important; font-size:14px; line-height:1.35; margin-right:-116px !important }
+  .rp-line { margin-top:4px !important; font-size:14px; line-height:1.35; margin-right:-52px !important }
+  /* The phone's first screen stays inside 50 words: the strip and its scale
+     keep their names, the pointer hint gives way. */
+  .rp-hint { display:none }
   .rp-bar { left:10px; right:10px; translate:none; flex-direction:column; align-items:stretch; gap:6px; padding:7px; border-radius:24px }
   .rp-orders,.rp-transport { width:100% }
   .rp-orders button { flex:1; min-width:0; min-height:48px; font-size:16px }
@@ -286,10 +308,6 @@ html:not(.stage-locked) body[data-view=replay] .stage-safe { top:var(--rp-safe-t
   .rp-handle::after { left:9px }
 }
 @media screen and (max-width:359px) {
-  /* Explore is its icon, so the headline keeps its number and its name on one row. */
-  .rp-stage .stage-explore { width:44px; height:44px; min-height:0; padding:0; justify-content:center; border-radius:50% }
-  .rp-stage .stage-explore span { display:none }
-  .rp-result { right:68px }
   .rp-line { margin-right:-20px !important }
   .rp-figure { gap:6px }
   .rp-figure strong,.rp-figure strong.rp-price { font-size:30px }
@@ -305,7 +323,7 @@ html:not(.stage-locked) body[data-view=replay] .stage-safe { top:var(--rp-safe-t
   .rp-stage { min-height:0; --stage-explore-bottom:calc(100% - var(--top-h) - 50px); --stage-explore-right:12px }
   .rp-result { top:calc(var(--top-h) - 4px); right:300px; left:16px }
   .rp-figure strong { font-size:32px }
-  .rp-line { display:none }
+  .rp-line,.rp-hint { display:none }
   .rp-bar { left:10px; right:10px; bottom:6px; translate:none; flex-direction:row; justify-content:space-between; padding:4px; gap:6px }
   .rp-transport button,.rp-transport select { min-height:44px }
   .rp-orders button { min-height:44px; min-width:96px }
@@ -324,7 +342,7 @@ html:not(.stage-locked) body[data-view=replay] .stage-safe { top:var(--rp-safe-t
   body[data-view=replay] footer { position:static; width:auto; text-align:center; padding-inline:20px }
 }
 @media print {
-  .rp-bar,.rp-corner,.rp-sheet,.rp-tag,.stage-explore { display:none }
+  .rp-bar,.rp-corner,.rp-sheet,.rp-reading,.stage-explore { display:none }
   .rp-stage { height:680px; min-height:0; background:none }
   .rp-scene canvas { display:none !important }
   .rp-scene svg { display:block !important }
