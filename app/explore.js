@@ -1,4 +1,4 @@
-import { steer, pinch } from '../lib/gesture.js'
+import { steer, pinch, room } from '../lib/gesture.js'
 import { scrubber } from './scrub.js'
 
 // Explore mode: one labelled button on a stage opens it over the whole page
@@ -21,7 +21,9 @@ const icons={
 let told=false
 const RATE=.0065,FOCUSABLE='button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'
 
-export function explorer({host,frame,before,camera,scrub,paused,label='Explore in 3D'}){
+// text: the button's visible words. dock: an element of the view's own bar
+// the button is mounted in (last child), instead of floating over the stage.
+export function explorer({host,frame,before,camera,scrub,paused,label='Explore in 3D',text='Explore',dock=null}){
   const doc=host.ownerDocument,view=doc.defaultView
   const motion=view.matchMedia('(prefers-reduced-motion: reduce)')
   const button=doc.createElement('button')
@@ -29,8 +31,10 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
   button.className='stage-explore'
   button.setAttribute('aria-label',label)
   button.title=label+': drag to turn, pinch or wheel to zoom'
-  button.innerHTML=icons.open+'<span>Explore</span>'
-  if(before&&before.parentNode===frame)frame.insertBefore(button,before)
+  button.innerHTML=icons.open+'<span></span>'
+  button.lastChild.textContent=text
+  if(dock){dock.append(button);button.classList.add('stage-explore-docked')}
+  else if(before&&before.parentNode===frame)frame.insertBefore(button,before)
   else host.after(button)
   const ui=doc.createElement('div')
   ui.className='stage-explore-ui'
@@ -58,6 +62,28 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
     legend.hidden=!on
     help.setAttribute('aria-expanded',String(on))
     if(on)legendTimer=setTimeout(()=>showLegend(false),6000)
+  }
+  // A frame inside an ancestor that makes its own stacking context (Signals'
+  // isolated stage) is painted inside it, under the shell's top bar and rail,
+  // whatever its own z-index. While open, such an ancestor is lifted to the
+  // frame's level: a positioned one takes the z-index, a plain isolated one
+  // drops its isolation. Inline values are put back on close.
+  let lifted=[]
+  function lift(on){
+    if(!on){for(const [node,name,value] of lifted)node.style.setProperty(name,value);lifted=[];return}
+    for(let node=frame.parentElement;node&&node!==doc.body&&node!==doc.documentElement;node=node.parentElement){
+      const style=view.getComputedStyle(node),placed=style.position!=='static'
+      const own=style.isolation==='isolate'||style.zIndex!=='auto'&&placed
+      if(!own)continue
+      if(placed&&!(Number(style.zIndex)>=1000)){lifted.push([node,'z-index',node.style.getPropertyValue('z-index')]);node.style.setProperty('z-index','1000')}
+      else if(!placed&&style.isolation==='isolate'){lifted.push([node,'isolation',node.style.getPropertyValue('isolation')]);node.style.setProperty('isolation','auto')}
+    }
+  }
+  // Insets in host px that clear Close and the bottom row, for home(size).
+  const rect=node=>{if(!node?.isConnected)return null;const r=node.getBoundingClientRect();return r.width&&r.height?{x:r.left,y:r.top,w:r.width,h:r.height}:null}
+  function clearance(){
+    const h=host.getBoundingClientRect()
+    return room({x:h.left,y:h.top,w:h.width,h:h.height},rect(close),rect(row),8)
   }
   // Everything outside the frame stops taking focus and pointer while open.
   function seal(on){
@@ -87,6 +113,7 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
     scrolled=view.scrollY
     paused.pause(true)
     seal(true)
+    lift(true)
     doc.documentElement.classList.add('stage-locked')
     frame.classList.add('stage-exploring')
     frame.setAttribute('role','dialog')
@@ -123,6 +150,7 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
     doc.documentElement.classList.remove('stage-locked')
     view.scrollTo(0,scrolled)
     seal(false)
+    lift(false)
     doc.removeEventListener('keydown',keys)
     paused.pause(false)
     camera.home(false)
@@ -186,6 +214,8 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
   return {
     button,
     get open(){return open},
+    // While open: insets {top,right,bottom,left} in host px clear of Close and the bottom row.
+    room(){return open?clearance():null},
     sync(){if(open)put(scrub.position?.())},
     destroy(){
       shut(false)
