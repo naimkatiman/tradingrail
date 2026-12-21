@@ -129,6 +129,14 @@ export function verdict(read,grid,mark,use,{noun='spread'}={}){
     base:base.avg,diff:p.avg!=null&&base.avg!=null&&!here?(printed(p.avg)-printed(base.avg))/100:null,
     say:answer(p.avg,cost,delay,{noun,at:mark}),spans:p.avg==null?{cost:null,delay:null}:spare(mark,cost,delay,grid.rows)}
 }
+// The what-if's difference from the result in use, as a change: its size
+// with no sign and the word that says which way ('0.48R below'), so it never
+// reads as a second result beside the headline. null when there is none.
+export function against(diff){
+  if(diff==null)return null
+  if(diff===0)return {amount:'',word:'same as'}
+  return {amount:amount(Math.abs(diff))+'R',word:diff<0?'below':'above'}
+}
 // The marked delay across the costs, as the flat map's strip draws it: the
 // exact reading at every measured column, at the marker and either side of
 // break-even (limit from costLimit), so the line passes through the headline

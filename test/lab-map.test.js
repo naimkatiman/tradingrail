@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reader, costLimit, delayLimit, answer, quantize, verdict, rounded, cutLine } from '../app/lab-reading.js'
+import { reader, costLimit, delayLimit, answer, quantize, verdict, rounded, cutLine, against } from '../app/lab-reading.js'
 import { relief, shore, exitOf } from '../app/lab-relief.js'
 import { tickEvery, mapSpec, mapLabels, join, floorLevel } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
@@ -142,6 +142,15 @@ test('the difference from the costs in use is the difference of the two printed 
 })
 
 // The defect: +0.0012R was printed '+0.00' in green with a rising arrow.
+// Critics: '-0.48R vs +0.36R in use' beside a -0.12R headline read as a
+// second result, not as the change. The change says which way in words.
+test('the what-if names its difference from the costs in use as a change, never as a second result',()=>{
+  assert.deepEqual(against(-.48),{amount:'0.48R',word:'below'})
+  assert.deepEqual(against(.12),{amount:'0.12R',word:'above'})
+  assert.deepEqual(against(0),{amount:'',word:'same as'})
+  assert.equal(against(null),null)
+})
+
 test('a result that prints as 0.00R has no sign and no colour, and is called break-even',()=>{
   assert.equal(rounded(.0012),0)
   assert.ok(Object.is(rounded(-.004),0),'never -0.00')
@@ -354,10 +363,11 @@ test('the marker is a caret on the cost axis and a highlighted delay tick, so no
   const phoneSpec=mapSpec(specText,flatAt,{width:390,height:844}),phone=textsOf(phoneSpec)
   assert.ok(phone.includes('spread')&&phone.includes('delay'))
   assert.ok(!phone.includes('1.2')&&!phone.includes('1.2 bps')&&!phone.includes('0 min'))
-  // A phone numbers the ends and the middle of the cost axis and the ends of
-  // the delay axis; every rib between them still has its own tick mark.
+  // A phone numbers the ends and the middle of the cost axis, and the delay
+  // axis every half hour (critics: only 90 and 0 left the rows unreadable);
+  // every rib between them still has its own tick mark.
   assert.deepEqual(['0','4','6','8','12'].filter(t=>phoneSpec.labels.some(l=>/^c\d/.test(l.key)&&String(l.text)===t)),['0','6','12'])
-  assert.deepEqual(['0','30','45','60','90'].filter(t=>phoneSpec.labels.some(l=>/^r\d/.test(l.key)&&String(l.text)===t)),['0','90'])
+  assert.deepEqual(['0','15','30','45','60','75','90'].filter(t=>phoneSpec.labels.some(l=>/^r\d/.test(l.key)&&String(l.text)===t)),['0','30','60','90'])
   assert.equal((phoneSpec.marks.match(/M/g)||[]).length,14+phoneSpec.labels.filter(l=>l.kind==='level').length,'a mark for every column, every row and every numbered level')
   const caret=phoneSpec.labels.find(l=>l.key==='mark-cost')
   assert.equal(caret.kind,'caret')
@@ -562,6 +572,50 @@ test('a side too small for its tag is named from just beyond its back edge, with
   assert.ok(y+24<=100,'above the back edge: '+y)
   const lead=host.children[0].children.find(n=>n.tag==='svg').children.find(n=>n.attrs?.class==='lab-lead')
   assert.ok(/M220\.0 108\.0L/.test(lead.attrs.d),'a lead onto the loss side: '+lead.attrs.d)
+  delete globalThis.getComputedStyle
+})
+
+// The defect: turned in 3D, '-0.20R' slid along the screen past the foot of
+// the front wall and hung in the air in front of the cost axis.
+test('a number on the wall stays above the wall\'s foot, never off its bottom edge',()=>{
+  const host=labelDom(),labels=mapLabels(host)
+  // The wall runs down to the right: its foot is at y 165 at x 220 and y 215 at x 20.
+  labels.place({width:400,height:320,edge:[[0,100],[400,100]],foot:[[0,220],[400,120]],
+    labels:[{key:'v',kind:'level',text:'-0.20R',at:[220,150],align:'left',valign:'middle',wall:true,tries:[[-200,0]]}]})
+  const node=host.children[0].children.find(n=>n.tag==='span')
+  const [x]=/translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(node.style.transform).slice(1).map(Number)
+  assert.equal(x,20,'on the wall, where its foot is still below it')
+  delete globalThis.getComputedStyle
+})
+
+// Critics: each side tag cost two words of a first screen at its budget, so
+// the delay axis could not be numbered; one word each names the side as well.
+test('each side of break-even is named in one word',()=>{
+  const spec=mapSpec({...specText,exit:{u:3,v:6,edge:'back',gain:'before'},everywhere:null},flatAt,{width:390,height:844})
+  assert.deepEqual(['gain','loss'].map(k=>spec.labels.find(l=>l.key===k).text),['profit','loss'])
+  const all=mapSpec({...specText,everywhere:'gain'},flatAt,{width:390,height:844})
+  assert.equal(all.labels.find(l=>l.key==='gain').text,'profit everywhere')
+})
+
+// Critics: past break-even the map said nothing of how far; the tag found no
+// room beside a dimension path that runs along the sloping back edge.
+test('a dimension tag with no room beside its path is named from just off it, with a lead onto it',()=>{
+  const spans={cost:{a:4.5,b:3.2,text:'2.6 bps past break-even',tone:'loss'},delay:null}
+  const spec=mapSpec({...specText,mark:{...specText.mark,v:6,row:6},spans},flatAt,{width:1440,height:960})
+  const tag=spec.labels.find(l=>l.key==='span-cost'),path=spec.spans[0].pts,mid=path[path.length>>1]
+  assert.deepEqual(tag.outLead,mid,'the lead lands on the middle of its own path')
+  assert.ok(tag.out[1]<mid[1],'named from above the path')
+  // It never takes the place of the tag that names break-even.
+  const both=mapSpec({...specText,mark:{...specText.mark,v:6,row:6},spans,exit:{u:3,v:6,edge:'back',gain:'before'},everywhere:null},flatAt,{width:1440,height:960}).labels.map(l=>l.key)
+  assert.ok(both.indexOf('line')<both.indexOf('span-cost'),both.join(' '))
+  // Placed: a path steep enough that no place beside it is clear.
+  const host=labelDom(),labels=mapLabels(host)
+  const line=[[100,260,300,140]]
+  labels.place({width:400,height:320,lines:line,labels:[{key:'s',kind:'span',text:'2.6 bps past break-even',at:[200,194],valign:'bottom',clear:true,tries:[[0,-8]],out:[200,170],outLead:[200,200]}]})
+  const node=host.children[0].children.find(n=>n.tag==='span')
+  assert.notEqual(node.style.visibility,'hidden','named')
+  const lead=host.children[0].children.find(n=>n.tag==='svg').children.find(n=>n.attrs?.class==='lab-lead')
+  assert.ok(/^M200\.0 200\.0L/.test(lead.attrs.d),'a lead onto the path: '+lead.attrs.d)
   delete globalThis.getComputedStyle
 })
 

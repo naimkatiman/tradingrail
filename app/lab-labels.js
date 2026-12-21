@@ -72,16 +72,18 @@ export function mapLabels(host){
   // spec.labels: [{key, kind, text, tone, at:[x,y], align:'center'|'left'|'right', valign:'top'|'middle'|'bottom',
   //   tries:[[dx,dy,align?,valign?],...], keep:true (clamp inside instead of dropping), lead:[x,y],
   //   clear:true (never across a line of spec.lines), ground:true (above spec.edge, inside spec.outline),
-//   wall:true (below spec.edge)}] in priority order.
+//   wall:true (below spec.edge, above spec.foot)}] in priority order.
   // spec.avoid: [{x,y,w,h,soft}] boxes no label may cover (the headline, the bar, the explore button);
   //   a soft one (the pin) only keeps off the labels that may move or drop.
   // spec.lines: [[x0,y0,x1,y1],...] drawn data (break-even, the marker's lines) a clear label keeps off.
   function place(spec){
-    const width=spec.width,height=spec.height,placed=[...(spec.avoid||[])],lines=spec.lines||[],edge=spec.edge||[],outline=spec.outline||[],shore=spec.shore||[]
+    const width=spec.width,height=spec.height,placed=[...(spec.avoid||[])],lines=spec.lines||[],edge=spec.edge||[],foot=spec.foot||[],outline=spec.outline||[],shore=spec.shore||[]
     // The ground's outline on screen: a ground tag stands wholly on it, never half off a side.
     const inside=(px,py)=>{let k=false;for(let i=0,j=outline.length-1;i<outline.length;j=i++){const [ax,ay]=outline[i],[bx,by]=outline[j];if((ay>py)!==(by>py)&&px<(bx-ax)*(py-ay)/(by-ay)+ax)k=!k}return k}
     // The front edge of the ground in host px, left to right: a ground tag keeps both feet above it.
-    const edgeAt=x=>{for(let k=1;k<edge.length;k++)if(x<=edge[k][0]||k===edge.length-1){const [a,b]=[edge[k-1],edge[k]],t=(x-a[0])/((b[0]-a[0])||1);return a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,t))}return Infinity}
+    // The front wall's foot the same way: a number on the wall keeps above it.
+    const along=line=>x=>{for(let k=1;k<line.length;k++)if(x<=line[k][0]||k===line.length-1){const [a,b]=[line[k-1],line[k]],t=(x-a[0])/((b[0]-a[0])||1);return a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,t))}return Infinity}
+    const edgeAt=along(edge),footAt=along(foot)
     const want=width>=700&&height>=500?large:small
     if(want!==kinds){
       kinds=want
@@ -115,6 +117,7 @@ export function mapLabels(host){
         if(l.ground&&shore.some(s=>cut(l.at[0],l.at[1],x+w/2,y+h/2,s)))return null
         // A number on the wall stays under the ground's front edge, on the wall's face.
         if(l.wall&&edge.length>1&&(y<edgeAt(x)+2||y<edgeAt(x+w)+2))return null
+        if(l.wall&&foot.length>1&&(y+h>footAt(x)-1||y+h>footAt(x+w)-1))return null
         // A tag that names a line on the ground stands off the ground.
         if(l.off&&outline.length>2&&[[x,y],[x+w,y],[x,y+h],[x+w,y+h],[x+w/2,y+h]].some(([px,py])=>inside(px,py)))return null
         if(l.ground&&outline.length>2&&!(inside(x+w/2,y+h/2)&&inside(x+w*.25,y+h)&&inside(x+w*.75,y+h)&&inside(x+w*.25,y)&&inside(x+w*.75,y)))return null
@@ -263,8 +266,9 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   // would touch give way.
   const low=at(0,0,'right'),high=at(0,d.rows-1,'right')
   const tall=low&&high?Math.abs(low[1]-high[1]):200
-  // A phone numbers the delay axis at its ends; each rib between them keeps its mark.
-  const step=compact?d.rows-1:tickEvery(d.rows,tall+20,22)
+  // A phone numbers the delay axis at its ends and up to two steps between
+  // (0, 30, 60 and 90 min); each rib between them keeps its mark.
+  const step=compact?tickEvery(d.rows,4*44,44):tickEvery(d.rows,tall+20,22)
   const row=d.mark.row??-1
   for(let j=0;j<d.rows;j++)mark(at(0,j,'right'),j%step?3:6,0)
   if(row<0){mark(side,6,0);tick('mark-delay',d.mark.delay,nudge(side,10,0),'left','middle','mark')}
@@ -291,7 +295,9 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   // The room left before break-even: a path on the ground itself, from the
   // marker along its row or column to the limit, so it rises and falls with
   // the relief it measures. It rides 2 px over the marker's own line.
-  const spans=[]
+  // Their tags are placed after the break-even tag, so a tag named from off
+  // its path never takes the place that names the line.
+  const spans=[],named=[]
   for(const [key,s] of [['span-cost',d.spans?.cost],['span-delay',d.spans?.delay]]){
     if(!s)continue
     const cost=key==='span-cost',n=Math.max(8,Math.ceil(Math.abs(s.b-s.a)*4))
@@ -310,17 +316,22 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
     // Beside its own line, sliding along it to stay clear, then on the other side.
     // A line seen in perspective slopes, so the tag may stand a little higher
     // off it; on the other side it clears the marker's row line too.
-    if(cost)labels.push({key,kind:'span',text:s.text,tone:s.tone,at:nudge(mid,0,-6),valign:'bottom',clear:true,
-      tries:[...[0,-8,-16].flatMap(dy=>ts.map(t=>{const [x,y]=off(t);return [x,y+dy]})),...[12,26,38].flatMap(dy=>ts.map(t=>{const [x,y]=off(t);return [x,y+dy,null,'top']}))]})
-    else labels.push({key,kind:'span',text:s.text,tone:s.tone,at:nudge(mid,8,0),align:'left',clear:true,
+    // With no room beside it (a path along the sloping back edge), it is named
+    // from just above, with a lead onto the middle of its path.
+    if(cost)named.push({key,kind:'span',text:s.text,tone:s.tone,at:nudge(mid,0,-6),valign:'bottom',clear:true,
+      tries:[...[0,-8,-16].flatMap(dy=>ts.map(t=>{const [x,y]=off(t);return [x,y+dy]})),...[12,26,38].flatMap(dy=>ts.map(t=>{const [x,y]=off(t);return [x,y+dy,null,'top']}))],
+      out:nudge(mid,0,-26),outLead:mid})
+    else named.push({key,kind:'span',text:s.text,tone:s.tone,at:nudge(mid,8,0),align:'left',clear:true,
       tries:[...ts.map(t=>off(t)),...ts.map(t=>{const [x,y]=off(t);return [x-16,y,'right']})]})
   }
   // The point under the pointer is read beside it, before the side tags take the room.
+  const slot=labels.length
   if(d.hover)labels.push({key:'hover',kind:'hover',text:d.hover.text,tone:d.hover.tone,at:nudge(at(d.hover.u,d.hover.v,'top'),0,-14),valign:'bottom',clear:true,
     tries:[[0,48,null,'top'],[16,0,'left','middle'],[-16,0,'right','middle'],[0,-30],[16,-24,'left'],[-16,-24,'right'],[16,24,'left','top'],[-16,24,'right','top'],[0,-50],[0,70,null,'top']]})
   // The break-even line is named where it leaves the map; each side of it is
   // named on its own ground.
-  const gainTag={key:'gain',kind:'side',text:'makes money',tone:'gain',clear:true,ground:true},lossTag={key:'loss',kind:'side',text:'loses money',tone:'loss',clear:true,ground:true}
+  // One word each: the first screen's word budget pays for the numbered delay axis.
+  const gainTag={key:'gain',kind:'side',text:'profit',tone:'gain',clear:true,ground:true},lossTag={key:'loss',kind:'side',text:'loss',tone:'loss',clear:true,ground:true}
   // Where a side too small for its tag is named from: just beyond the back
   // edge over it, with a lead onto that side's ground.
   const beyond=u=>({out:nudge(at(u,d.rows-1,'back'),0,-4),outLead:at(u,(d.rows-1)*.94,'top')})
@@ -346,6 +357,8 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
     const tag=d.everywhere==='gain'?gainTag:lossTag
     labels.push({...tag,text:tag.text+' everywhere',at:nudge(at((d.cols-1)/2,d.rows-1,'back'),0,-8),valign:'bottom'})
   }
+  const named0=labels.findIndex(l=>l.key==='line')
+  labels.splice(named0>=0?named0+1:slot,0,...named)
   if(d.ghost)labels.push({key:'ghost',kind:'ghost',text:'in use',at:nudge(at(d.ghost.u,d.ghost.v,'top'),12,-8),align:'left',clear:true,ground:true,tries:[[-24,-8],[0,22],[-24,22],[12,-34],[-24,-34],[12,-56,'center'],[-40,-8,'right'],[12,30],[-40,30,'right']]})
   // The ground's front edge, for the tags that name the ground to stay on it,
   // and its whole outline: front, right side, back and left side.
@@ -357,7 +370,10 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   rim(t=>at((1-t)*(d.cols-1),d.rows-1,'top'),12)
   rim(t=>at(0,(1-t)*(d.rows-1),'top'),8)
   edge.sort((a,b)=>a[0]-b[0])
-  return {labels,width,height,avoid,marks,spans,lines,pin,edge,outline,shore}
+  const base=[]
+  for(let k=0;k<=12;k++){const p=at(k/12*(d.cols-1),0,'foot');if(p)base.push(p)}
+  base.sort((a,b)=>a[0]-b[0])
+  return {labels,width,height,avoid,marks,spans,lines,pin,edge,foot:base,outline,shore}
 }
 
 // Up to four round result levels in R inside [low, high], zero always among

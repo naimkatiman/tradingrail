@@ -113,6 +113,7 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-what>b[data-tone=loss] { color:#a83d27 }
 .lab-what>b[data-tone=flat]::before { display:none }
 .lab-vs b { font-weight:640; color:#26324d }
+.lab-vs i { font-style:normal }
 .lab-spoken { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 .lab-apply { position:relative; pointer-events:auto; display:flex; align-items:center; justify-content:center; gap:6px; height:36px; margin-left:4px; padding:0 14px 0 16px; border-radius:999px; background:#1a45cc; color:#fff; font-size:14px; font-weight:660; white-space:nowrap; box-shadow:0 6px 16px #1a45cc33 }
 /* A 44 px target around the 36 px pill. */

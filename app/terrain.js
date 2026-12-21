@@ -61,8 +61,10 @@ vec3 rTone=rv>=0.?rUp:rDown;
 vec2 gq=vRelief.yz,gw=max(fwidth(gq),vec2(1e-4));
 vec2 gl=1.-smoothstep(.45,1.25,abs(fract(gq+.5)-.5)/gw);
 rTone=mix(rTone,inkColor,known*(.07*gl.x+.3*gl.y));
-// The break-even line is drawn just on the gain side of zero, its white core cased in ink.
-float rd=abs(rv/max(fwidth(rv),1e-6)-2.2);
+// The break-even line is centred on zero, its white core cased in ink: the
+// zero level is continuous across the facets, so the line stays one smooth
+// curve where the ground is steep (an offset from it stepped at every facet).
+float rd=abs(rv/max(fwidth(rv),1e-6));
 float rCase=known*(1.-smoothstep(2.2,3.,rd)),rCore=known*(1.-smoothstep(.9,1.6,rd));
 rTone=mix(rTone,inkColor,rCase);
 rTone=mix(rTone,vec3(1.),rCore);
@@ -330,7 +332,7 @@ function model(host,targets,handlers){
   // Opened, the camera rises and turns to the right, away from the key: every
   // delay row separates from the next and the cut at the highest cost shows its
   // own profile. A drag down from there lowers it into the relief.
-  const opened=({width})=>phone({width})?{azimuth:.9,elevation:.65,zoom:1}:{azimuth:.9,elevation:.65,zoom:.95}
+  const opened=({width})=>phone({width})?{azimuth:.9,elevation:.65,zoom:.86}:{azimuth:.9,elevation:.65,zoom:.66}
   // What the page lays over the stage, measured on resize only: the headline
   // and the bar with the 3D button in it. The model is fitted into what is
   // left, and the labels keep clear of both.

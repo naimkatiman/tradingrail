@@ -1,12 +1,12 @@
 import { landscape } from '../lib/landscape.js'
 import { terrainScene } from './terrain.js'
 import { relief, shore, exitOf, bandStep, delayUnit } from './lab-relief.js'
-import { reader, verdict, costText, delayText, quantize, rounded, toneOf, cutLine } from './lab-reading.js'
+import { reader, verdict, costText, delayText, quantize, rounded, toneOf, cutLine, against } from './lab-reading.js'
 import { levelsOf, floorLevel } from './lab-labels.js'
 import { KEY_STEP } from './lab-gesture.js'
 import { readout } from './readout.js'
 import { strategyControls } from './proof-view.js'
-import { multiple, amount, escape, icon, date } from './ui.js'
+import { multiple, escape, icon, date } from './ui.js'
 
 // The cost map: how much spread (or slippage) and entry delay the strategy
 // absorbs before it stops making money. Every point of the map replays all
@@ -70,7 +70,7 @@ export function mountLandscape(ctx,r,apply){
         <p class="lab-spoken" id="lab-spoken"></p>
         <p class="lab-note" id="lab-note" hidden></p>
       </div>
-      <div class="lab-what" id="lab-what"><span class="lab-if">what if</span><b id="lab-diff" class="tone" aria-hidden="true"></b><span class="lab-vs" aria-hidden="true">vs <b id="lab-base"></b> in use</span><button class="lab-apply" id="lab-apply" type="button"><span>Use</span>${icon('arrow',17)}</button></div>
+      <div class="lab-what" id="lab-what"><span class="lab-if">what if</span><b id="lab-diff" class="tone" aria-hidden="true"></b><span class="lab-vs" aria-hidden="true"><i id="lab-way">vs</i> <b id="lab-base"></b> in use</span><button class="lab-apply" id="lab-apply" type="button"><span>Use</span>${icon('arrow',17)}</button></div>
     </div>
     <div class="lab-scene" id="lab-probe" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"><svg class="lab-board" width="100%" height="100%" aria-hidden="true"></svg></div>
     <div class="lab-bar">
@@ -137,9 +137,11 @@ export function mountLandscape(ctx,r,apply){
     // room when empty, so the map below is fitted once and nothing moves.
     const what=q('#lab-what'),diff=q('#lab-diff'),on=!(s.here||s.base==null)
     what.classList.toggle('on',on)
-    const sign=s.diff==null?'flat':s.diff>0?'gain':s.diff<0?'loss':'flat'
-    diff.textContent=s.diff==null?'':s.diff===0?amount(0)+'R':multiple(s.diff)
+    // The change as a size and a direction ('0.48R below +0.36R in use'), never a signed second result.
+    const sign=s.diff==null?'flat':s.diff>0?'gain':s.diff<0?'loss':'flat',way=against(s.diff)
+    diff.textContent=way?way.amount:''
     diff.dataset.tone=sign
+    q('#lab-way').textContent=way?way.word:'vs'
     q('#lab-base').textContent=s.base==null?'':multiple(rounded(s.base))
     q('#lab-spoken').textContent=on&&s.diff!=null?'What if: '+(s.diff===0?'the same as':multiple(s.diff)+' against')+' '+multiple(rounded(s.base))+' in use.':''
     const note=q('#lab-note'),few=s.n>0&&s.n<30
