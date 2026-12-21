@@ -18,4 +18,15 @@ for size in "1440,960:desk" "390,844:phone"; do
   done
   "$chrome" --headless=new --no-sandbox --window-size="$dims" --virtual-time-budget=8000 --dump-dom "$file#signals" > "$out/$tag-signals.html" 2>/dev/null || true
 done
+# Hosted guide pages, when the hosted build exists.
+if [ -d dist/public/guides ]; then
+  for size in "1440,960:desk" "390,844:phone"; do
+    dims=${size%%:*}; tag=${size##*:}
+    for page in dist/public/guides/index.html dist/public/guides/*/index.html; do
+      slug=$(basename "$(dirname "$page")")
+      "$chrome" --headless=new --no-sandbox --hide-scrollbars --window-size="$dims" --virtual-time-budget=3000 \
+        --screenshot="$out/$tag-guide-$slug.png" "file://$PWD/$page" 2>/dev/null || echo "FAILED guide $slug"
+    done
+  done
+fi
 ls -la "$out"

@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm run build
+      - run: npm run build:hosted
       - run: scripts/ui-shots.sh shots
       - name: Browser checks
         id: e2e

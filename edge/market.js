@@ -50,6 +50,19 @@ export async function withReference(request,assets,cache,requestFeed) {
       })
       return new Response(request.method==='HEAD'?null:asset.body,{headers})
     }
+    const guide=url.pathname.match(/^\/guides(\/[a-z0-9-]{1,60})?(\/)?$/)
+    if(guide){
+      const path='/guides'+(guide[1]??'')+'/'
+      if(!guide[2]||url.search)return Response.redirect(url.origin+path,301)
+      const asset=await assets.fetch(new Request(url.origin+path))
+      if(!asset.ok)return new Response(null,{status:asset.status===404?404:503})
+      const headers=new Headers({
+        'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=3600',
+        'Content-Security-Policy':"frame-ancestors 'none'",
+        'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'
+      })
+      return new Response(request.method==='HEAD'?null:asset.body,{headers})
+    }
     const match=url.pathname.match(/^\/(demo|quotes)(\/)?$/)
     if(!match)return new Response(null,{status:404})
     const path='/'+match[1]+'/'
