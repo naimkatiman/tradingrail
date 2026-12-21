@@ -1,5 +1,5 @@
 import { levels } from '../lib/levels.js'
-import { day } from './ui.js'
+import { day, amount } from './ui.js'
 
 // The view's two meaning colours. A loss is a cool red, so it never reads as
 // the amber of the cost layer; a gain is the shell's green. mark fills the
@@ -83,16 +83,38 @@ export function runAt(model,i){
   return {i:k,gross:model.gross[k],spread:model.spreadAt[k],charges:model.chargesAt[k],net:model.net[k]}
 }
 
+// The legend's three terms as printed beside the result after costs, so that
+// before costs less both strata is that result to the cent. The figure and
+// the result before costs print as rounded; the two strata share the cents
+// those leave, each moved at most one cent off its own rounding, onto the
+// stratum its rounding favours most and never below zero. A figure that
+// rounds to zero carries no sign (float residue left 3.55e-15 of spread at
+// 0 bps, which would print as -0.00R). format: a number to its signed text
+// (ui.js multiple).
+export function costTerms(gross,spread,charges,net,format){
+  const cents=v=>Math.round(Number(amount(v).replace(/,/g,''))*100)
+  const G=cents(gross),N=cents(net),c=[cents(spread),cents(charges)],raw=[spread*100,charges*100]
+  for(let d=G-N-c[0]-c[1],guard=0;d&&guard<4;guard++,d=G-N-c[0]-c[1]){
+    const step=Math.sign(d),room=k=>step>0||c[k]>0
+    // A cent goes to the stratum rounded down the most, or comes off the one rounded up the most.
+    const lean=k=>step*(raw[k]-c[k])
+    const k=room(0)&&(!room(1)||lean(0)>=lean(1))?0:1
+    if(!room(k))break
+    c[k]+=step
+  }
+  const shown=v=>{const text=format(v);return /[1-9]/.test(text)?text:format(0)}
+  return {figure:shown(N/100),gross:shown(G/100),spread:shown(-c[0]/100),charges:shown(-c[1]/100)}
+}
+
 // The headline's words while a finger holds exit i, each scoped to the first
 // i exits: the figure, the three terms (the worst losing streak so far on the
 // drawdown chart) and the count beside the figure. rest: that count's words
 // for the whole history ('126 trades', or with the test's name before it).
-// format: a number to its signed text (ui.js multiple). A figure that rounds
-// to zero carries no sign: the running sums leave float residue (3.55e-15 of
-// spread at 0 bps) that would print as -0.00R.
+// format: a number to its signed text (ui.js multiple); the terms add up as
+// printed (costTerms).
 export function heldReading(model,i,format,rest){
-  const at=runAt(model,i),shown=v=>{const text=format(v);return /[1-9]/.test(text)?text:format(0)}
-  return {i:at.i,net:at.net,figure:shown(at.net),gross:shown(at.gross),spread:shown(-at.spread),charges:shown(-at.charges),
+  const at=runAt(model,i)
+  return {i:at.i,net:at.net,...costTerms(at.gross,at.spread,at.charges,at.net,format),
     streak:String(model.streak[at.i]),scope:at.i<model.n?String(rest).replace(/\d+ trades$/,at.i+' of '+model.n+' trades'):String(rest)}
 }
 

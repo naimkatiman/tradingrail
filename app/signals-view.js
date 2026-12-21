@@ -1,5 +1,5 @@
 import { netNote } from './experiment.js'
-import { verdict, costSplit } from './signals-shape.js'
+import { verdict, costSplit, costTerms } from './signals-shape.js'
 import { breakEven, evenWords, evenZone } from './signals-even.js'
 import { doubleCosts } from '../lib/experiment.js'
 import { icon, multiple, percent, note } from './ui.js'
@@ -19,10 +19,10 @@ export function signalPanel(ctx,r,parts) {
   const tone=!s.n?'':value<0?' loss':value>0?' gain':''
   // The legend names each layer of the ridge with its swatch: the line before
   // costs, then the two amber strata the costs took (spread, then fee and
-  // slippage). Before costs less both is the headline after costs.
-  const split=costSplit(r.rows)
+  // slippage). Before costs less both is the headline after costs, to the cent as printed (costTerms).
+  const split=costSplit(r.rows),cost=s.n?costTerms(s.gross,split.spread,split.charges,s.net,multiple):{gross:'–',spread:'–',charges:'–'}
   const terms=draw?`<span class="sp-streak">Worst losing streak <b>${s.n?s.longest:'–'}</b></span>`:
-    `<span class="sp-gross">Before costs <b>${show(s.gross)}</b></span><span class="sp-spread">Spread <b>${show(-split.spread||0)}</b></span><span class="sp-fee">Fee + slippage <b>${show(-split.charges||0)}</b></span>`
+    `<span class="sp-gross">Before costs <b>${cost.gross}</b></span><span class="sp-spread">Spread <b>${cost.spread}</b></span><span class="sp-fee">Fee + slippage <b>${cost.charges}</b></span>`
   // The sentence names the scope (after costs); the line beside the number says how many trades and which test.
   const scope=s.n?(ctx.experiment?(ticks?'With 2× slippage, ':'With 2× spread & slippage, '):'')+s.n+' trades':''
   const result=`<div class="sp-result${tone}">

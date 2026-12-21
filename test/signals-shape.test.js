@@ -264,6 +264,29 @@ test('a held term that rounds to zero carries no sign, as the legend at rest pri
   }
 })
 
+// Evidence: at 20 bps the legend read '+55.98R, -100.80R, -6.55R' beside '-51.38R' (they add to -51.37R).
+test('before costs less both strata is the headline after costs as printed, at rest and at every held exit',async()=>{
+  const {heldReading}=await import('../app/signals-shape.js')
+  const {resultPanel}=await import('../app/proof-view.js')
+  const {defaults}=await import('../lib/proof.js')
+  const cents=text=>Math.round(Number(text.replace(/[R,]/g,''))*100)
+  const sums=(where,figure,gross,spread,charges)=>assert.equal(cents(gross)+cents(spread)+cents(charges),cents(figure),where+': '+[gross,spread,charges].join(', ')+' beside '+figure)
+  for(const spread of [0,1.2,3.7,5,9.9,12,15.5,20]){
+    const costs={...defaults,spread},run=analyze('signals',data,{costs})
+    const html=resultPanel({...ctx,controls:{costs,rule:'import',fraction:.3,riskPct:1},page:0,filter:'all',query:''},run)
+    const figure=html.match(/<div class="sp-figure"><strong>([^<]*)<\/strong>/)[1]
+    const term=name=>html.match(new RegExp('<span class="sp-'+name+'">[^<]*<b>([^<]*)</b>'))[1]
+    sums('rest at '+spread+' bps',figure,term('gross'),term('spread'),term('fee'))
+    const m=signalModel(chartData(ctx,run).points)
+    for(let i=1;i<=m.n;i++){
+      const held=heldReading(m,i,multiple,'')
+      sums(spread+' bps, exit '+i,held.figure,held.gross,held.spread,held.charges)
+      // Each term stays within a cent of its own value.
+      assert.ok(Math.abs(cents(held.spread)/100+m.spreadAt[i])<=.0100001&&Math.abs(cents(held.charges)/100+m.chargesAt[i])<=.0100001,'exit '+i)
+    }
+  }
+})
+
 test('holding the run rewrites every scoped word of the headline, and the whole-history comparison steps aside',async()=>{
   const {followInto}=await import('../app/signals-stage.js')
   const {heldReading}=await import('../app/signals-shape.js')
