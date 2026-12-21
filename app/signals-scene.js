@@ -598,6 +598,8 @@ function model(host,targets,handlers){
     flat=true
     handlers.explored?.(null)
     host.classList.remove('sp-live')
+    // The flat drawing prints its own levels, depth names and dates: the 3D ones go.
+    axes?.release();lanes?.release()
     axes=lanes=null
     chart=signalChart(host,targets,handlers)
     chart.focus(lit)
