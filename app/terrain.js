@@ -330,7 +330,7 @@ function model(host,targets,handlers){
   // Opened, the camera rises and turns to the right, away from the key: every
   // delay row separates from the next and the cut at the highest cost shows its
   // own profile. A drag down from there lowers it into the relief.
-  const opened=({width})=>phone({width})?{azimuth:.7,elevation:.4,zoom:1}:{azimuth:.7,elevation:.4,zoom:.95}
+  const opened=({width})=>phone({width})?{azimuth:.9,elevation:.65,zoom:1}:{azimuth:.9,elevation:.65,zoom:.95}
   // What the page lays over the stage, measured on resize only: the headline
   // and the bar with the 3D button in it. The model is fitted into what is
   // left, and the labels keep clear of both.
