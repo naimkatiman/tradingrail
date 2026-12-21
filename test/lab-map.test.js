@@ -348,6 +348,9 @@ test('the result levels are numbered on the face of the wall they measure, on a 
       assert.ok(l.valign==='bottom'&&l.at[1]<=line[1],'standing on its engraved line: '+l.text)
     }
   }
+  // The level the block stands on is its foot, numbered after the levels that frame the scale.
+  const footed=mapSpec({...specText,levels:[{value:-.3,text:'-0.30R'},...specText.levels]},flatAt,{width:390,height:900})
+  assert.deepEqual(footed.labels.filter(l=>l.kind==='level').map(l=>l.text),['0.00R','+0.20R'])
 })
 
 // Critics: a straight bracket between two surface points cut through the relief
@@ -481,6 +484,18 @@ test('a tag that names the ground stays above the ground\'s front edge',()=>{
   const spec=mapSpec({...specText,exit:{u:3,v:6,edge:'back',gain:'before'},everywhere:null},flatAt,{width:1440,height:960})
   assert.ok(spec.edge.length>=2,'the spec carries the front edge')
   for(const key of ['gain','loss'])assert.equal(spec.labels.find(l=>l.key===key).ground,true,key)
+  delete globalThis.getComputedStyle
+})
+
+test('a tag that names the ground looks for the nearest clear place on it when its set places are all taken',()=>{
+  const host=labelDom(),labels=mapLabels(host)
+  // A wall of lines across every set place; clear ground 60 px lower, above the front edge.
+  const lines=[[0,150,400,150],[0,175,400,175],[0,200,400,200]]
+  labels.place({width:400,height:320,edge:[[0,290],[400,290]],lines,labels:[{key:'g',kind:'side',text:'makes money',at:[200,170],clear:true,ground:true,tries:[[0,10],[0,-10]]}]})
+  const node=host.children[0].children.find(n=>n.tag==='span')
+  assert.notEqual(node.style.visibility,'hidden','it is shown')
+  const [,y]=/translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(node.style.transform).slice(1).map(Number)
+  assert.ok((y+24<150||y>200)&&y+24<=288,'clear of every line, above the edge: '+y)
   delete globalThis.getComputedStyle
 })
 

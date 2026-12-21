@@ -6,6 +6,8 @@
 // metrics when it changes, so a frame writes positions and never reads layout.
 // Every label is pointer-transparent: a press on one reaches the map below.
 const EDGE=12,GAP=4
+// The places around a ground tag, nearest first, out to 140 px across and 100 px up or down.
+const near=Array.from({length:29*21},(_,k)=>[(k%29-14)*10,(Math.floor(k/29)-10)*10]).sort((a,b)=>Math.hypot(a[0],a[1]*1.4)-Math.hypot(b[0],b[1]*1.4))
 
 export function mapLabels(host){
   const doc=host.ownerDocument
@@ -93,17 +95,27 @@ export function mapLabels(host){
       const w=it.w,h=it.h
       const corner=(x,y,align,valign)=>[align==='left'?x:align==='right'?x-w:x-w/2,valign==='top'?y:valign==='bottom'?y-h:y-h/2]
       let box=null
+      const fits=(x,y)=>{
+        const b={x,y,w,h}
+        if(x<EDGE||y<EDGE||x+w>width-EDGE||y+h>height-EDGE)return null
+        // A soft box (the pin) gives way to the labels that must stay: the caret and the axis names.
+        if(placed.some(p=>hits(b,p)&&!(p.soft&&l.keep)))return null
+        if(l.clear&&lines.some(s=>crosses(b,s)))return null
+        if(l.ground&&edge.length>1&&(y+h>edgeAt(x)-2||y+h>edgeAt(x+w)-2))return null
+        return b
+      }
       for(const [dx,dy,align,valign] of [[0,0],...(l.tries||[])]){
         let [x,y]=corner(l.at[0]+dx,l.at[1]+dy,align||l.align,valign||l.valign)
         if(l.keep){x=Math.max(EDGE,Math.min(width-EDGE-w,x));y=Math.max(EDGE,Math.min(height-EDGE-h,y))}
-        const b={x,y,w,h}
-        if(x<EDGE||y<EDGE||x+w>width-EDGE||y+h>height-EDGE)continue
-        // A soft box (the pin) gives way to the labels that must stay: the caret and the axis names.
-        if(placed.some(p=>hits(b,p)&&!(p.soft&&l.keep)))continue
-        if(l.clear&&lines.some(s=>crosses(b,s)))continue
-        if(l.ground&&edge.length>1&&(y+h>edgeAt(x)-2||y+h>edgeAt(x+w)-2))continue
-        box=b
-        break
+        box=fits(x,y)
+        if(box)break
+      }
+      // A tag that names the ground and found none of its set places takes
+      // the nearest clear place on that ground, nearest first, 10 px apart.
+      if(!box&&l.ground)for(const [dx,dy] of near){
+        const [x,y]=corner(l.at[0]+dx,l.at[1]+dy,l.align,l.valign)
+        box=fits(x,y)
+        if(box)break
       }
       if(!box){show(it,false);continue}
       placed.push(box)
@@ -237,8 +249,10 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   labels.push({key:'name-delay',kind:'name',text:names[1],at:nudge(high,8,compact?-14:-16),align:'left',valign:'bottom',keep:true,tries:[[0,-10],[0,-40],[-90,0],[-90,-30]]})
   // Result levels in R, numbered on the face of the no-delay cut where it is
   // tallest, each standing on its engraved line: zero first, then the outer
-  // levels, so a narrow wall keeps the ones that frame the scale.
-  const lv=d.levels||[],ranked=[...lv].sort((a,b)=>(a.value!==0)-(b.value!==0)||Math.abs(b.value)-Math.abs(a.value)||b.value-a.value)
+  // levels, so a narrow wall keeps the ones that frame the scale. The lowest
+  // is the level the block stands on, its foot: numbered last.
+  const lv=d.levels||[],foot0=Math.min(...lv.map(l=>l.value))
+  const ranked=[...lv].sort((a,b)=>(a.value!==0)-(b.value!==0)||(a.value===foot0)-(b.value===foot0)||Math.abs(b.value)-Math.abs(a.value)||b.value-a.value)
   let numbered=0
   for(const l of ranked){
     const p=at(l.value,0,'level')
@@ -279,7 +293,7 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   // The break-even line is named where it leaves the map; each side of it is
   // named on its own ground.
   const gainTag={key:'gain',kind:'side',text:'makes money',tone:'gain',clear:true,ground:true},lossTag={key:'loss',kind:'side',text:'loses money',tone:'loss',clear:true,ground:true}
-  const inside=[[0,0],[0,26],[-30,0],[30,0],[0,52],[-30,26],[30,26],[-60,0],[60,0],[0,-26],[-60,26],[60,26],[0,78],[-30,52],[30,52],[40,78],[40,104],[0,104],[40,130],[0,130],[40,156],[-40,104],[0,156],[80,52],[80,104],[80,156],[80,182],[40,182],[0,182],[120,130],[120,182],[80,208],[40,208]]
+  const inside=[[0,0],[0,26],[-30,0],[30,0],[0,52],[-30,26],[30,26],[-60,0],[60,0],[0,-26],[-60,26],[60,26],[0,78],[-30,52],[30,52],[40,78],[40,104],[0,104],[40,130],[0,130],[40,156],[-40,104],[0,156],[80,52],[80,104],[80,156],[80,182],[40,182],[0,182],[120,130],[120,182],[80,208],[40,208],[50,40],[60,52],[90,40],[90,64]]
   if(d.exit){
     const e=d.exit,p=at(e.u,e.v,e.edge)
     if(e.edge==='back'||e.edge==='front'){

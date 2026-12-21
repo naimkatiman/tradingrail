@@ -19,7 +19,9 @@ const S=10,PIN=.62
 // Footprint, height of the whole result span and camera pitch per screen. A
 // low pitch shows the relief in silhouette; the front stays square to the
 // camera, so the no-delay cut reads as an exact profile.
-const frame=small=>small?{W:7.2,D:12,span:3.6,tilt:.5,turn:0,pin:1.3}:{W:13,D:9,span:4,tilt:.44,turn:0,pin:1.4}
+// A landscape phone fits the map beside the reading: a narrower block, so it stands taller.
+const low=size=>size.width>size.height*1.5&&size.height<520
+const frame=(small,short)=>small?{W:7.2,D:12,span:3.6,tilt:.5,turn:0,pin:1.3}:short?{W:10,D:9,span:3.6,tilt:.5,turn:0,pin:1.3,short:true}:{W:13,D:9,span:4,tilt:.44,turn:0,pin:1.4}
 const hex=value=>new Color(value)
 
 // Matte clay whose colour is the result: pale near zero, deeper with size,
@@ -311,14 +313,14 @@ function model(host,targets,handlers){
   }
   const home=size=>{
     const next=phone(size)
-    if(data&&next!==small)queueMicrotask(()=>{if(stage&&data)api.set(data,true)})
+    if(data&&(next!==small||low(size)!==!!dims.short))queueMicrotask(()=>{if(stage&&data)api.set(data,true)})
     const rect=host.getBoundingClientRect(),inset=room(rect,size)
     // The box runs from the round level the block stands on to the pin's head
     // over the highest ground; in 3D the kit fits it into the room it opens.
     // The top follows the back row: the box's back corners set its top on
     // screen, and the ground falls away toward the longest delay, so a top at
     // the highest result left a band of nothing under the words.
-    const f=frame(next),head=PIN*f.pin+.2,back=field?Math.max(0,...field.value.slice(-field.cols))*scale:1
+    const f=frame(next,low(size)),head=PIN*f.pin+.2,back=field?Math.max(0,...field.value.slice(-field.cols))*scale:1
     const peak=Math.max(.3,back+head,field?field.high*scale+head-f.D*Math.tan(f.tilt)*.8:1)
     const b=[[-f.W/2,floor,-f.D/2],[f.W/2,peak,f.D/2]]
     return {azimuth:f.turn,elevation:f.tilt,box:b,inset}
@@ -466,7 +468,7 @@ function model(host,targets,handlers){
       data=next
       field=next.field
       small=phone(stage)
-      dims=frame(small)
+      dims=frame(small,low(stage))
       const span=Math.max(0,field.high)-Math.min(0,field.low)
       scale=span>0?dims.span/span:1
       floor=floorLevel(next.levels||[],field.low)*scale
