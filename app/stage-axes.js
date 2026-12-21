@@ -1,4 +1,4 @@
-import { levels, thin, beside, titleAt } from '../lib/levels.js'
+import { levels, thin, beside, titleAt, clearOf } from '../lib/levels.js'
 
 // Numbered axes for a stage: labels that always face the camera, sit outside
 // the data, never overlap one another and never go under 12 px. A value axis
@@ -136,6 +136,15 @@ export function axisLayer(host){
         }
         if(x<2||y<2||x+item.w>width-2||y+item.h>height-2)return null
         return {x,y,w:item.w,h:item.h}
+      })
+      // An along or depth title placed by the kit steps out past its own
+      // axis' tick labels (a slanted axis can bring them under it), so it
+      // never pushes a tick off; when it cannot clear them it gives way.
+      items.forEach((item,i)=>{
+        if(item.kind!=='title'||item.axis==='value'||item.title.at||!boxes[i])return
+        const side=tickRoom(item.axis).side,step=side==='left'?[-6,0]:side==='right'?[6,0]:side==='above'?[0,-6]:[0,6]
+        const moved=clearOf(boxes[i],items.map((other,k)=>other.kind===item.axis?boxes[k]:null),step)
+        boxes[i]=moved&&moved.x>=2&&moved.y>=2&&moved.x+moved.w<=width-2&&moved.y+moved.h<=height-2?moved:null
       })
       const kept=new Set(thin(boxes,4,spec.avoid?pins():[]))
       items.forEach((item,i)=>{

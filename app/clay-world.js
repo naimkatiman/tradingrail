@@ -375,7 +375,13 @@ export class BackdropMaterial extends MeshStandardMaterial{
 // Call it again only when the static layout changes, after release().
 //   const set=ground(stage,{boxes:[[-6,-1,-2,6,0,2]]})
 //   ... set.release()
-export function ground(stage,{boxes,level,sunFrom,pool,depth=.36,back,tint='#39425c',sun=.42,sky=.5,detail=1}={}){
+// contact:true is for data that stands on the floor itself (rows with no
+// plinth under them): the floor then also takes the live shadow map, so each
+// row casts onto the floor and meets it with a contact shadow that is crisp
+// at the base and widens with distance at rest. Keep the static set's own
+// meshes from casting (castShadow=false) or out of boxes, or their shadow
+// lands twice. Off by default: no existing view changes.
+export function ground(stage,{boxes,level,sunFrom,pool,depth=.36,back,tint='#39425c',sun=.42,sky=.5,detail=1,contact=false}={}){
   if(!boxes?.length)throw Error('ground() needs boxes')
   const low=Math.min(...boxes.map(b=>b[1])),floorAt=level??low
   const x0=Math.min(...boxes.map(b=>b[0])),x1=Math.max(...boxes.map(b=>b[3]))
@@ -388,7 +394,7 @@ export function ground(stage,{boxes,level,sunFrom,pool,depth=.36,back,tint='#394
   const bake=light=>shade({boxes,sunFrom:light,level:floorAt,lift:.012,back:wall,radius,front:z1+run,top:floorAt+tall*2.2+radius,span:[x0-run,x1+run],size,sun,sky,tint})
   let shadow=bake(sunFrom??stage?.light??daylight.sunFrom)
   const centre=[(x0+x1)/2,(floorAt+y1)/2,(z0+z1)/2],reach=Math.hypot(wide,y1-floorAt,z1-z0)/2+1.2
-  floor.receiveShadow=false
+  floor.receiveShadow=Boolean(contact)
   let unfollow=null
   if(stage){
     stage.add(floor,shadow)

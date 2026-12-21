@@ -333,10 +333,11 @@ export function createStage(host,options={}){
   const turn={azimuth:0,elevation:0,va:0,ve:0,held:false,rest:0,drift:motion.matches?0:look.drift,age:0}
   // Explore mode's offsets from the home camera, and the home Reset glides to.
   // homeView is the pose explore opens on (explore.pose), resting otherwise;
-  // fitView the offsets the home box is fitted at (the pose, with pose.fit).
+  // fitView the offsets the home box is fitted at (the pose's angles at zoom
+  // 1, unless pose.fit is false).
   const RESTING={azimuth:0,elevation:0,zoom:1}
   const view={...RESTING},homeView={...RESTING},fitView={...RESTING}
-  let exploring=false,busy=false,coarse=false,gliding=false
+  let exploring=false,busy=false,coarse=false,gliding=false,posedFit=false
   // The shadow coverage is also where the subject is: floors read it from
   // scene.userData.cover to centre their pool of light.
   const coverage={x:0,y:0,z:0,radius:10}
@@ -459,7 +460,9 @@ export function createStage(host,options={}){
       shiftX:inset.left+roomW/2-(width/2+(bounds[0]+bounds[1])/2*scale),shiftY:inset.top+roomH/2-(height/2-(bounds[2]+bounds[3])/2*scale)}
     // Keep the key light's shadow of the home box inside the frame.
     // A shadow may run past the frame only where the subject itself does.
-    if(look.keepShadow){
+    // A fit at an opened pose keeps the key as it is: turning the camera
+    // must not move the light (or rebake a floor's shadow).
+    if(look.keepShadow&&!posedFit){
       camera.setViewOffset(width,height,-want.shiftX,-want.shiftY,width,height)
       let x0=-.985,x1=.985,y0=-.985,y1=.985
       for(let i=0;i<8;i++){
@@ -605,9 +608,10 @@ export function createStage(host,options={}){
       if(sample.length<w*h*4)sample=new Uint8Array(w*h*4)
       const pixels=sample.subarray(0,w*h*4)
       try{gl.readPixels(x0,canvas.height-y1,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels)}catch{continue}
-      const text=colour(style.color)
-      if(!text)continue
-      const need=backing(text,pixels)
+      // Every ink the label holds (a <b> value, a tone) must read, not only its own.
+      const inks=[style.color]
+      for(const inner of node.querySelectorAll('*'))inks.push(getComputedStyle(inner).color)
+      const need=inks.some(ink=>{const text=colour(ink);return Boolean(text)&&backing(text,pixels)})
       if(need!==node.hasAttribute('data-backed'))node.toggleAttribute('data-backed',need)
     }
   }
@@ -715,16 +719,21 @@ export function createStage(host,options={}){
       if(width){width=0;resize()}
       invalidate(false)
     },
+    // Opening glides to the view's declared pose (a jump under reduced
+    // motion), fitted at that angle unless pose.fit is false; closing puts
+    // the resting camera back. Without a pose nothing changes.
     open(on){
       exploring=on
-      const declared=on?options.explore?.pose:null,want=typeof declared==='function'?declared({width:stage.width,height:stage.height}):declared
-      Object.assign(homeView,opened(want,viewLimits()))
-      Object.assign(fitView,want?.fit?{...homeView,zoom:1}:RESTING)
+      const declared=on?options.explore?.pose:null
+      const asked=typeof declared==='function'?declared({width:stage.width,height:stage.height,room:explore?.room()??null}):declared
+      Object.assign(homeView,opened(asked,viewLimits()))
+      posedFit=Boolean(asked)&&asked.fit!==false
+      Object.assign(fitView,posedFit?{azimuth:homeView.azimuth,elevation:homeView.elevation,zoom:1}:RESTING)
       if(!on){gliding=false;Object.assign(view,RESTING)}
       if(width){width=0;resize()}
-      if(on&&want){
+      if(on&&asked){
         // The limits follow the resting elevation, which the open fit may change.
-        Object.assign(homeView,opened(want,viewLimits()))
+        Object.assign(homeView,opened(asked,viewLimits()))
         if(motion.matches){gliding=false;Object.assign(view,homeView);seat()}
         else gliding=true
         nudged=true

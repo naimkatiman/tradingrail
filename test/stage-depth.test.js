@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {thin,beside,titleAt} from '../lib/levels.js'
+import {readFileSync} from 'node:fs'
+import {thin,beside,titleAt,clearOf} from '../lib/levels.js'
 import {opened,room} from '../lib/gesture.js'
 import {luminance,contrast,colour,backing,recede} from '../lib/legible.js'
 
@@ -40,6 +41,19 @@ test('an axis title sits at the middle of the axis, beyond its tick labels',()=>
   // One tick: the title sits beyond it. None: no title.
   assert.deepEqual(titleAt([[10,10]],'below',20,16,16,6),{x:0,y:36})
   assert.equal(titleAt([],'below',20,16,16,6),null)
+})
+
+test('an axis title steps out past its own tick labels on a slanted axis',()=>{
+  // Clear already: it stays where it is.
+  assert.deepEqual(clearOf(box(0,40),[box(0,0)],[0,6]),box(0,40))
+  // On a tick label: it steps down 6 px at a time until 4 px clear of every one.
+  assert.deepEqual(clearOf(box(0,10),[box(0,0),box(30,14)],[0,6]),box(0,34))
+  // Sideways for a depth title on the right.
+  assert.deepEqual(clearOf(box(10,0),[box(0,0)],[6,0]),box(46,0))
+  // It gives up after tries steps and returns null, so the tick keeps its place.
+  assert.equal(clearOf(box(0,0),[box(0,0,40,400)],[0,6],4),null)
+  // Missing boxes are ignored.
+  assert.deepEqual(clearOf(box(0,0),[null],[0,6]),box(0,0))
 })
 
 test('the opened pose is held inside the explore limits, and no pose is the resting one',()=>{
@@ -93,6 +107,18 @@ test('a quiet label is backed only where what is behind it would fall under 4.5:
   assert.equal(backing(text,new Uint8Array(0)),true)
   // Light text on a dark ground needs no backing.
   assert.equal(backing([255,255,255],fill([20,30,50])),false)
+})
+
+test('the quiet backing gives every kit ink at least 4.5:1, and a quiet label has no pill or shadow',()=>{
+  const css=readFileSync(new URL('../app/stage-kit.css',import.meta.url),'utf8')
+  const backed=/\.stage-quiet\[data-backed\][^{]*\{\s*background:(#[0-9a-f]{6})\s*\}/i.exec(css)
+  assert.ok(backed,'an opaque six-digit backing colour')
+  // Quiet text, the ink of values in it, and the gain and loss tones.
+  for(const ink of ['#3a4763','#131f38','#1c7559','#a83d27'])assert.ok(contrast(colour(ink),colour(backed[1]))>=4.5,ink+' on '+backed[1])
+  const quiet=/\n\.stage-quiet \{([^}]*)\}/.exec(css)[1]
+  assert.match(quiet,/background:none/)
+  assert.match(quiet,/box-shadow:none/)
+  assert.match(quiet,/pointer-events:none/)
 })
 
 test('a far row recedes toward the ground without losing what its hue says',()=>{
