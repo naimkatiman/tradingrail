@@ -424,6 +424,8 @@ function model(host,targets,handlers){
     host.classList.remove('rp-live')
     set?.release()
     set=null
+    // The 3D floor's scale labels leave with it: the flat strip draws its own.
+    axes?.release()
     axes=null
     chart=flatDesk(host,targets,handlers)
     if(data){chart.set(data);chart.pick(picked);chart.trial(tried,aside)}
@@ -433,6 +435,8 @@ function model(host,targets,handlers){
     const had=host.ownerDocument.activeElement===host
     chart?.destroy()
     chart=null
+    // The flat desk moved the shared tags: this layer places every one again.
+    labels.forget()
     stage?.dispose()
     stage=null
     flat=false
