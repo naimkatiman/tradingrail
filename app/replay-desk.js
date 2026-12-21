@@ -325,6 +325,9 @@ export function mountDesk(el,ctx,first){
       r=next
       // A reading from before the step no longer describes the desk.
       if(!chip.held)chip.hide()
+      // The step lets go of the inspected candle, unless a finger or a key
+      // burst still holds it, so the headline shows the desk again.
+      if(!quiet){pinned=null;hovered=-1;board.removeAttribute('data-hover')}
       sync(board,replay(ctx,r,narrow.matches))
       draw()
       const row=r.history.at(-1)

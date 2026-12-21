@@ -306,8 +306,12 @@ test('the desk carries the strip\'s scale and name as labels, and the inspected 
   assert.doesNotMatch(labels,/rp-tag/,'no reading floats over the candles')
   assert.match(html,/<div class="rp-result rp-reading" aria-hidden="true">/)
   // The reading and the headline share one slot: only one shows at a time.
+  // The reading is aria-hidden, so the covered headline is only made
+  // transparent: a screen reader keeps hearing the desk's own result.
   const css=readFileSync(new URL('../app/desk.css',import.meta.url),'utf8')
-  assert.match(css,/\.rp-stage\[data-reading\] \.rp-result:not\(\.rp-reading\),\.rp-stage:not\(\[data-reading\]\) \.rp-reading \{ visibility:hidden \}/)
+  assert.match(css,/^\.rp-stage\[data-reading\] \.rp-result:not\(\.rp-reading\) \{ opacity:0 \}$/m)
+  assert.match(css,/^\.rp-stage:not\(\[data-reading\]\) \.rp-reading \{ visibility:hidden \}$/m)
+  assert.doesNotMatch(css,/\.rp-result:not\(\.rp-reading\)[^{]*\{[^}]*(visibility:hidden|display:none)/,'the headline never leaves the accessibility tree for the reading')
 })
 
 test('the practice review writes every price in the desk format',()=>{

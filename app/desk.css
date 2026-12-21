@@ -194,8 +194,11 @@ html:not(.stage-locked) body[data-view=replay] .stage-safe { top:var(--rp-safe-t
 .rp-stage[data-drag] .rp-corner { opacity:0 }
 /* The inspected candle's reading takes the headline's place: one slot above
    the board, never over the candles or under the thumb. While a scrub holds
-   it there, the kit's floating chip would only repeat it. */
-.rp-stage[data-reading] .rp-result:not(.rp-reading),.rp-stage:not([data-reading]) .rp-reading { visibility:hidden }
+   it there, the kit's floating chip would only repeat it. The reading is
+   aria-hidden, so the headline under it is only made transparent: a screen
+   reader still hears the desk's own result. */
+.rp-stage[data-reading] .rp-result:not(.rp-reading) { opacity:0 }
+.rp-stage:not([data-reading]) .rp-reading { visibility:hidden }
 body:has(.rp-stage[data-scrub]) .stage-chip { visibility:hidden }
 
 .rp-sheet { position:absolute; z-index:7; left:50%; translate:-50% 0; bottom:96px; width:min(400px,calc(100vw - 24px)); max-height:calc(100svh - var(--top-h) - 130px); overflow:auto; padding:18px; border-radius:22px; background:#fffffff5; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a; outline:0 }
