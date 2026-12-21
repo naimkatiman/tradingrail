@@ -34,7 +34,7 @@ export function sizes(compact,aspect=compact?1.3:.4){
 // camera stands above and to the right, away from the key, so the cut's lit
 // ledge and the rim's shadow both show.
 const REST={azimuth:0,elevation:.42}
-const look={...daylight,fov:9,drift:0,occlusion:.3,softness:3,sunFrom:[-.5,.62,.6],sun:'#fffaf5',bounce:'#eef0f5',orbit:{azimuth:.3,elevation:.12,rest:.8}}
+const look={...daylight,fov:9,drift:0,occlusion:.3,softness:1.5,sunFrom:[-.5,.62,.6],sun:'#fffaf5',bounce:'#eef0f5',orbit:{azimuth:.3,elevation:.12,rest:.8}}
 const none={hx:0}
 let fine=null,rough=null
 
@@ -170,7 +170,7 @@ function model(host,targets,handlers){
     marks()
   }
   const ink={balance:paint.cord,equity:new Color('#b23f28'),climb:new Color('#23805f'),open:new Color('#8f9ab0'),cash:new Color('#8f9ab0')}
-  const tone={loss:new Color('#e07c5d'),gain:new Color('#4d9c82')}
+  const tone={loss:new Color('#ec9a7e'),floor:new Color('#b9472c'),gain:new Color('#4d9c82')}
   // The face, the cut and the cords for this data and scale.
   function hang(){
     for(const old of hung){stage.scene.remove(old);old.geometry.dispose()}
@@ -190,7 +190,8 @@ function model(host,targets,handlers){
     const k=perUnit/scale
     const c=riskCut(runs,{k})
     const col=new Float32Array(c.sign.length*3)
-    c.sign.forEach((s,v)=>{const t=s<0?tone.loss:tone.gain;col[v*3]=t.r;col[v*3+1]=t.g;col[v*3+2]=t.b})
+    // The floor is fired darker than the walls, so the wall's lit band between rim and floor reads as a drop.
+    c.sign.forEach((s,v)=>{const t=s<0?(c.part[v]===1?tone.floor:tone.loss):tone.gain;col[v*3]=t.r;col[v*3+1]=t.g;col[v*3+2]=t.b})
     const cut=new Mesh(geometry(c.position,c.normal,c.index,col),clay)
     const f=riskFace(runs,{left:left(),right:right(),top:0,bottom:floorY()})
     const front=new Mesh(geometry(f.position,f.normal,f.index),face)
@@ -370,7 +371,8 @@ function model(host,targets,handlers){
     return {...REST,elevation:d.compact?.54:REST.elevation,box:[[left(),floorY(),-d.cut],[right(),0,d.front+.06]],inset:room.inset}
   }
   // Opened, the camera swings further round and up, away from the key, to look down into the cut.
-  const pose=({width})=>width<700?{azimuth:.75,elevation:.2,zoom:.86}:{azimuth:.8,elevation:.15,zoom:.94}
+  // High enough that a turn or a tilt from here still looks down into the cut, never level with the face.
+  const pose=({width})=>width<700?{azimuth:.7,elevation:.4,zoom:1.08}:{azimuth:.75,elevation:.45,zoom:.94}
   function start(){
     stage=createStage(host,{
       look,home,
