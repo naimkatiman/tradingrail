@@ -305,28 +305,16 @@ test('the stage sheet leaves the shell its layout and gives phones a landscape l
   assert.match(css,/#content:empty \{ min-height:100svh \}/)
 })
 
-test('break-even is named on the plinth face where no well cuts it, at the right end when it can be',async()=>{
-  const {zeroAt,side}=await import('../app/journal-layout.js')
-  const size=measure({up:220,down:80},wide,6,.3,.12,.05)
-  // The example: the last bucket gains, so the name ends at the plinth's right end.
-  const at=zeroAt([-8.66,-78.94,216,219,180,80],wide,size,1)
-  close(at.x,side(wide)-.12)
-  assert.equal(at.side,'left')
-  // Every free run is the face between the wells: the name never crosses one.
-  const values=[200,-80,30,-5,-40,-60],narrow=measure({up:200,down:80},slim,6,.3,.12,.05)
-  const spot=zeroAt(values,slim,narrow,1.1)
-  const wells=pockets(values,slim,narrow)
-  assert.ok(spot,'a run wide enough exists')
-  assert.ok(wells.every(p=>spot.x<=p.x0-.04||spot.x-1.1>=p.x1+.04),'clear of every well')
-  // No run on the face but nothing stands at the right end: the name sits on
-  // the plinth's top edge there, above the face, never over a well.
-  const top=zeroAt([-1,-1,-1,-1,-1,-1],slim,narrow,1.1)
-  assert.equal(top.above,true)
-  close(top.x,side(slim)-.12)
-  // A gain at the right end and no run on the face: no name rather than one over a well or a bar.
-  assert.equal(zeroAt([-1,-1,-1,-1,-1,1],slim,narrow,3),null)
-  assert.equal(zeroAt([-1,-1,-1,-1,-1,-1],slim,narrow,3).above,true)
-  assert.equal(at.above,undefined)
+test('break-even is named where its line meets the wall, in the levels\' column, never over a bar',async()=>{
+  const {zeroMark,levelMarks}=await import('../app/journal-flat.js')
+  const {side,BACK}=await import('../app/journal-layout.js')
+  const data={values:[-8.66,-78.94,216,219,180,80],level:{up:219,down:79}}
+  const desk=zeroMark(data,wide,false),levels=levelMarks(data,measure(data.level,wide,6),wide,false)
+  assert.deepEqual(desk.at,[side(wide)+.1,0,BACK])
+  assert.ok(levels.every(m=>m.at[0]===desk.at[0]&&m.side===desk.side),'the same column as the levels')
+  // In the hand the column is the wall's left end: a first bucket that gains stands over it.
+  assert.equal(zeroMark({...data,values:[40,-1]},slim,true),null)
+  assert.deepEqual(zeroMark(data,slim,true).at,[-side(slim)+.06,0,BACK])
 })
 
 test('the headline reads the selected bucket, scoped, and the account total sits under it',async()=>{
