@@ -3,9 +3,23 @@ TradingRail
 
 [Open TradingRail](https://tradingrail.com/) · [Live quotes](https://tradingrail.com/quotes/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/tradingrail/releases/download/tradingrail-v1.3.1/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
 
+**See what spread, slippage and your own habits really cost your trading.** Free and open source. It runs in your browser with no sign-up and no broker login, and your files never leave your device.
+
 Open-source, local-first execution-cost verification. Replay trading signals after spread and slippage, measure what your broker actually quoted, gate AI trading agents in CI or over MCP, and contribute anonymized receipts to the Open Broker Spread Index. Runs in your browser or Node 22+ with zero dependencies and no broker login. Places no orders.
 
 ![SignalProof showing the cost of execution on synthetic gold data](docs/signalproof.png)
+
+Try it with your own data
+-------------------------
+
+| You want to know | Bring this | Open |
+| --- | --- | --- |
+| Which hours, sizes and charges cost you money | MT5 desktop: History tab, set to Positions, right-click, Report, HTML. Or a trades CSV | [Checkup](https://tradingrail.com/#journal) |
+| Whether a signal channel's calls made money after spread | Telegram Desktop: chat menu, Export chat history, JSON. Plus MT5 M1 bars for the same symbol (View, Symbols, Bars, Export) | [SignalProof](https://tradingrail.com/#signals) |
+| What your broker really quotes, hour by hour | MT5: View, Symbols, Ticks, Request, Export | [FX](https://tradingrail.com/#market), then Check my broker spread |
+| Whether a simple rule survives costs and a later period | Candles for one market | [Strategy Lab](https://tradingrail.com/#lab) |
+
+Every view opens with a labelled synthetic example first, so you can see what you'll get before you import anything. Tick **Remember these files in this browser** on import and they reopen on your next visit. Clear data forgets them.
 
 CLI, CI cost gate & MCP server for AI agents
 --------------------------------------------
