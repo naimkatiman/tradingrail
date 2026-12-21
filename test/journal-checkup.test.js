@@ -477,6 +477,18 @@ test('opened in 3D every window stands its own trades on a wall behind it, one b
   }
 })
 
+test('a hover keeps the opened wall\'s layout: it is laid out again only for a new lens, form or scale',async()=>{
+  const {wallFor}=await import('../app/journal-layout.js')
+  const splits=[{up:[50,20],upAt:[0,2],down:[-30],downAt:[1]}],size=measure({up:50,down:30},wide,6)
+  const f=wallFor(null,splits,wide,size)
+  assert.equal(f.bars.length,3)
+  // Same lens, form and scale (a hover, a pixel update): the very same wall, so no slot is written again.
+  assert.equal(wallFor(f,splits,wide,size),f)
+  assert.notEqual(wallFor(f,splits,wide,measure({up:50,down:30},wide,5)),f)
+  assert.notEqual(wallFor(f,splits,slim,size),f)
+  assert.notEqual(wallFor(f,[...splits],wide,size),f)
+})
+
 test('opening keeps the resting scale: every bar stays the height it had, only the camera moves',async()=>{
   const {keptSize,budget,roofOf,baseOf,ROOM}=await import('../app/journal-layout.js')
   const data={level:{up:220,down:80}},view={width:1440,height:930}

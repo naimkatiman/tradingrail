@@ -2,7 +2,7 @@ import { createStage, ease } from './stage-kit.js'
 import { paint, daylight, materials, corners, blocks, ground } from './clay-world.js'
 import { labelLayer } from './journal-labels.js'
 import { flatChart, phone, claims, clearance, scrubbing, wire, levelMarks, writeLevels, keepOf, ruleSpans, TILE } from './journal-flat.js'
-import { FRONT, BACK, FACE, FOOT, LIP, ROW, CHANNEL, CUT, MOST, litTile, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, pockets, roofOf, baseOf, field, ends, wallBox, keptSize, ROOM } from './journal-layout.js'
+import { FRONT, BACK, FACE, FOOT, LIP, ROW, CHANNEL, CUT, MOST, litTile, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, pockets, roofOf, baseOf, wallFor, ends, wallBox, keptSize, ROOM } from './journal-layout.js'
 import { BoxGeometry, Mesh, Group, ExtrudeGeometry, Shape, SpotLight, Color, MeshBasicMaterial } from '../lib/three.js'
 
 // One Checkup lens as a clay model (see journal-layout.js for where things
@@ -244,8 +244,8 @@ function model(host,targets,handlers){
     })
     state.n=list.length
     state.tray=state.selected>=0&&state.selected<list.length?tray(data.splits[state.selected],form,size,TILE/state.unit,90,keepOf(layer,targets,state.px||state.unit)):null
-    // The opened wall's rows, at this scale: laid out always, raised only in 3D.
-    const f=state.field=field(data.splits,form,size)
+    // The opened wall's rows, at this scale: laid out once per lens and scale, raised only in 3D.
+    const f=state.field=wallFor(state.field,data.splits,form,size)
     const named=ends(f.deep,f.cut),before=state.ends.map(r=>r.text).join()
     state.ends=named
     if(named.map(r=>r.text).join()!==before){(targets.ranks||[]).forEach((node,k)=>{node.textContent=named[k]?.text??''});layer.measure()}
@@ -285,7 +285,8 @@ function model(host,targets,handlers){
       }
     }
     // The trades on the opened wall rise with it and colour with the selection.
-    const f=state.field,mark=[f,state.open,state.selected]
+    // Down, every slot is empty whatever is selected: nothing to write again.
+    const f=state.field,mark=[f,state.open,state.open>.001?state.selected:-1]
     if(!raised||mark.some((v,i)=>v!==raised[i])){
       raised=mark
       for(const name of ['position','color'])trades.getAttribute(name).needsUpdate=true

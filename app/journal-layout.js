@@ -205,6 +205,10 @@ export function field(splits,form,size,most=MOST){
   return {bars,deep,cut,back,step,first,zOf:k=>first+k*step}
 }
 const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]??'th')
+// The field for one lens, form and scale, laid out again only when one of
+// them changes: a hover or a pixel update keeps the same wall, so the scene
+// writes none of its slots again.
+export const wallFor=(last,splits,form,size)=>last&&last.splits===splits&&last.form===form&&last.size===size?last:{...field(splits,form,size),splits,form,size}
 // The depth's two names: the largest trade at the back, the smallest in front.
 // With a row cut short the front trade is not its smallest: it is named by rank.
 export const ends=(deep,cut=false)=>deep>1?[{k:0,text:'largest'},{k:deep-1,text:cut?nth(deep)+' largest':'smallest'}]:[{k:0,text:'largest'}]
