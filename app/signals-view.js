@@ -21,7 +21,7 @@ export function signalPanel(ctx,r,parts) {
   // costs, then the two amber strata the costs took (spread, then fee and
   // slippage). Before costs less both is the headline after costs.
   const split=costSplit(r.rows)
-  const terms=draw?`<span>Worst losing streak <b>${s.n?s.longest:'–'}</b></span>`:
+  const terms=draw?`<span class="sp-streak">Worst losing streak <b>${s.n?s.longest:'–'}</b></span>`:
     `<span class="sp-gross">Before costs <b>${show(s.gross)}</b></span><span class="sp-spread">Spread <b>${show(-split.spread||0)}</b></span><span class="sp-fee">Fee + slippage <b>${show(-split.charges||0)}</b></span>`
   // The sentence names the scope (after costs); the line beside the number says how many trades and which test.
   const scope=s.n?(ctx.experiment?(ticks?'With 2× slippage, ':'With 2× spread & slippage, '):'')+s.n+' trades':''

@@ -229,3 +229,49 @@ test('the cost layer splits into spread and fee plus slippage that add up to the
   assert.equal(runAt(m,0).net,0)
   assert.equal(runAt(m,m.n+5).i,m.n)
 })
+
+// Evidence: a landscape phone holding exit 43 read '+27.03R 126 trades', a running figure under the whole history's count.
+test('a held exit reads its own scope: the trades it covers and, on the drawdown chart, the worst losing streak so far',async()=>{
+  const {heldReading}=await import('../app/signals-shape.js')
+  const m=signalModel(chartData(ctx,r).points)
+  const held=heldReading(m,43,multiple,'126 trades')
+  assert.equal(held.figure,multiple(m.net[43]))
+  assert.equal(held.scope,'43 of 126 trades')
+  assert.equal(heldReading(m,43,multiple,'With 2× spread & slippage, 126 trades').scope,'With 2× spread & slippage, 43 of 126 trades')
+  // The last exit is the whole history: the same words the headline has at rest.
+  assert.equal(heldReading(m,m.n,multiple,'126 trades').scope,'126 trades')
+  // The streak is lib/research.js summary().longest over the first i exits.
+  const dd=signalModel(chartData({...ctx,chart:'drawdown'},r).points,true)
+  const rows=r.rows.filter(row=>Number.isFinite(row.net)).sort((a,b)=>a.at-b.at)
+  for(const i of [1,43,90,dd.n]){
+    let run=0,most=0
+    for(const row of rows.slice(0,i)){run=row.net<0?run+1:0;most=Math.max(most,run)}
+    assert.equal(heldReading(dd,i,multiple,'126 trades').streak,String(most),'exit '+i)
+  }
+  assert.equal(heldReading(dd,dd.n,multiple,'').streak,String(r.summary.longest))
+})
+
+test('holding the run rewrites every scoped word of the headline, and the whole-history comparison steps aside',async()=>{
+  const {followInto}=await import('../app/signals-stage.js')
+  const {heldReading}=await import('../app/signals-shape.js')
+  const fake=()=>{
+    const nodes={},classes=new Set(['sp-result','gain'])
+    for(const q of ['.sp-figure strong','.sp-scope','.sp-verdict','.sp-gross b','.sp-spread b','.sp-fee b','.sp-streak b'])nodes[q]={textContent:'rest'}
+    return {nodes,classes,querySelector:q=>nodes[q]||null,classList:{toggle:(c,on)=>on?classes.add(c):classes.delete(c)}}
+  }
+  const m=signalModel(chartData(ctx,r).points),held=heldReading(m,43,multiple,'126 trades'),node=fake()
+  followInto(node,held,'Closed · exit 43 of 126')
+  assert.equal(node.nodes['.sp-figure strong'].textContent,held.figure)
+  assert.equal(node.nodes['.sp-scope'].textContent,'43 of 126 trades')
+  assert.equal(node.nodes['.sp-verdict'].textContent,'Closed · exit 43 of 126')
+  assert.equal(node.nodes['.sp-gross b'].textContent,held.gross)
+  assert.equal(node.nodes['.sp-spread b'].textContent,held.spread)
+  assert.equal(node.nodes['.sp-fee b'].textContent,held.charges)
+  assert.equal(node.classes.has('gain'),m.net[43]>0)
+  const dd=signalModel(chartData({...ctx,chart:'drawdown'},r).points,true),down=fake()
+  followInto(down,heldReading(dd,43,multiple,'126 trades'),'')
+  assert.equal(down.nodes['.sp-streak b'].textContent,heldReading(dd,43,multiple,'').streak)
+  // The comparison (netNote, the Down/Up chip) is whole history: hidden while the board follows a finger.
+  const {readFileSync}=await import('node:fs')
+  assert.match(readFileSync(new URL('../app/signals-stage.css',import.meta.url),'utf8'),/\.sp-following \.sp-compare \{ visibility:hidden \}/)
+})

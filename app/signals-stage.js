@@ -1,5 +1,5 @@
 import { signalScene } from './signals-scene.js'
-import { signalModel, exitAt, exitMoney, runAt } from './signals-shape.js'
+import { signalModel, exitAt, exitMoney, heldReading } from './signals-shape.js'
 import { states } from './proof-view.js'
 import { multiple, day, time } from './ui.js'
 
@@ -76,20 +76,30 @@ function write(i){
 }
 
 // While a finger holds the run on a phone, the headline reads where the run
-// stood at that exit: the result after costs, which exit, and the same three
-// terms as the whole history. It returns to the whole history on release.
+// stood at that exit: the result after costs, which exit, how many trades
+// that covers, and the same terms as the whole history (the worst losing
+// streak so far on the drawdown chart). The comparison beside it is whole
+// history, so it steps aside (signals-stage.css .sp-following). All of it
+// returns to the whole history on release.
 function follow(i){
   const {board,model}=live.now,result=board.querySelector('.sp-result')
   if(!result||!model.n)return
-  if(!live.saved||live.saved.node!==result)live.saved={node:result,html:result.innerHTML,tone:result.className}
-  const at=runAt(model,i),w=words(i),put=(q,text)=>{const node=result.querySelector(q);if(node&&node.textContent!==text)node.textContent=text}
-  put('.sp-figure strong',multiple(at.net))
-  put('.sp-verdict',w?w.what:'')
-  put('.sp-gross b',multiple(at.gross))
-  put('.sp-spread b',multiple(-at.spread||0))
-  put('.sp-fee b',multiple(-at.charges||0))
-  result.classList.toggle('gain',at.net>0)
-  result.classList.toggle('loss',at.net<0)
+  if(!live.saved||live.saved.node!==result)live.saved={node:result,html:result.innerHTML,tone:result.className,scope:result.querySelector('.sp-scope')?.textContent||''}
+  const w=words(i)
+  followInto(result,heldReading(model,i,multiple,live.saved.scope),w?w.what:'')
+}
+// Writes a held reading (signals-shape.js heldReading) into the headline.
+export function followInto(result,held,what){
+  const put=(q,text)=>{const node=result.querySelector(q);if(node&&node.textContent!==text)node.textContent=text}
+  put('.sp-figure strong',held.figure)
+  put('.sp-scope',held.scope)
+  put('.sp-verdict',what)
+  put('.sp-gross b',held.gross)
+  put('.sp-spread b',held.spread)
+  put('.sp-fee b',held.charges)
+  put('.sp-streak b',held.streak)
+  result.classList.toggle('gain',held.net>0)
+  result.classList.toggle('loss',held.net<0)
 }
 function unfollow(){
   const saved=live?.saved

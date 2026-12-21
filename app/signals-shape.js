@@ -36,7 +36,9 @@ export function signalModel(points,draw=false){
   const stop=new Float64Array(n),target=new Float64Array(n),kind=new Array(n),t=new Float64Array(n+1)
   // The two strata as running sums: what the spread and what fee plus slippage had taken by each exit.
   const spreadAt=new Float64Array(n+1),chargesAt=new Float64Array(n+1)
-  let lo=0,hi=0,laneLo=0,laneHi=0,wins=0,losses=0,spread=0,charges=0
+  // The worst losing streak by each exit, counted as lib/research.js summary() counts longest.
+  const streak=new Uint32Array(n+1)
+  let lo=0,hi=0,laneLo=0,laneHi=0,wins=0,losses=0,spread=0,charges=0,run=0
   t[0]=points[0]?.t??0
   for(let i=1;i<=n;i++){
     const p=points[i],o=p.order
@@ -60,6 +62,8 @@ export function signalModel(points,draw=false){
     laneLo=Math.min(laneLo,v,Math.min(tradeGross[k],0));laneHi=Math.max(laneHi,v,tradeGross[k])
     if(v>0)wins++
     else if(v<0)losses++
+    run=v<0?run+1:0
+    streak[i]=Math.max(streak[k],run)
   }
   const marks=n?levels(lo,hi,5):[0]
   const step=marks.length>1?marks[1]-marks[0]:1
@@ -68,7 +72,7 @@ export function signalModel(points,draw=false){
   const top=hi>0?Math.ceil(hi/step-1e-9)*step:0,bottom=lo<0?Math.floor(lo/step+1e-9)*step:0
   laneLo=Math.min(laneLo,-1);laneHi=Math.max(laneHi,1)
   const kinds=exitKinds(trade,kind,tradeGross)
-  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,lo,hi,top,bottom,step,laneLo,laneHi,wins,losses,spread,charges,spreadAt,chargesAt}
+  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,lo,hi,top,bottom,step,laneLo,laneHi,wins,losses,spread,charges,spreadAt,chargesAt,streak}
 }
 
 // Where the run stood at exit i, split the way the cost layer is drawn: the
@@ -77,6 +81,17 @@ export function signalModel(points,draw=false){
 export function runAt(model,i){
   const k=Math.max(0,Math.min(model.n,Math.round(i)||0))
   return {i:k,gross:model.gross[k],spread:model.spreadAt[k],charges:model.chargesAt[k],net:model.net[k]}
+}
+
+// The headline's words while a finger holds exit i, each scoped to the first
+// i exits: the figure, the three terms (the worst losing streak so far on the
+// drawdown chart) and the count beside the figure. rest: that count's words
+// for the whole history ('126 trades', or with the test's name before it).
+// format: a number to its signed text (ui.js multiple).
+export function heldReading(model,i,format,rest){
+  const at=runAt(model,i)
+  return {i:at.i,net:at.net,figure:format(at.net),gross:format(at.gross),spread:format(-at.spread||0),charges:format(-at.charges||0),
+    streak:String(model.streak[at.i]),scope:at.i<model.n?String(rest).replace(/\d+ trades$/,at.i+' of '+model.n+' trades'):String(rest)}
 }
 
 // The two cost strata over the whole history, summed from the verified rows
