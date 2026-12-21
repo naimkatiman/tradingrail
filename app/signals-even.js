@@ -34,7 +34,7 @@ function sweep(market,signals,costs,axis){
     // The running result after costs at this step, from the origin: one ridge in depth.
     const curve=new Float64Array(s.n+1)
     s.series.forEach((p,k)=>{curve[k+1]=p.net})
-    curves.push({cost,n:s.n,net:s.n?s.net:0,curve})
+    curves.push({cost,net:s.n?s.net:0,curve})
   }
   const text=zeroBand({cells},{j:0})
   const band=/^Break-even band · /.test(text)?text.replace('Break-even band · ',''):null
@@ -63,15 +63,15 @@ export function depthRows(even,most=600){
 }
 function rowsOf(even,most){
   let lo=0,hi=0
-  const rows=even.curves.map(({cost,n,net,curve})=>{
+  const rows=even.curves.map(({cost,net,curve})=>{
     const {x,y}=thinRidge(curve,most)
     for(const v of y){lo=Math.min(lo,v);hi=Math.max(hi,v)}
-    return {cost,n,x,y,final:net,tone:net>0?'gain':net<0?'loss':'flat'}
+    return {cost,x,y,final:net,tone:net>0?'gain':net<0?'loss':'flat'}
   })
   // band: the last sampled step that still made money and the first that did
   // not, where the ridges change colour (null when none breaks even).
   const band=even.band&&even.profit!=null&&even.next!=null?[even.profit,even.next]:null
-  return {axis:even.axis,columns:even.columns,rows,lo,hi,band,words:even.band}
+  return {axis:even.axis,columns:even.columns,rows,lo,hi,band}
 }
 
 // A ridge of many exits kept to about 2 x most points: the origin, the last

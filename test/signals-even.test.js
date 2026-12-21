@@ -77,7 +77,9 @@ test('every ridge in depth is the running result lib/ computes at its sampled sp
   assert.equal(rows.rows.find(r=>r.cost===b).tone,'loss')
   // The band the depth axis marks is the band the words state, its ends sampled steps.
   assert.deepEqual(rows.band,[a,b])
-  assert.equal(rows.words,even.band)
+  // Evidence (Round 05 repair): rows.words and every row's n were carried and never read by the app.
+  assert.deepEqual(Object.keys(rows).sort(),['axis','band','columns','hi','lo','rows'])
+  for(const row of rows.rows)assert.deepEqual(Object.keys(row).sort(),['cost','final','tone','x','y'])
   // The scale covers every ridge.
   assert.equal(rows.lo,Math.min(0,...rows.rows.flatMap(r=>Array.from(r.y))))
   assert.equal(rows.hi,Math.max(0,...rows.rows.flatMap(r=>Array.from(r.y))))
