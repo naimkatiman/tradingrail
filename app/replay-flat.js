@@ -36,7 +36,7 @@ export function scrubbing(handlers,count,hover){
 // gestures.
 export function flatDesk(host,targets,handlers,live=true){
   const svg=host.querySelector('svg'),labels=tagLayer(targets)
-  let model=null,area=null,hovered=-1,picked=-1,held=false,tried=null
+  let model=null,area=null,hovered=-1,picked=-1,held=false,tried=null,aside=false
   const chosen=()=>hovered>=0?hovered:picked
   const n0=v=>Math.max(0,v)
   function draw(){
@@ -46,7 +46,7 @@ export function flatDesk(host,targets,handlers,live=true){
     const {points,min,max,plan}=model,n=points.length
     const x0=inset.left,x1=w-inset.right,y0=inset.top,y1=h-inset.bottom
     const left=x0+labels.gutter(small),right=n0(x1-10),top=y0+10,bottom=Math.max(top+40,y1-34)
-    const future=Math.max((right-left)*(small?.3:.15),small?108:176),now=right-future
+    const future=Math.max((right-left)*(small?.24:.13),labels.rail(small)),now=right-future
     const start=left+8,end=now-8,pitch=n0(end-start)/Math.max(n,6),half=Math.max(1.25,Math.min(16,pitch*.34)),wick=Math.max(.75,pitch*.05)
     const pad=10,X=i=>end-(n-i-.5)*pitch,Y=v=>bottom-pad-(v-min)/(max-min||1)*n0(bottom-top-pad*2)
     const shelf=v=>Math.max(top+3,Math.min(bottom-3,Y(v)))
@@ -63,34 +63,42 @@ export function flatDesk(host,targets,handlers,live=true){
     const t=tried&&points[tried.from]&&points[tried.to]?tried:null
     if(t){
       const a=points[t.fill]?X(t.fill)-pitch/2:X(t.from)+pitch/2,b=Math.max(a+pitch/2,X(t.to)+pitch/2),base=t.entry??t.plan
-      body+=band('rp-zone was gain',a,b,base,t.target)+band('rp-zone was loss',a,b,base,t.stop)+(t.target>=min&&t.target<=max?line('rp-rail target thin',a,b,shelf(t.target)):'')+(t.stop>=min&&t.stop<=max?line('rp-rail stop thin',a,b,shelf(t.stop)):'')
+      body+=band('rp-zone was gain',a,b,base,t.target)+band('rp-zone was loss',a,b,base,t.stop)+(t.target>=min&&t.target<=max?line('rp-rail target thin',a,Math.max(b,now),shelf(t.target)):'')+(t.stop>=min&&t.stop<=max?line('rp-rail stop thin',a,Math.max(b,now),shelf(t.stop)):'')
     }else if(closed?.fresh){
       const a=X(closed.from)-pitch/2,b=X(closed.to)+pitch/2
       body+=band('rp-zone gain',a,b,closed.entry,closed.target)+band('rp-zone loss',a,b,closed.entry,closed.stop)
-      for(const [kind,v] of [['target',closed.target],['stop',closed.stop]])if(v>=min&&v<=max)body+=line('rp-rail thin '+kind,a,b,shelf(v))
+      // The trade that just closed is the one on the desk: its levels run on to now.
+      const reach=model.rest?Math.max(b,now):b
+      for(const [kind,v] of [['target',closed.target],['stop',closed.stop]])if(v>=min&&v<=max)body+=line('rp-rail thin '+kind,a,reach,shelf(v))
     }
+    // Once its box is gone, a past trade keeps a fine cord from its fill to its exit, behind the candles.
+    if(closed&&!closed.fresh&&!closed.cut&&!t)body+='<path class="rp-path'+(closed.net<0?' loss':'')+'" d="M'+(X(closed.from)-half).toFixed(1)+' '+shelf(closed.entry).toFixed(1)+'L'+(X(closed.to)+half).toFixed(1)+' '+shelf(closed.exit).toFixed(1)+'"/>'
     points.forEach((p,i)=>{
       const up=p.c>=p.o,kind=(up?'up':'down')+(i===c?' on':''),high=Y(Math.max(p.o,p.c)),tall=Math.max(2.5,Math.abs(Y(p.o)-Y(p.c)))
       body+=rect('rp-wick '+kind,X(i)-wick,Y(p.h),wick*2,Math.max(2,Y(p.l)-Y(p.h)),wick)+rect('rp-body '+kind,X(i)-half,high-(tall>Math.abs(Y(p.o)-Y(p.c))?(tall-Math.abs(Y(p.o)-Y(p.c)))/2:0),half*2,tall,Math.min(3,half*.4))
     })
     // The hidden part and its hard edge at now.
     // Reeded glass, one flute per candle slot, as on the board.
-    body+='<defs><linearGradient id="rp-flute" x1="0" x2="1"><stop offset="0" stop-color="#c7cfdd"/><stop offset=".45" stop-color="#f4f6fa"/><stop offset="1" stop-color="#cfd6e3"/></linearGradient><pattern id="rp-flutes" patternUnits="userSpaceOnUse" x="'+now.toFixed(1)+'" y="0" width="'+Math.max(4,pitch).toFixed(2)+'" height="8"><rect width="'+Math.max(4,pitch).toFixed(2)+'" height="8" fill="url(#rp-flute)"/></pattern></defs>'
+    body+='<defs><linearGradient id="rp-flute" x1="0" x2="1"><stop offset="0" stop-color="#dde2eb"/><stop offset=".45" stop-color="#f4f6fa"/><stop offset="1" stop-color="#e1e6ee"/></linearGradient><pattern id="rp-flutes" patternUnits="userSpaceOnUse" x="'+now.toFixed(1)+'" y="0" width="'+Math.max(4,pitch).toFixed(2)+'" height="8"><rect width="'+Math.max(4,pitch).toFixed(2)+'" height="8" fill="url(#rp-flute)"/></pattern></defs>'
     body+=rect('rp-veil',now,top,right-now,bottom-top,0)+rect('rp-reed',now,top,right-now,bottom-top,0)
     const fill=model.filled>=0&&points[model.filled]?model.filled:-1,base=model.entry??model.last.c,since=model.since>=0&&points[model.since]?model.since:-1,from=since>=0?X(since)-pitch/2:now
-    if(plan){
+    if(plan&&!model.rest&&!(aside&&!plan.locked)){
       // A plan not yet traded is a draft: faint zones and dashed rails.
       const draft=plan.locked?'':' draft'
       body+=band('rp-zone gain'+draft,from,right,base,plan.target)+band('rp-zone loss'+draft,from,right,base,plan.stop)
       body+=line('rp-rail target'+draft+(held==='target'?' on':''),from,right,shelf(plan.target))+line('rp-rail stop'+draft+(held==='stop'?' on':''),from,right,shelf(plan.stop))
     }
     if(since>=0)body+=line('rp-cord',fill>=0?X(fill):from,right,shelf(model.entry))
-    if(fill>=0)body+='<circle class="rp-stud" cx="'+X(fill).toFixed(1)+'" cy="'+shelf(model.entry).toFixed(1)+'" r="5"/>'
-    if(closed&&!t&&!closed.cut)body+='<circle class="rp-stud" cx="'+X(closed.from).toFixed(1)+'" cy="'+shelf(closed.entry).toFixed(1)+'" r="5"/>'
-    if(closed&&!t)body+='<circle class="rp-stud '+(closed.net<0?'loss':'gain')+'" cx="'+X(closed.to).toFixed(1)+'" cy="'+shelf(closed.exit).toFixed(1)+'" r="5"/>'
-    if(t&&t.entry!=null&&points[t.fill])body+='<circle class="rp-stud" cx="'+X(t.fill).toFixed(1)+'" cy="'+shelf(t.entry).toFixed(1)+'" r="4.5"/>'
-    if(t&&t.entry!=null&&!t.open)body+='<circle class="rp-stud '+(t.net<0?'loss':'gain')+'" cx="'+X(t.to).toFixed(1)+'" cy="'+shelf(t.exit).toFixed(1)+'" r="5"/>'
-    body+=line('rp-now',X(n-1)+half,now,Y(model.last.c))+'<path class="rp-edge" d="M'+now.toFixed(1)+' '+(top-2).toFixed(1)+'V'+(bottom+2).toFixed(1)+'"/>'
+    // Fills and exits are short ticks beside their candle, as an OHLC bar
+    // marks its open (left) and close (right): they never sit on a body.
+    const len=Math.max(4,pitch*.26)
+    const mark=(cls,i,side,v)=>rect('rp-stud'+cls,side<0?X(i)-half-1.5-len:X(i)+half+1.5,shelf(v)-1.75,len,3.5,1.75)
+    if(fill>=0)body+=mark('',fill,-1,model.entry)
+    if(closed&&!t&&!closed.cut)body+=mark('',closed.from,-1,closed.entry)
+    if(closed&&!t)body+=mark(closed.net<0?' loss':' gain',closed.to,1,closed.exit)
+    if(t&&t.entry!=null&&points[t.fill])body+=mark('',t.fill,-1,t.entry)
+    if(t&&t.entry!=null&&!t.open)body+=mark(t.net<0?' loss':' gain',t.to,1,t.exit)
+    body+=(model.rest?'':line('rp-now',X(n-1)+half,now,Y(model.last.c)))+'<path class="rp-edge" d="M'+now.toFixed(1)+' '+(top-2).toFixed(1)+'V'+(bottom+2).toFixed(1)+'"/>'
     svg.innerHTML=body
     labels.place({left,now,right,top,bottom,board:[x0,y0,x1,y1],under:()=>(bottom+y1)/2,n,small,width:w,height:h,y:shelf,x:X,high:i=>Y(points[i].h),low:i=>Y(points[i].l)},model,c,held)
   }
@@ -119,7 +127,7 @@ export function flatDesk(host,targets,handlers,live=true){
     set(next){model=next;model.trial=tried;if(!next.live)hovered=-1;labels.measure();draw()},
     pick(i){picked=i;hovered=-1;draw();scrub?.sync()},
     hold(on){held=on;draw()},
-    trial(next){tried=next;if(model){model.trial=next;draw()}},
+    trial(next,live=false){tried=next;aside=Boolean(next)&&live;if(model){model.trial=next;draw()}},
     measure(){labels.measure();draw()},
     span:()=>area&&model?Math.max(0,area.bottom-area.top-20)/(model.max-model.min||1):1,
     destroy(){

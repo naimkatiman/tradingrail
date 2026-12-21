@@ -2,7 +2,8 @@
    the controls float over it. The shell owns the top bar, the rail, the dock
    and the footer's padding; this sheet owns the stage only. */
 body[data-view=replay] #heading { display:none }
-body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gutter) + 4px); bottom:22px; width:min(250px,19vw); padding:0; text-align:left; font-size:12px; line-height:1.45; color:var(--text-3); pointer-events:none }
+/* The honesty line sits on the centre axis under the control bar, one line. */
+body[data-view=replay] footer { position:absolute; z-index:4; left:0; right:0; bottom:12px; width:auto; padding:0; text-align:center; font-size:12px; line-height:16px; color:var(--text-3); pointer-events:none }
 
 .rp-stage { position:relative; height:100svh; min-height:600px; overflow:hidden; isolation:isolate; color:var(--text); background:linear-gradient(#eef1f6 50%,#e4e8f0);
   --gain:#1c7559; --loss:#a83d27; --stage-explore-bottom:calc(100% - var(--top-h) - 56px) }
@@ -22,7 +23,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-body.down { fill-opacity:.88 }
 .rp-body.on { stroke:#131f38; stroke-width:1.5 }
 .rp-veil { fill:#e3e8f1; fill-opacity:.92 }
-.rp-reed { fill:url(#rp-flutes); fill-opacity:.55 }
+.rp-reed { fill:url(#rp-flutes); fill-opacity:.4 }
 .rp-edge { stroke:#1a45cc; stroke-width:2.5; fill:none }
 .rp-zone.gain { fill:#3f8f74; fill-opacity:.2 }
 .rp-zone.loss { fill:#c47c5d; fill-opacity:.24 }
@@ -36,7 +37,9 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-rail.on { stroke-width:3 }
 .rp-cord { stroke:#1b2947; stroke-width:1.5; stroke-dasharray:5 3; fill:none }
 .rp-now { stroke:#1a45cc; stroke-width:1.5; fill:none }
-.rp-stud { fill:#1a45cc; stroke:#fff; stroke-width:1.5 }
+.rp-stud { fill:#1a45cc; stroke:#fff; stroke-width:1 }
+.rp-path { stroke:#3f8f74; stroke-opacity:.55; stroke-width:1.25; stroke-dasharray:4 3; fill:none }
+.rp-path.loss { stroke:#c47c5d }
 .rp-stud.gain { fill:#1c7559 }
 .rp-stud.loss { fill:#a83d27 }
 
@@ -52,7 +55,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-figure strong.rp-price { font-size:clamp(40px,3.8vw,54px) }
 .rp-figure>span { font-size:17px; font-weight:650; font-variant-numeric:tabular-nums }
 .rp-side-tag { padding:3px 10px; border-radius:999px; background:#fff; color:var(--text-2); font-size:14px !important; box-shadow:0 1px 3px #1b2a4a24 }
-.rp-line { margin-top:8px !important; font-size:15px; line-height:1.4; color:var(--text-3) }
+.rp-line { width:fit-content; margin-top:8px !important; font-size:15px; line-height:1.4; color:var(--text-3) }
 .rp-line b { color:var(--text); font-weight:640; font-variant-numeric:tabular-nums }
 .rp-line { color:var(--text-2) }
 .rp-line .tone { font-weight:640 }
@@ -75,12 +78,36 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-now[data-tone=loss] { background:var(--loss) }
 .rp-stage:not([data-state=open]) .rp-now { background:var(--text) }
 .rp-entry>span { color:var(--text-3) }
-.rp-word { font-size:13px; line-height:18px; font-weight:600; pointer-events:none; padding:1px 6px; border-radius:6px; background:#ffffffb8 }
-.rp-word b { font-weight:720 }
-.rp-reward { color:var(--gain) }
-.rp-risk { color:var(--loss) }
+/* A level's distance in units of the risk, after its price. */
+.rp-level em { font-style:normal; font-size:12px; font-weight:650; padding-left:8px; margin-left:1px; border-left:1px solid #d9dfea }
+.rp-level em:empty { display:none }
+.rp-level em[data-tone=gain] { color:var(--gain) }
+.rp-level em[data-tone=loss] { color:var(--loss) }
+.rp-level em.tone::before { display:none }
+/* The trade that closed this step: its own stop and target where its box ends. */
+.rp-was { padding-left:12px }
+.rp-was::after { content:""; position:absolute; left:0; top:8px; bottom:8px; width:3px; border-radius:0 2px 2px 0 }
+.rp-was-target::after,.rp-was-target>i,.rp-try-target::after,.rp-try-target>i { background:var(--gain) }
+.rp-was-stop>i,.rp-try-stop>i,.rp-try-stop::after { background:var(--loss) }
+.rp-try-target b { color:var(--gain) }
+.rp-try-stop b { color:var(--loss) }
+.rp-was-stop::after { background:var(--loss) }
+.rp-was-target b { color:var(--gain) }
+.rp-was-stop b { color:var(--loss) }
+.rp-was>span { color:var(--text-2); font-weight:600 }
+/* A tried level past the scale waits at its edge, pointing the way it lies. */
+.rp-try[data-off=up] b::after { content:" \2191" / ""; font-weight:700 }
+.rp-try[data-off=down] b::after { content:" \2193" / ""; font-weight:700 }
+.rp-stage[data-trial] .rp-was:not(.rp-try) { opacity:0 }
+.rp-stage[data-trial]:not([data-scrub]):not([data-hover]) .rp-handle { opacity:.45 }
+/* Once, until a candle is tried: the past answers what-ifs. */
+.rp-hint { display:flex; align-items:center; gap:7px; font-size:13px; line-height:18px; color:var(--text-3); white-space:nowrap; pointer-events:none }
+.rp-hint::before { content:""; width:7px; height:7px; border-radius:50%; border:1.5px solid #3d5fd6; box-shadow:0 0 0 3px #3d5fd624 }
+.rp-hint[hidden] { display:none }
+.rp-hint .rp-press { display:none }
+@media (hover:none) { .rp-hint .rp-point { display:none } .rp-hint .rp-press { display:inline } }
 .rp-hidden { display:grid; justify-items:center; gap:1px; text-align:center; pointer-events:none }
-.rp-hidden b { font-size:14px; font-weight:700; color:var(--text-2); letter-spacing:.02em }
+.rp-hidden b { font-size:13px; font-weight:650; color:var(--text-2); letter-spacing:.04em; text-transform:uppercase }
 .rp-tag,.rp-exit { display:grid; justify-items:center; padding:5px 11px 6px; border-radius:12px; background:#fff; box-shadow:0 1px 2px #1b2a4a2e,0 8px 20px #1b2a4a24; font-size:12px; line-height:16px; color:var(--text-3); pointer-events:none; z-index:5 }
 .rp-tag:not([data-on]) { display:none }
 .rp-tag b { font-size:15px; line-height:20px; color:var(--text); font-weight:700 }
@@ -90,14 +117,21 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-exit b { font-size:14px }
 
 /* The two levels a trader drags. They take the colour of their line. */
-.rp-handle { pointer-events:auto; touch-action:none; cursor:ns-resize; color:#fff; padding:6px 12px 6px 30px; min-height:36px }
-.rp-handle span { color:#ffffffd9; font-weight:560 }
-.rp-handle b { color:#fff }
-.rp-target { background:var(--gain) }
-.rp-stop { background:var(--loss) }
-.rp-handle::after { content:""; position:absolute; left:11px; top:50%; width:11px; height:10px; margin-top:-5px; background:linear-gradient(#fff 0 2px,transparent 2px 4px,#fff 4px 6px,transparent 6px 8px,#fff 8px 10px); border-radius:1px; opacity:.85 }
+/* White tags: the level's colour is on its price and its up-down grip, so the
+   tag weighs no more than the line it holds. */
+.rp-handle { pointer-events:auto; touch-action:none; cursor:ns-resize; padding:6px 12px 6px 28px; min-height:36px }
+.rp-handle span { color:var(--text-3); font-weight:560 }
+.rp-target b { color:var(--gain) }
+.rp-stop b { color:var(--loss) }
+.rp-handle::after { content:""; position:absolute; left:11px; top:50%; width:9px; height:14px; margin-top:-7px; background:currentColor;
+  clip-path:polygon(50% 0,100% 36%,0 36%,50% 0,50% 100%,0 64%,100% 64%,50% 100%) }
+.rp-target::after { color:var(--gain) }
+.rp-stop::after { color:var(--loss) }
 .rp-handle::before { content:""; position:absolute; inset:-5px -3px }
-.rp-handle:hover,.rp-stage[data-drag=stop] .rp-stop,.rp-stage[data-drag=target] .rp-target { box-shadow:0 0 0 3px #fff,0 8px 22px #1b2a4a3a }
+.rp-handle:hover,.rp-stage[data-drag=stop] .rp-stop,.rp-stage[data-drag=target] .rp-target { box-shadow:0 0 0 2px currentColor,0 8px 22px #1b2a4a3a }
+.rp-target:hover,.rp-stage[data-drag=target] .rp-target { color:var(--gain) }
+.rp-stop:hover,.rp-stage[data-drag=stop] .rp-stop { color:var(--loss) }
+
 .rp-handle[aria-disabled=true] { cursor:default; pointer-events:none; padding-left:12px }
 .rp-stage .rp-target:focus-visible { outline-color:var(--gain) }
 .rp-stage .rp-stop:focus-visible { outline-color:var(--loss) }
@@ -108,20 +142,23 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 
 /* Controls: transport and the two orders in one bar, the thumb's reach. */
 .rp-bar,.rp-corner button,.rp-sheet { background:#ffffffe6; border:1px solid #fff; -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25); box-shadow:var(--clay-shadow) }
-.rp-bar { position:absolute; z-index:4; left:50%; bottom:22px; translate:-50% 0; display:flex; flex-direction:row; align-items:center; gap:10px; padding:7px; border-radius:999px }
+.rp-bar { position:absolute; z-index:4; left:50%; bottom:38px; translate:-50% 0; display:flex; flex-direction:row; align-items:center; gap:10px; padding:7px; border-radius:999px }
 .rp-transport { display:flex; align-items:center; gap:4px }
 .rp-transport button,.rp-transport select { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-width:44px; min-height:46px; padding:0 16px; border-radius:999px; font-size:14px; font-weight:620; color:var(--text-2) }
 .rp-transport button:enabled:hover { background:#eef1f6; color:var(--text) }
-.rp-transport #desk-step { background:#2348d0; color:#fff; padding:0 20px 0 16px; box-shadow:0 6px 16px #2348d040 }
-/* Step carries the progress: how far through history the session is. */
-.rp-step { display:grid; justify-items:start; text-align:left; line-height:1.15 }
+.rp-transport #desk-step { position:relative; overflow:hidden; background:#2348d0; color:#fff; padding:0 20px 0 16px; box-shadow:0 6px 16px #2348d040 }
+/* Step carries the progress on one row: the count after the word, and how
+   far through history the session is as a hairline along its foot. */
+.rp-step { display:flex; align-items:baseline; gap:9px; line-height:1.15 }
 .rp-step b { font-size:14px; font-weight:680 }
-.rp-step [data-rp=progress] { display:grid; gap:3px }
-.rp-step small { font-size:12px; font-weight:560; color:#e3e9ff; font-variant-numeric:tabular-nums }
-.rp-step i { display:block; width:100%; min-width:72px; height:3px; border-radius:2px; background:linear-gradient(90deg,#fff var(--at),#ffffff52 var(--at)) }
+.rp-step [data-rp=progress] { display:contents }
+.rp-step small { font-size:13px; font-weight:560; color:#dfe6ff; font-variant-numeric:tabular-nums }
+.rp-step i { position:absolute; left:16px; right:16px; bottom:7px; height:2px; border-radius:1px; background:linear-gradient(90deg,#fff var(--at),#ffffff45 var(--at)) }
 .rp-transport #desk-step:enabled:hover { background:#1a3aae; color:#fff }
 .rp-transport #desk-play[aria-pressed=true] { background:#eef1f6; color:var(--text) }
-.rp-transport select { appearance:auto; border:0; background:none; padding:0 6px 0 10px }
+/* The speed is one control: its value and its chevron in one quiet pill. */
+.rp-transport select { appearance:none; -webkit-appearance:none; border:0; background:#eef1f6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%233a4763' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center; padding:0 28px 0 14px; font-variant-numeric:tabular-nums; cursor:pointer }
+.rp-transport select:hover { background-color:#e4e8f0 }
 .rp-transport .rp-chip { width:46px; padding:0 }
 .rp-chip svg { color:var(--text-2) }
 .rp-chip[aria-expanded=true] { background:#eef1f6 }
@@ -146,8 +183,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 /* One reading at a time: while the kit chip shows a reading (scrub, tap, handle) the selection tag steps back. */
 /* The finger reading docks in the strip above the board, left of the hidden
    part (app/replay-tags.js sets the strip); explore keeps the kit's box. */
-html:not(.stage-locked) body[data-view=replay] .stage-safe { bottom:var(--rp-safe-bottom,max(var(--dock-h,0px),env(safe-area-inset-bottom,0px))); right:var(--rp-safe-right,env(safe-area-inset-right,0px)) }
-.rp-stage[data-scrub] .rp-result,.rp-stage[data-drag] .rp-result { opacity:.18 }
+html:not(.stage-locked) body[data-view=replay] .stage-safe { top:var(--rp-safe-top,max(var(--top-h,0px),env(safe-area-inset-top,0px))); right:var(--rp-safe-right,env(safe-area-inset-right,0px)); left:var(--rp-safe-left,max(var(--rail-w,0px),env(safe-area-inset-left,0px))) }
 .rp-stage[data-scrub] .rp-tag,.rp-stage[data-drag] .rp-tag,body:has(.stage-chip[data-state]) .rp-stage .rp-tag,.rp-stage[data-drag] .rp-corner { opacity:0 }
 
 .rp-sheet { position:absolute; z-index:7; left:50%; translate:-50% 0; bottom:96px; width:min(400px,calc(100vw - 24px)); max-height:calc(100svh - var(--top-h) - 130px); overflow:auto; padding:18px; border-radius:22px; background:#fffffff5; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a; outline:0 }
@@ -225,6 +261,7 @@ html:not(.stage-locked) body[data-view=replay] .stage-safe { bottom:var(--rp-saf
   .rp-orders button { flex:1; min-width:0; min-height:48px; font-size:16px }
   .rp-transport { gap:4px }
   .rp-transport button,.rp-transport select { min-height:48px; padding:0 10px }
+  .rp-transport select { padding:0 26px 0 12px; background-position:right 10px center }
   .rp-transport #desk-play { flex:1 }
   .rp-transport #desk-step { flex:1.7; justify-content:flex-start; padding:0 14px }
   .rp-step { flex:1 }
@@ -239,17 +276,28 @@ html:not(.stage-locked) body[data-view=replay] .stage-safe { bottom:var(--rp-saf
   .rp-level { padding:4px 9px; font-size:12px; gap:5px }
   .rp-tick,.rp-time { font-size:12px }
   .rp-level b { font-size:13px }
-  .rp-handle { display:grid; justify-items:start; gap:0; padding:3px 10px 4px 26px; line-height:16px; min-height:40px }
-  .rp-handle span { font-size:12px }
+  /* Two short rows on a phone: the name and its R, then the price. */
+  .rp-handle,.rp-was { display:grid; grid-template-columns:auto auto; justify-items:start; align-items:baseline; column-gap:6px; row-gap:0; padding:3px 10px 4px 26px; line-height:16px; min-height:40px }
+  .rp-was { padding-left:12px }
+  .rp-handle span,.rp-was>span { font-size:12px; grid-row:1 }
+  /* The rail is narrow: a phone tag names the level and its price; R stays in the headline. */
+  .rp-level em,.rp-wide { display:none }
+  .rp-handle b,.rp-was b { grid-row:2; grid-column:1 / span 2 }
   .rp-handle::after { left:9px }
-  .rp-word { font-size:12px; padding:0 4px }
-  /* Fewer words on a phone: the icon says play, the zone's sign says which level. */
-  .rp-word span,#desk-play .rp-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 }
 @media screen and (max-width:359px) {
-  /* The board names the event; the headline keeps its number on one row. */
-  .rp-side-tag { display:none }
-  .rp-transport button,.rp-transport select { padding:0 7px }
+  /* Explore is its icon, so the headline keeps its number and its name on one row. */
+  .rp-stage .stage-explore { width:44px; height:44px; min-height:0; padding:0; justify-content:center; border-radius:50% }
+  .rp-stage .stage-explore span { display:none }
+  .rp-result { right:68px }
+  .rp-line { margin-right:-20px !important }
+  .rp-figure { gap:6px }
+  .rp-figure strong,.rp-figure strong.rp-price { font-size:30px }
+  .rp-side-tag { font-size:12px !important; padding:2px 7px }
+  /* Step keeps its word; the hairline under it carries the position. */
+  .rp-step small { display:none }
+  .rp-transport button { padding:0 7px }
+  .rp-transport select { padding:0 22px 0 9px; background-position:right 8px center }
   .rp-orders button { font-size:15px; gap:5px }
 }
 /* Landscape phone: one control row, a compact headline, the board between. */
@@ -264,13 +312,14 @@ html:not(.stage-locked) body[data-view=replay] .stage-safe { bottom:var(--rp-saf
   .rp-corner { top:calc(var(--top-h) + 4px); right:140px; bottom:auto; left:auto }
   .rp-corner span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   .rp-corner button { width:44px; padding:0; justify-content:center }
-  /* A short board: slimmer tags, and the zones speak without their words. */
+  /* A short board: slimmer tags on one row. */
   .rp-level { padding:3px 10px; font-size:12px }
   .rp-level b { font-size:13px }
-  .rp-handle { min-height:30px; padding:3px 10px 3px 26px }
+  .rp-handle,.rp-was { display:flex; min-height:30px; padding:3px 10px 3px 26px }
+  .rp-was { padding-left:12px }
+  .rp-level em { padding-left:6px; border-left:1px solid #d9dfea }
   .rp-handle::before { inset:-7px -3px }
   .rp-handle::after { left:9px }
-  .rp-word { display:none }
   .rp-sheet,#rp-ticket,#rp-log { bottom:60px; top:auto; max-height:calc(100svh - var(--top-h) - 70px) }
   body[data-view=replay] footer { position:static; width:auto; text-align:center; padding-inline:20px }
 }

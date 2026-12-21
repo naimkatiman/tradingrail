@@ -6,7 +6,7 @@ import { time, day } from './ui.js'
 export const STOP={min:5,max:150,step:1},REWARD={min:.5,max:5,step:.1}
 // Candles on the desk unless the reader chooses a window. A phone shows
 // fewer, wider candles across its width.
-export const SHOWN={wide:40,narrow:14,short:24}
+export const SHOWN={wide:40,narrow:18,short:24}
 export const WINDOWS=[12,14,18,24,40,55]
 
 // The bundled synthetic example opens on a finished sample trade, so the
@@ -79,6 +79,10 @@ export function levelLines(model,kind){
   const risk=Math.abs(base-plan.stop),reward=Math.abs(plan.target-base)
   return {what:(kind==='stop'?'Stop ':'Target ')+show(plan[kind]),value:'Reward +'+show(reward)+' · '+(reward/(risk||1)).toFixed(1)+'R',money:'Risk -'+show(risk),sign:1}
 }
+// A level's distance from the fill in R. One R is the planned risk, planned
+// entry to stop, the unit lib/proof.js scores the headline in, so a fill that
+// gapped away from the planned close reads the same on the rail as above it.
+export const levelR=(trade,level)=>trade.dir*(level-(trade.entry??trade.planned))/(Math.abs(trade.planned-trade.stop)||1)
 export const formatter=digits=>value=>Number.isFinite(value)?value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits}):'–'
 
 // One linear scale. The trade's own levels stay on it so its risk and reward
@@ -150,8 +154,8 @@ export function deskModel(ctx,r,narrow=false) {
   const position=r.position,signal=position?.signal
   const done=r.cursor===market.bars.length
   const entry=Number.isFinite(position?.entry)?position.entry:null
-  const plan=signal?{dir:signal.dir,stop:signal.stop,target:signal.target,locked:true}:
-    done?null:{...bracket(last.c,ctx.practiceSide===-1?-1:1,ctx.practiceStop,ctx.practiceReward),locked:false}
+  const plan=signal?{dir:signal.dir,planned:signal.entry,stop:signal.stop,target:signal.target,locked:true}:
+    done?null:{...bracket(last.c,ctx.practiceSide===-1?-1:1,ctx.practiceStop,ctx.practiceReward),planned:last.c,locked:false}
   // What the position would score if it ended at the last revealed close.
   const open=entry==null?null:result(signal.dir,entry,last.c,halfSpread(market.bars[position.start],position.opts),
     halfSpread(last,position.opts),Math.abs(signal.entry-signal.stop),position.opts)
@@ -171,7 +175,7 @@ export function deskModel(ctx,r,narrow=false) {
     // A fill already off the desk starts the zones at its left edge.
     const at=points.findIndex(p=>p.t===row.entryAt),from=at>=0?at:row.entryAt<points[0].t?0:-1
     const to=row.state==='time'?candleAt(points,row.at-1):points.findIndex(p=>p.t===seen)
-    if(from>=0&&to>=from)closed={dir:row.dir,entry:row.entry,exit:row.exit,stop:row.stop,target:row.target,state:row.state,net:row.net,from,to,cut:at<0,fresh:row.observedCount===r.cursor}
+    if(from>=0&&to>=from)closed={dir:row.dir,planned:row.planned,entry:row.entry,exit:row.exit,stop:row.stop,target:row.target,state:row.state,net:row.net,from,to,cut:at<0,fresh:row.observedCount===r.cursor}
   }
   let low=Infinity,high=-Infinity
   for(const p of points){low=Math.min(low,p.l);high=Math.max(high,p.h)}
@@ -182,12 +186,17 @@ export function deskModel(ctx,r,narrow=false) {
     return {i,label:oneDay?time(points[i].t):day(points[i].t)}
   })
   const show=formatter(precision(data.points))
-  const range=scale(low,high,[plan?.stop,plan?.target,entry],closed?.fresh?[closed.stop,closed.target]:[])
+  // One trade on the desk at a time: on the step a trade closes, the board
+  // shows that trade with its own stop and target, and the next order rests
+  // until the next step or until its settings are touched on this one.
+  const rest=Boolean(closed?.fresh)&&!position&&Boolean(plan)&&ctx.practicePlan!==ctx.practice
+  const range=rest?scale(low,high,[closed.stop,closed.target,closed.entry]):
+    scale(low,high,[plan?.stop,plan?.target,entry],closed?.fresh?[closed.stop,closed.target]:[])
   // Axis ticks are round numbers: they carry only the decimals that tell
   // them apart, so the gutter stays narrow. Prices keep the full format.
   const places=Math.max(0,...range.ticks.map(t=>{const text=String(t.v),dot=text.indexOf('.');return dot<0?0:text.length-dot-1}))
   const axis=formatter(Math.min(places,precision(data.points)))
   for(const tick of range.ticks)tick.label=axis(tick.v)
-  return {symbol:market.symbol,step:data.step,points,last,change:before?last.c-before.c:0,done,plan,entry,filled,since,open,closed,
+  return {symbol:market.symbol,step:data.step,points,last,change:before?last.c-before.c:0,done,plan,entry,filled,since,open,closed,rest,
     ...range,times,narrow,show}
 }
