@@ -106,7 +106,6 @@ export function reviewPanel(switches){
   <div class="dna-pins" aria-hidden="true">
     ${each(()=>'<span class="dna-pin dna-value"></span>')}
     <span class="dna-pin dna-zero">0 break-even</span>
-    <span class="dna-pin dna-total stage-quiet"></span><span class="dna-pin dna-total stage-quiet"></span>
     ${Array.from({length:5},()=>'<span class="dna-pin dna-level"></span>').join('')}
     ${Array.from({length:2},()=>'<span class="dna-pin dna-worst"></span>').join('')}
     ${Array.from({length:5},()=>'<span class="dna-pin dna-rank stage-quiet"></span>').join('')}
@@ -178,12 +177,16 @@ export function phrase(lens,g,demo){
 // The line under the big number speaks about the same bucket the number
 // reads. On the finding it states the finding; on any other bucket it names
 // that bucket and its trades and says nothing about losing most.
+// Under the sentence, the bucket's two rows on the wall, each by its total.
 export function lineFor(lens,g,finding,demo){
   const n=g.indices.length,small=n&&n<SMALL&&lens!=='costs'?' <i>Small sample</i>':''
-  if(finding||lens==='size')return phrase(lens,g,demo)+small
+  const [up,down]=rows[lens]
+  const parts=[[g.positive,'gain',up],[g.negative,'loss',down]].filter(([v])=>shade(v))
+  const sums=n&&g.value!==null&&parts.length?'<em class="dna-sum">'+parts.map(([v,t,word])=>'<b class="tone" data-tone="'+t+'">'+money(v)+'</b> '+word).join(' · ')+'</em>':''
+  if(finding||lens==='size')return phrase(lens,g,demo)+sums+small
   const label='<span>'+escape(named(g))+'</span>'
   if(g.value===null)return phrase(lens,g,demo)
-  return label+(lens==='timing'?' entries':'')+' · <b>'+count(n)+'</b>'+small
+  return label+(lens==='timing'?' entries':'')+' · <b>'+count(n)+'</b>'+sums+small
 }
 
 function rowButton(lens,g,row,index,broker,offset=0){
@@ -208,7 +211,7 @@ export function connectReview(ctx,r,save){
   let group,indices=[],pinned=-1,hovered=-1
   const get=s=>root.querySelector(s)
   const all=s=>Array.from(root.querySelectorAll(s))
-  const tabs=all('[data-lens]'),names=all('.dna-name'),values=all('.dna-value'),totals=all('.dna-total'),levels=all('.dna-level'),ranks=all('.dna-rank'),zero=get('.dna-zero')
+  const tabs=all('[data-lens]'),names=all('.dna-name'),values=all('.dna-value'),levels=all('.dna-level'),ranks=all('.dna-rank'),zero=get('.dna-zero')
   const tag=get('.dna-pins .dna-tag'),worst=all('.dna-worst'),trade=get('.dna-trade'),readout=get('.dna-readout'),said=get('.dna-said'),summary=get('.dna-summary'),drawer=get('#dna-drawer')
   const figure=get('.dna-figure'),back=get('.dna-back')
   const list=get('.dna-list'),pages=get('.dna-pages'),download=get('.dna-save')
@@ -256,7 +259,7 @@ export function connectReview(ctx,r,save){
     tag.classList.add('on')
     scene.measure()
   }
-  const scene=journalScene(get('.dna-scene'),ctx.lite,{values,names,totals,zero,levels,ranks,worst,tag,pin:trade,readout,bar:get('.dna-bar'),head:get('.journal-modes')},{
+  const scene=journalScene(get('.dna-scene'),ctx.lite,{values,names,zero,levels,ranks,worst,tag,pin:trade,readout,bar:get('.dna-bar'),head:get('.journal-modes')},{
     select(i){if(state.group[state.lens]!==i)choose(i)},
     // A trade on the wall: its bucket becomes the selection and the trade is pinned.
     tile(i,k,open){
@@ -361,10 +364,6 @@ export function connectReview(ctx,r,save){
     back.hidden=i===answers[lens]
     names.forEach((b,k)=>{b.classList.toggle('now',k===i);b.setAttribute('aria-pressed',String(k===i))})
     values.forEach((b,k)=>b.classList.toggle('now',k===i))
-    const [up,down]=rows[lens]
-    // Each row's total on the wall, at the row's front end: what the row adds up to.
-    totals[0].innerHTML='<b class="tone" data-tone="gain">'+money(group.positive)+'</b> '+up
-    totals[1].innerHTML='<b class="tone" data-tone="loss">'+money(group.negative)+'</b> '+down
     const split=model.splits[i]
     // The largest trade of each row, named over its bar at the back of the wall.
     const proof=[split.up[0],split.down[0]]

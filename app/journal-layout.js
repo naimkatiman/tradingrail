@@ -27,7 +27,7 @@ export const MOST=24
 // slot; most: the tallest the value scale may get, in model units; step: the
 // depth one trade takes on the wall.
 export const wide={length:13,block:1.45,share:.56,most:6.4,margin:.34,cap:.36,step:.3,narrow:false}
-export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,step:.26,narrow:true}
+export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,step:.2,narrow:true}
 export const side=form=>form.length/2+form.margin+form.cap
 // The resting camera looks down far enough to see the wall top, never so far
 // that the bars' faces foreshorten away.
@@ -74,8 +74,12 @@ export function budget(view,inset,form,deep=0){
 // The lip of face under the names: a few pixels of porcelain, never less than BASE.
 export const baseOf=unit=>Math.max(BASE,16/unit)
 export const bottom=size=>-(size.pit+LIP+(size.base??BASE))
-// The roof over a well: at least 4 CSS px, so it reads as the plane's own edge.
-export const roofOf=unit=>Math.max(.05,4/unit)
+// The rounding on every edge of the plinth, in model units.
+export const BEVEL=.03
+// The roof over a well: at least 4 CSS px, so it reads as the plane's own
+// edge, and always thicker than the bevel on both its edges, or the face's
+// outline and the well's would cross and the face would close over the well.
+export const roofOf=unit=>Math.max(2*BEVEL+.015,4/unit)
 
 // Equal slots: centre, block width and the slot's own span.
 export function slots(n,form){

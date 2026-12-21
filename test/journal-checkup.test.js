@@ -49,6 +49,13 @@ test('every loss is a well under an unbroken break-even roof, its bar ending at 
   assert.ok(cut.every(p=>p.depth<size.pit),'every well ends above the lip')
 })
 
+test('the roof over a well stays thicker than the plinth\'s two bevels, so the face never closes over a well',async()=>{
+  const {roofOf,BEVEL}=await import('../app/journal-layout.js')
+  // The cap face shrinks the outline by one bevel and grows each hole by one:
+  // a roof thinner than both plus a hair makes the two contours cross.
+  for(const unit of [20,40,60,80,100,140,200])assert.ok(roofOf(unit)>=2*BEVEL+.015,'unit '+unit+' roof '+roofOf(unit))
+})
+
 test('each lens opens on its finding and its tab says the leak in one figure',()=>{
   const data=exampleWithCharges(),r=analyze('journal',data),t=tradeReview(r.rows)
   const timing=finding('timing',t.timing,t.initial.timing)
@@ -245,6 +252,25 @@ test('the chosen bucket wins a clash: its name and value are placed before a nei
   assert.equal(out[0],2+.5+SEAT)
   assert.equal(won.side(),'above')
   assert.equal(won.gap,30)
+  // The last gain tries the open corner beside its top; when that leaves the
+  // stage too (a phone's edge) it still steps up a line rather than hide.
+  const end={bars:[{x:0,w:1,h:-1,lift:0},{x:2,w:1,h:1,lift:0}],n:2,selected:0,pinned:-1,hovered:null,grow:1,pit:1,known:()=>true}
+  const more=[]
+  wire({add:(n,spec)=>{more.push([n,spec]);return spec}},targets,()=>end)
+  const last=more.find(([m])=>m===targets.values[1])[1]
+  assert.equal(last.alt.side(),'right')
+  assert.equal(last.last.side,'above')
+  assert.equal(last.last.gap,30)
+  assert.equal(last.last.at(out),true)
+  assert.equal(more.find(([m])=>m===targets.values[0])[1].last.at(out),false,'a loss never steps up onto the plane')
+  // The layer tries that place after the second one.
+  const layer2=labelLayer(),p=node(50,18),q=node(50,18)
+  layer2.add(p,{side:'above',gap:6,at:at(100,100)})
+  layer2.add(q,{side:'above',gap:6,at:at(110,100),alt:{side:'right',gap:6,at:at(380,100)},last:{side:'above',gap:30,at:at(110,100)}})
+  layer2.measure()
+  layer2.place((x,y,z,o)=>{o[0]=x;o[1]=y;return o},400,400)
+  assert.equal(q.style.visibility,'visible')
+  assert.ok(layer2.box(q).y+18<=layer2.box(p).y)
 })
 
 test('a value under its well has room for its own line above the bucket names',async()=>{
@@ -306,6 +332,24 @@ test('the headline reads the selected bucket, scoped, and the account total sits
   assert.equal(overall(-.004),'Overall <b class="tone" data-tone="flat">0.00</b>')
 })
 
+test('the line under the headline carries the selected bucket\'s won and lost totals, so all three move together',async()=>{
+  const {lineFor}=await import('../app/trade-review.js')
+  const t=tradeReview(analyze('journal',exampleWithCharges()).rows)
+  const text=html=>html.replace(/<[^>]+>/g,'')
+  assert.equal(text(lineFor('timing',t.timing[1],true,true)),'04:00–08:00 UTC entries lose most+436.96 won · -515.90 lost Small sample')
+  // Another bucket: its own totals, never the finding's.
+  const other=text(lineFor('timing',t.timing[3],false,true))
+  assert.match(other,new RegExp(money(t.timing[3].positive).replace('+','\\+')+' won · '+money(t.timing[3].negative)+' lost'))
+  assert.doesNotMatch(other,/436\.96|515\.90|lose most/)
+  assert.match(text(lineFor('size',t.size[2],true,true)),/ saved · .* given up/)
+  // A row that adds up to nothing is not printed: commission credits nobody.
+  const costs=text(lineFor('costs',t.costs[0],true,true))
+  assert.match(costs,/-112\.70 charged/)
+  assert.doesNotMatch(costs,/credited/)
+  // A bucket with no trades has no totals to give.
+  assert.doesNotMatch(text(lineFor('timing',{...t.timing[1],value:null,indices:[]},false,true)),/won/)
+})
+
 test('the charges finding names the costliest charge and its trades; the amount is the headline\'s and the bar\'s, not said a third time',async()=>{
   const {phrase}=await import('../app/trade-review.js')
   const t=tradeReview(analyze('journal',exampleWithCharges()).rows)
@@ -358,9 +402,13 @@ test('the value scale names round levels only, in the same label layer as the va
     assert.deepEqual(marks.filter(m=>m.v>0).map(m=>m.text),['+100','+200'])
     for(const m of marks)close(m.at[1],m.v*size.scale)
   }
-  // On a desk the levels end at the plinth's right end, inside it, on their lines.
+  // On a desk the levels and break-even stand just past the wall's right
+  // end, on their lines, where no bar can stand over them.
+  const {zeroMark}=await import('../app/journal-flat.js')
   const desk=levelMarks(data,size,wide,false)
-  assert.ok(desk.every(m=>m.side==='left'&&m.at[0]<side(wide)))
+  assert.ok(desk.every(m=>m.side==='right'&&m.at[0]>=side(wide)))
+  const zero=zeroMark(data,wide,false)
+  assert.ok(zero.side==='right'&&zero.at[0]>=side(wide)&&zero.at[1]===0)
   // In the hand a level the first bar would stand in front of is left unnamed.
   const tall=levelMarks({values:[210,-79,216,219,180,80],level:{up:219,down:79}},measure({up:219,down:79},slim,6),slim,true)
   assert.equal(tall.length,0)

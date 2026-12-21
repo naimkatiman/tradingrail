@@ -2,7 +2,7 @@ import { createStage, ease } from './stage-kit.js'
 import { paint, daylight, materials, corners, blocks, ground } from './clay-world.js'
 import { labelLayer } from './journal-labels.js'
 import { flatChart, phone, claims, clearance, laneTops, scrubbing, wire, levelMarks, zeroMark, writeLevels, writeRanks, ruleSpans } from './journal-flat.js'
-import { FRONT, BACK, FACE, LIP, MOST, wide, slim, side, measure, budget, bottom, slots, tall, pockets, field, fieldAt, ranks, roofOf, baseOf, REST, ROOM } from './journal-layout.js'
+import { FRONT, BACK, FACE, LIP, MOST, wide, slim, side, measure, budget, bottom, slots, tall, pockets, field, fieldAt, ranks, roofOf, baseOf, REST, ROOM, BEVEL } from './journal-layout.js'
 import { Mesh, Group, ExtrudeGeometry, Shape, SpotLight, Color, BoxGeometry, MeshBasicMaterial } from '../lib/three.js'
 
 // One Checkup lens as a clay model (see journal-layout.js for where things
@@ -60,7 +60,7 @@ function plinth(form,size,cuts,back){
   const low=bottom(size)
   round(outline,-outer,low,outer,0,.12)
   for(const p of cuts){const path=new Shape();round(path,p.x0,-p.depth,p.x1,p.top,.025);outline.holes.push(path)}
-  const bevel=.03,extrude=(shape,depth)=>new ExtrudeGeometry(shape,{depth:depth-bevel*2,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelOffset:-bevel,bevelSegments:4,curveSegments:8})
+  const bevel=BEVEL,extrude=(shape,depth)=>new ExtrudeGeometry(shape,{depth:depth-bevel*2,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelOffset:-bevel,bevelSegments:4,curveSegments:8})
   const front=extrude(outline,FRONT-BACK)
   front.translate(0,0,BACK+bevel)
   const face=new Shape()
@@ -322,8 +322,10 @@ function model(host,targets,handlers){
       },relay:targets.names},
       // The 3D button is the bar's last control; open, the camera turns away
       // from the key and rises so the rows on the wall separate.
-      explore:{frame:host.parentElement,dock:bar,text:'Trades in 3D',label:'Turn the trades behind every window in 3D',fill:true,
-        pose:({width})=>width<700?{azimuth:.5,elevation:.26,zoom:.92}:{azimuth:.55,elevation:.22,zoom:.96}},
+      // Opened, the camera climbs and turns a little: it looks down the rows, so
+      // every trade's top stands clear of the one in front and the ranks read.
+      explore:{frame:host.parentElement,dock:bar,text:'3D trades',label:'Turn the trades behind every window in 3D',fill:true,
+        pose:({width})=>width<700?{azimuth:.22,elevation:.42,zoom:.9}:{azimuth:.3,elevation:.36,zoom:.94}},
       drawn(){if(state.data){scaled();layer.place(stage.project,stage.width,stage.height)}},
       lost(){fallback()},
       restored(){if(flat)revive()}

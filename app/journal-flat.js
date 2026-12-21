@@ -70,7 +70,7 @@ export function scrubbing(handlers,hover,tap,anchor){
 
 // Every label of the model, in priority order: the pinned trade, the hovered
 // trade, the chosen bucket's name and value, the other bucket names on the
-// lip, the chosen bucket's row totals and largest trades on the wall, the
+// lip, the chosen bucket's largest trades on the wall, the
 // other bucket values, the scale's levels and break-even, then the depth's
 // ranks. get() returns the scene as it stands.
 export function wire(layer,targets,get){
@@ -91,32 +91,23 @@ export function wire(layer,targets,get){
     out[0]=b.x;out[1]=-(s.pit+LIP/2);out[2]=FRONT
     return true
   }}))
-  // The chosen bucket's two rows on the wall: each row's total at its front
-  // end, beside it (won to the left, lost to the right), and the largest
-  // trade of each row named over its bar at the back.
+  // The largest trade of each of the chosen bucket's rows, named over its bar at the back.
   const rowOf=(s,row)=>s.field&&s.selected>=0?s.field.bars.filter(b=>b.i===s.selected&&b.row===row&&b.h):[]
-  ;(targets.totals||[]).forEach((node,k)=>{
-    const row=k?-1:1
-    layer.add(node,{side:k?'right':'left',gap:8,at:out=>{
-      const s=get(),list=rowOf(s,row)
-      if(!list.length||s.grow<.98)return false
-      const b=list[list.length-1]
-      out[0]=b.x+row*-b.w/2;out[1]=s.size.shelf+.02;out[2]=b.z+b.d/2
-      return true
-    }})
-  })
   ;(targets.worst||[]).forEach((node,k)=>{
     const row=k?-1:1
-    layer.add(node,{side:'above',gap:6,at:out=>{
+    const at=out=>{
       const s=get(),b=k<2?rowOf(s,row)[0]:null
       return b&&s.grow>=.98?top(s,b,out):false
-    }})
+    }
+    // Two rows sit close in a narrow slot: crowded, each steps out to its own side.
+    layer.add(node,{side:'above',gap:6,at,alt:{side:k?'right':'left',gap:4,at}})
   })
   // A value sits just past its block's end. When something is there already
   // it moves once: the last gain takes the open corner beside its top, any
   // other steps one line up, over its own column; a loss moves beside
   // its well's floor onto the face when no neighbouring well reaches there,
-  // else steps one line down. Where the second place clashes too, it hides.
+  // else steps one line down. Where the second place clashes too, a gain still
+  // steps a line up; anything else hides.
   const end=i=>out=>{
     const s=get(),b=s.bars[i]
     if(i>=s.n||!b||!s.known(i))return false
@@ -141,7 +132,8 @@ export function wire(layer,targets,get){
   }
   const turns={up:['above',30],corner:['right',6],beside:['right',6],down:['below',28]}
   targets.values.forEach((node,i)=>layer.add(node,{side:()=>up(i)?'above':'below',gap:6,space:6,lead:chosen(i),at:end(i),
-    alt:{side:()=>turns[move(i)][0],get gap(){return turns[move(i)][1]},at:second(i)}}))
+    alt:{side:()=>turns[move(i)][0],get gap(){return turns[move(i)][1]},at:second(i)},
+    last:{side:'above',gap:30,at:out=>up(i)&&end(i)(out)}}))
   // The scale's levels: a level gives way to any value near it.
   ;(targets.levels||[]).forEach((node,k)=>layer.add(node,{side:()=>get().marks?.[k]?.side??'left',gap:6,space:6,at:out=>{
     const m=get().marks?.[k]
@@ -167,7 +159,7 @@ export function wire(layer,targets,get){
 
 // The value scale: round gain levels on their lines across the wall's face,
 // named in the same label layer as the values so the two never touch. On a
-// desk the levels end inside the plinth's right end; in the hand the width
+// desk the levels stand just past the wall's right end; in the hand the width
 // belongs to the slots, so they start at its left end, and a level the first
 // bar would stand in front of is left unnamed. No level is named above the
 // tallest gain.
@@ -176,14 +168,15 @@ export function levelMarks(data,size,form,narrow){
   const first=tall(data.values[0],size)
   return levels(-data.level.down,data.level.up,narrow?3:5)
     .filter(v=>v>0&&v*size.scale<=size.high+1e-6&&(!narrow||first<v*size.scale-size.room*.5))
-    .map(v=>({v,text:'+'+v.toLocaleString('en-US',{maximumFractionDigits:2}),at:[narrow?-side(form)+.06:side(form)-.06,v*size.scale,BACK],side:narrow?'right':'left'}))
+    .map(v=>({v,text:'+'+v.toLocaleString('en-US',{maximumFractionDigits:2}),at:[narrow?-side(form)+.06:side(form)+.04,v*size.scale,BACK],side:'right'}))
 }
-// Break-even's name, in the levels' column at the foot of the wall: none in
+// Break-even's name, in the levels' column at the foot of the wall (past its
+// right end on a desk, as the depth's ranks are past the top's): none in
 // the hand when the first bucket gains (its bar would stand over the name).
 export function zeroMark(data,form,narrow){
   if(!data)return null
   if(narrow&&(data.values[0]??0)>0)return null
-  return {at:[narrow?-side(form)+.06:side(form)-.06,0,BACK],side:narrow?'right':'left'}
+  return {at:[narrow?-side(form)+.06:side(form)+.04,0,BACK],side:'right'}
 }
 // The faint level lines across the wall's face, from end to end, so every
 // bucket, gain or loss, reads against the same scale.
