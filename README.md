@@ -51,6 +51,21 @@ Then point it at your own files (`npx -y github:naimkatiman/holygrail template s
 
 Add `--fail-if-net-lte`, `--fail-if-expectancy-lte` or `--fail-if-cost-share-gte` and the command exits with code 3 when the strategy misses the bar. `--format markdown` prints a table, and `--summary <file>` appends one while stdout stays JSON.
 
+### Does that Telegram signal channel make money after costs?
+
+1. In Telegram Desktop, open the channel, choose Export chat history, pick JSON and untick photos and files.
+2. In MT5, open View > Symbols > Bars for the same market and dates, choose M1 or M5, Request, then Export.
+3. Turn the export into a signal file, read it, then audit it:
+
+```sh
+npx -y github:naimkatiman/holygrail telegram result.json --symbol XAUUSD > signals.csv
+npx -y github:naimkatiman/holygrail audit --prices XAUUSD_M5.csv --signals signals.csv --symbol XAUUSD --offset 120 --spread 2.0 --slip 0.5 --format text
+```
+
+`--offset` is your broker's clock in minutes east of UTC (120 for UTC+2), because MT5 exports broker time while Telegram stamps UTC.
+
+The extractor reads BUY/SELL, the market (GOLD counts as XAUUSD), entry, SL and TP1, across multi-line posts with emoji. It skips replies, entry zones and posts missing a stop or target, and tells you how many it skipped and why. Use `--zone mid`, `--zone first` or `--target last` to choose for yourself. Nothing is guessed inside the audit: you review the CSV first.
+
 ### GitHub Action: stop merging strategies that lose after costs
 
 ```yaml
@@ -95,7 +110,7 @@ Claude Desktop, Cursor and other clients:
 }
 ```
 
-Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal` and `verify_public_record`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split and a SHA-256 report digest.
+Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, `verify_public_record` and `extract_telegram_signals`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split and a SHA-256 report digest.
 
 ### Measure what your broker actually quoted
 

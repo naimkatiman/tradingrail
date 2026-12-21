@@ -11,6 +11,7 @@ import { report, checkReport } from '../lib/reports.js'
 import { spreadStats } from '../lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex } from '../lib/spread-index.js'
 import { startMcpServer } from '../mcp.js'
+import { extractTelegram, extractedCsv, SKIP_REASONS } from '../lib/telegram-extract.js'
 import { formatAuditText, formatAuditMarkdown, formatIndexMarkdown } from '../lib/cli-format.js'
 import { appendFile } from 'node:fs/promises'
 
@@ -22,6 +23,8 @@ Usage:
   tradingrail init [--dir <path>] [--force]
                                         Add a cost-gate workflow and sample files to a strategy repo
   tradingrail template <kind> [SYMBOL]  Print a synthetic sample file (${Object.keys(templates).join(', ')})
+  tradingrail telegram <result.json> [--symbol SYM] [--target first|last] [--zone skip|first|mid]
+                                        Turn a Telegram Desktop channel export into a signal CSV to review
   tradingrail audit [options]           Replay signals, stress strategies, or check reports (+ CI gates)
   tradingrail spreads [options]         Measure observed MT5/tick spreads by UTC hour or emit a signed receipt
   tradingrail index verify <files...>   Verify tradingrail-spread/0.1 receipts
@@ -268,6 +271,24 @@ async function runInit(args) {
   ].join('\n'))
 }
 
+async function runTelegram(args) {
+  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: {
+    help: { type: 'boolean', short: 'h' }, symbol: { type: 'string' }, target: { type: 'string' }, zone: { type: 'string' }
+  } })
+  if (v.help) return console.log(usage)
+  if (positionals.length !== 1) throw Error('Supply one Telegram Desktop export, e.g. tradingrail telegram result.json > signals.csv')
+  const { rows, considered, skipped } = extractTelegram(await readLocalText(positionals[0]), {
+    symbol: v.symbol, target: v.target ?? 'first', zone: v.zone ?? 'skip'
+  })
+  process.stdout.write(extractedCsv(rows))
+  const lines = [`Extracted ${rows.length} of ${considered} messages that mention BUY or SELL.`]
+  for (const [key, count] of Object.entries(skipped)) if (count) lines.push(`  skipped ${count}: ${SKIP_REASONS[key]}`)
+  if (skipped.zone) lines.push('  Entry zones are skipped by default. Add --zone first or --zone mid to choose a price.')
+  if (skipped.noSymbol) lines.push('  For a single-market channel, add --symbol XAUUSD (or the market it trades).')
+  lines.push('Review the CSV, then: tradingrail audit --prices <candles.csv> --signals <this.csv> --format text')
+  console.error(lines.join('\n'))
+}
+
 function runTemplate(args) {
   const [kind, symbol = 'XAUUSD'] = args
   if (!kind || !(kind in templates)) throw Error('Choose a template: ' + Object.keys(templates).join(', ') + '.')
@@ -290,6 +311,7 @@ async function main() {
   if (command === '--version' || command === '-v') return console.log(pkg.version)
   if (command === 'init') return runInit(rest)
   if (command === 'template') return runTemplate(rest)
+  if (command === 'telegram') return runTelegram(rest)
   if (command === 'audit') return runAudit(rest)
   if (command === 'spreads') return runSpreads(rest)
   if (command === 'index') return runIndex(rest)
