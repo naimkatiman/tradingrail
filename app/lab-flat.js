@@ -188,7 +188,7 @@ export function flatBoard(host,targets,handlers){
     out+='<circle class="lab-pin'+(held?' held':'')+'" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(held?11:9)+'"/>'
     g.innerHTML=out
     // The pin is kept clear of every label, as on the model.
-    const keep=[...avoid,{x:x-14,y:y-14,w:28,h:28,soft:true},{x:left-RIM,y:area.cut.top-RIM,w:right-left+RIM*2,h:area.cut.bottom-area.cut.top+RIM*2}]
+    const keep=[...avoid,{x:x-14,y:y-14,w:28,h:28,soft:true},...(view.ghost?[{x:px(view.ghost.u)-10,y:py(view.ghost.v)-10,w:20,h:20,soft:true}]:[]),{x:left-RIM,y:area.cut.top-RIM,w:right-left+RIM*2,h:area.cut.bottom-area.cut.top+RIM*2}]
     // The tags keep out of the kit's reading chip while it shows, and come back after.
     // A key moves the marker with no finger down: the kit floats the chip over the pin then.
     const from=finger||[x,y]

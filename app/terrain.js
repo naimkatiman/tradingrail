@@ -19,9 +19,12 @@ const S=10,PIN=.62
 // Footprint, height of the whole result span and camera pitch per screen. A
 // low pitch shows the relief in silhouette; the front stays square to the
 // camera, so the no-delay cut reads as an exact profile.
-// A landscape phone fits the map beside the reading: a narrower block, so it stands taller.
+// A landscape phone fits the map beside the reading: a narrower block, so it
+// stands taller. A short phone gets a shallower one, so it is fitted by its
+// width and the tags that name the ground still fit on it.
 const low=size=>size.width>size.height*1.5&&size.height<520
-const frame=(small,short)=>small?{W:7.2,D:12,span:3.6,tilt:.5,turn:0,pin:1.3}:short?{W:10,D:9,span:3.6,tilt:.5,turn:0,pin:1.3,short:true}:{W:13,D:9,span:4,tilt:.44,turn:0,pin:1.4}
+const frame=size=>phone(size)?{W:7.2,D:size.height<700?9:12,span:3.6,tilt:.5,turn:0,pin:1.3,key:size.height<700?'p9':'p12'}
+  :low(size)?{W:10,D:9,span:3.6,tilt:.5,turn:0,pin:1.3,key:'low'}:{W:13,D:9,span:4,tilt:.44,turn:0,pin:1.4,key:'wide'}
 const hex=value=>new Color(value)
 
 // Matte clay whose colour is the result: pale near zero, deeper with size,
@@ -125,7 +128,7 @@ function model(host,targets,handlers){
   // receiver into the map as a caster too, so nothing here receives either.
   for(const mesh of Object.values(meshes))mesh.frustumCulled=false
   meshes.sides.castShadow=true
-  let stage=null,data=null,dims=frame(false),small=false,flat=false,chart=null,set=null
+  let stage=null,data=null,dims=frame({width:1440,height:900}),small=false,flat=false,chart=null,set=null
   let field=null,scale=1,floor=-1,nu=0,nv=0
   let from=null,goal=null,now=null,grow=1,gripped=0,held=false,wall=null,finger=null
   const mark={u:0,v:0,tu:0,tv:0,placed:false},view={ghost:null,bead:null,hover:null,text:null}
@@ -312,15 +315,14 @@ function model(host,targets,handlers){
     return raycaster.ray
   }
   const home=size=>{
-    const next=phone(size)
-    if(data&&(next!==small||low(size)!==!!dims.short))queueMicrotask(()=>{if(stage&&data)api.set(data,true)})
+    if(data&&frame(size).key!==dims.key)queueMicrotask(()=>{if(stage&&data)api.set(data,true)})
     const rect=host.getBoundingClientRect(),inset=room(rect,size)
     // The box runs from the round level the block stands on to the pin's head
     // over the highest ground; in 3D the kit fits it into the room it opens.
     // The top follows the back row: the box's back corners set its top on
     // screen, and the ground falls away toward the longest delay, so a top at
     // the highest result left a band of nothing under the words.
-    const f=frame(next,low(size)),head=PIN*f.pin+.2,back=field?Math.max(0,...field.value.slice(-field.cols))*scale:1
+    const f=frame(size),head=PIN*f.pin+.2,back=field?Math.max(0,...field.value.slice(-field.cols))*scale:1
     const peak=Math.max(.3,back+head,field?field.high*scale+head-f.D*Math.tan(f.tilt)*.8:1)
     const b=[[-f.W/2,floor,-f.D/2],[f.W/2,peak,f.D/2]]
     return {azimuth:f.turn,elevation:f.tilt,box:b,inset}
@@ -388,7 +390,7 @@ function model(host,targets,handlers){
   // The pin's head is kept clear too, so a tag never sits on the marker.
   // While a finger is down the kit's reading chip floats above it: the tags
   // that may move step out of that box instead of hiding under the chip.
-  const headAt=[0,0],pinBox={x:0,y:0,w:0,h:0,soft:true}
+  const headAt=[0,0],pinBox={x:0,y:0,w:0,h:0,soft:true},capAt=[0,0],capBox={x:0,y:0,w:0,h:0,soft:true}
   const chip=heldChip(host)
   let recheck=0,seen=''
   function drawn(){
@@ -397,6 +399,9 @@ function model(host,targets,handlers){
     const near=stage.project(p.x,p.y,p.z,headAt)
     const rest=quiet&&!what.classList.contains('on')?avoid.map((b,i)=>i===0?quiet:b):avoid
     const keep=near?[...rest,Object.assign(pinBox,{x:near[0]-r,y:near[1]-r,w:r*2,h:r*2})]:[...rest]
+    // The costs in use stand as a white cap: its tag sits beside it, never on it.
+    const g=meshes.ghost.visible?stage.project(meshes.ghost.position.x,meshes.ghost.position.y,meshes.ghost.position.z,capAt):null
+    if(g)keep.push(Object.assign(capBox,{x:g[0]-12,y:g[1]-10,w:24,h:20}))
     // While the chip shows the tags keep out of it, and a later frame puts them
     // back once the kit has faded it.
     // A key moves the marker with no finger down: the kit floats the chip over the pin's head then.
@@ -468,7 +473,7 @@ function model(host,targets,handlers){
       data=next
       field=next.field
       small=phone(stage)
-      dims=frame(small,low(stage))
+      dims=frame(stage)
       const span=Math.max(0,field.high)-Math.min(0,field.low)
       scale=span>0?dims.span/span:1
       floor=floorLevel(next.levels||[],field.low)*scale

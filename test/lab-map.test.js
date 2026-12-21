@@ -269,7 +269,7 @@ function labelDom(){
   let host=null
   const el=tag=>{
     const e={tag,children:[],parent:null,style:{},dataset:{},className:'',textContent:'',classList:{toggle(){}},
-      setAttribute(){},getContext:()=>({font:'',measureText:t=>({width:t.length*7})}),
+      attrs:{},setAttribute(k,v){e.attrs[k]=v},getContext:()=>({font:'',measureText:t=>({width:t.length*7})}),
       append(...kids){for(const k of kids){k.remove();k.parent=e;e.children.push(k)}},
       remove(){if(e.parent){e.parent.children.splice(e.parent.children.indexOf(e),1);e.parent=null}},
       get isConnected(){let p=e;while(p.parent)p=p.parent;return p===host}}
@@ -323,7 +323,7 @@ test('the marker is a caret on the cost axis and a highlighted delay tick, so no
   // the delay axis; every rib between them still has its own tick mark.
   assert.deepEqual(['0','4','6','8','12'].filter(t=>phoneSpec.labels.some(l=>/^c\d/.test(l.key)&&String(l.text)===t)),['0','6','12'])
   assert.deepEqual(['0','30','45','60','90'].filter(t=>phoneSpec.labels.some(l=>/^r\d/.test(l.key)&&String(l.text)===t)),['0','90'])
-  assert.equal((phoneSpec.marks.match(/M/g)||[]).length,14,'a mark for every column and every row')
+  assert.equal((phoneSpec.marks.match(/M/g)||[]).length,14+phoneSpec.labels.filter(l=>l.kind==='level').length,'a mark for every column, every row and every numbered level')
   const caret=phoneSpec.labels.find(l=>l.key==='mark-cost')
   assert.equal(caret.kind,'caret')
   assert.equal(caret.text,'')
@@ -336,7 +336,7 @@ test('the marker is a caret on the cost axis and a highlighted delay tick, so no
 })
 
 // Critics: the R levels floated in empty space left of the slab, and a phone had no R scale at all.
-test('the result levels are numbered on the face of the wall they measure, on a phone too',()=>{
+test('the result levels are numbered on the wall like contour lines, each in a gap of its own line, on a phone too',()=>{
   for(const width of [390,1440]){
     const spec=mapSpec(specText,flatAt,{width,height:900})
     const levels=spec.labels.filter(l=>l.kind==='level')
@@ -344,9 +344,13 @@ test('the result levels are numbered on the face of the wall they measure, on a 
     assert.deepEqual(levels.map(l=>l.text),width<700?['0.00R','+0.20R']:['0.00R','+0.20R','-0.20R'],'zero first, then the outer levels: '+width)
     for(const l of levels){
       const line=flatAt(l.value,0,'level')
-      assert.ok(l.align==='left'&&l.at[0]>line[0],'inside the wall: '+l.text)
-      assert.ok(l.valign==='bottom'&&l.at[1]<=line[1],'standing on its engraved line: '+l.text)
+      // On the wall, centred on its engraved line, sliding along it to keep off drawn lines.
+      assert.ok(l.align==='left'&&l.at[0]>line[0],'on the wall: '+l.text)
+      assert.ok(l.valign==='middle'&&Math.abs(l.at[1]-line[1])<1e-9,'on its engraved line: '+l.text)
+      assert.ok(l.clear&&l.wall&&l.tries.every(t=>t[1]===0)&&l.tries.length>=6,'slides along its line, under the ground: '+l.text)
     }
+    // Each number has its tick mark on the wall's edge.
+    for(const l of levels){const line=flatAt(l.value,0,'level');assert.ok(spec.marks.includes('M'+line[0].toFixed(1)+' '+line[1].toFixed(1)),'tick for '+l.text)}
   }
   // The level the block stands on is its foot, numbered after the levels that frame the scale.
   const footed=mapSpec({...specText,levels:[{value:-.3,text:'-0.30R'},...specText.levels]},flatAt,{width:390,height:900})
@@ -484,6 +488,45 @@ test('a tag that names the ground stays above the ground\'s front edge',()=>{
   const spec=mapSpec({...specText,exit:{u:3,v:6,edge:'back',gain:'before'},everywhere:null},flatAt,{width:1440,height:960})
   assert.ok(spec.edge.length>=2,'the spec carries the front edge')
   for(const key of ['gain','loss'])assert.equal(spec.labels.find(l=>l.key===key).ground,true,key)
+  delete globalThis.getComputedStyle
+})
+
+test('a tag that names the ground stands on it with both feet, never half off its side',()=>{
+  const host=labelDom(),labels=mapLabels(host)
+  // The ground is the quad from x 100 to 300; the set place hangs off its left side.
+  const outline=[[100,100],[300,100],[300,280],[100,280]]
+  labels.place({width:400,height:320,outline,labels:[{key:'g',kind:'side',text:'makes money',at:[90,150],align:'left',ground:true}]})
+  const node=host.children[0].children.find(n=>n.tag==='span')
+  const [x]=/translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(node.style.transform).slice(1).map(Number)
+  const w=Number(node.style.width.replace('px',''))
+  assert.ok(x+w*.25>=100&&x+w*.75<=300,'standing on the ground: '+x)
+  const spec=mapSpec({...specText,exit:{u:3,v:6,edge:'back',gain:'before'},everywhere:null},flatAt,{width:1440,height:960})
+  assert.ok(spec.outline.length>=4,'the spec carries the ground outline')
+  delete globalThis.getComputedStyle
+})
+
+test('a tag that names one side of break-even never crosses to the other side looking for room',()=>{
+  const host=labelDom(),labels=mapLabels(host)
+  // Break-even runs down x 200; the loss side, right of it, is too small for the tag, the gain side is open.
+  const shore=[[200,0,200,320]]
+  labels.place({width:400,height:320,outline:[[20,20],[260,20],[260,300],[20,300]],lines:shore,shore,labels:[{key:'l',kind:'side',text:'loses money',at:[230,150],clear:true,ground:true}]})
+  const node=host.children[0].children.find(n=>n.tag==='span')
+  assert.equal(node.style.visibility,'hidden','left out rather than written on the gain side')
+  delete globalThis.getComputedStyle
+})
+
+test('a side too small for its tag is named from just beyond its back edge, with a lead onto its own ground',()=>{
+  const host=labelDom(),labels=mapLabels(host)
+  // The loss side is a sliver from x 200 to 240 under a back edge at y 100.
+  const shore=[[200,100,200,300]]
+  labels.place({width:400,height:320,outline:[[20,100],[240,100],[240,300],[20,300]],lines:shore,shore,
+    labels:[{key:'l',kind:'side',text:'loses money',at:[220,160],clear:true,ground:true,out:[220,94],outLead:[220,108]}]})
+  const span=host.children[0].children.find(n=>n.tag==='span')
+  assert.notEqual(span.style.visibility,'hidden','named')
+  const [,y]=/translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(span.style.transform).slice(1).map(Number)
+  assert.ok(y+24<=100,'above the back edge: '+y)
+  const lead=host.children[0].children.find(n=>n.tag==='svg').children.find(n=>n.attrs?.class==='lab-lead')
+  assert.ok(/M220\.0 108\.0L/.test(lead.attrs.d),'a lead onto the loss side: '+lead.attrs.d)
   delete globalThis.getComputedStyle
 })
 

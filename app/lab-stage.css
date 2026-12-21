@@ -55,7 +55,7 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-l.stage-quiet { translate:none; z-index:auto; border-radius:4px }
 /* Tags that stand on the ground move with the marker, and the kit checks a
    quiet label only at rest: they keep the kit's tight backing at all times. */
-.lab-l-side,.lab-l-span,.lab-l-ghost { background:#f6f7fa }
+.lab-l-side,.lab-l-span,.lab-l-ghost,.lab-l-level { background:#f6f7fa }
 .lab-l-span { height:22px; line-height:22px; padding:0 8px; font-size:13px; font-weight:700; color:#1c7559 }
 .lab-l-span[data-tone=loss] { color:#a83d27 }
 .lab-l-level { height:16px; line-height:16px; padding:0 4px; font-size:13px; font-weight:640; color:#26324d }
