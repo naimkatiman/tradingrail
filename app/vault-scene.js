@@ -2,7 +2,7 @@ import { createStage, ease } from './stage-kit.js'
 import { paint, phone, daylight, materials, corners, blocks, block, ground } from './clay-world.js'
 import { BufferGeometry, BufferAttribute, ExtrudeGeometry, Shape, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, SphereGeometry, TorusGeometry, Color, DoubleSide } from '../lib/three.js'
 import { levels } from '../lib/levels.js'
-import { flatVault, scrubbing, tagItems, bandRuns, edgeRuns, anchored } from './risk-flat.js'
+import { flatVault, scrubbing, tagItems, bandRuns, edgeRuns, anchored, cashCords } from './risk-flat.js'
 import { tagLayer, footprint } from './risk-labels.js'
 import { inlay, firing } from './risk-inlay.js'
 
@@ -91,20 +91,6 @@ function cord(runs,w,colour,z1,z0){
   g.setAttribute('color',new BufferAttribute(new Float32Array(col),3))
   g.setIndex(idx)
   return g
-}
-
-// Splits a line's runs where a cash flow lands, so the step it makes is drawn as cash, not as gain.
-function cashSplit(runs,flow){
-  if(flow==null)return {kept:runs,steps:[]}
-  const kept=[],steps=[]
-  for(const run of runs){
-    const k=run.findIndex(p=>p[2]===flow)
-    if(k<1){kept.push(run);continue}
-    steps.push([run[k-1],run[k]])
-    if(k>1)kept.push(run.slice(0,k))
-    if(k<run.length-1)kept.push(run.slice(k))
-  }
-  return {kept,steps}
 }
 
 // The set: one porcelain tablet standing on the floor. The plot is printed on
@@ -196,12 +182,12 @@ function model(host,targets,handlers){
     const e=data.episode,w=d.wall,on=surface()+.01
     inlaid=new Mesh(band(runs,d,widest,colour),mass)
     // The deposit's step leaves both lines and is drawn once, in cash grey, so the jump never reads as a gain.
-    const balance=cashSplit(edgeRuns(data.hi,xAt,v=>yOf(v)),data.cash),equity=cashSplit(edgeRuns(data.lo,xAt,v=>yOf(v)),data.cash)
+    const cash=cashCords(data.hi,data.lo,data.cash,xAt,v=>yOf(v))
     const parts=[inlaid,
-      new Mesh(cord(balance.kept,d.cord,ink.balance,on+.006,w),rope),
+      new Mesh(cord(cash.balance,d.cord,ink.balance,on+.006,w),rope),
       // Equity is its own thin line everywhere, so the gap always has two edges.
-      new Mesh(cord(equity.kept,d.cord*.62,ink.equity,on,w),rope)]
-    if(balance.steps.length)parts.push(new Mesh(cord(balance.steps,d.cord*.6,ink.cash,on,w),rope))
+      new Mesh(cord(cash.equity,d.cord*.62,ink.equity,on,w),rope)]
+    if(cash.steps.length)parts.push(new Mesh(cord(cash.steps,d.cord*.6,ink.cash,on,w),rope))
     // The climb back, low to recovery, as a jade cord over the equity line (grey while not recovered).
     if(e){
       const stop=e.recovered??e.end,path=data.lo.map((v,i)=>i>=e.trough&&i<=stop?v:NaN)

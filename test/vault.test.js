@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { extremes, settled, reading, timeAxis, nameAt, detent, moment, recoverChip, sheetRows, counter, tally, cursorTag } from '../app/vault.js'
 import { risk } from '../app/portfolio-view.js'
 import { analyze } from '../lib/workspace.js'
-import { bandRuns, edgeRuns, anchored, tagItems, scrubbing, firedQuads } from '../app/risk-flat.js'
+import { bandRuns, edgeRuns, anchored, tagItems, scrubbing, firedQuads, cashCords } from '../app/risk-flat.js'
 import { levels } from '../lib/levels.js'
 import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
 import { tagLayer } from '../app/risk-labels.js'
@@ -272,6 +272,24 @@ test('Lite fires each part of the loss band by its own gap, as the model does, n
  assert.ok(sliver.low<.1&&sliver.low<worst.top,'sliver '+sliver.top+' to '+sliver.low)
  // Gains are not part of the fired band.
  assert.equal(firedQuads(bandRuns([10,10],[12,12],i=>i,v=>-v)).length,0)
+})
+
+test('a deposit leaves no hole in either line: each line\'s step is drawn in cash grey',()=>{
+ // Balance and equity both step up by 1,250 at snapshot 2.
+ const hi=[1000,1000,2250,2250],lo=[900,900,2150,2150]
+ const c=cashCords(hi,lo,2,i=>i,v=>v)
+ const drawn=runs=>new Set(runs.flatMap(run=>run.slice(1).map((p,k)=>run[k][2]+'-'+p[2])))
+ const steps=c.steps.map(s=>s.map(p=>p[1]))
+ for(const [line,values] of [[c.balance,hi],[c.equity,lo]]){
+  const segs=drawn(line)
+  for(let i=0;i+1<values.length;i++){
+   const as=segs.has(i+'-'+(i+1)),cash=steps.some(s=>s[0]===values[i]&&s[1]===values[i+1])
+   assert.ok(as!==cash,'segment '+i+'-'+(i+1)+' of '+values+' drawn once: as the line '+as+', as cash '+cash)
+  }
+ }
+ // With no cash flow both lines are whole and nothing is grey.
+ const none=cashCords(hi,lo,null,i=>i,v=>v)
+ assert.deepEqual([none.balance[0].length,none.equity[0].length,none.steps.length],[4,4,0])
 })
 
 test('every snapshot of a file whose snapshots stand apart on screen can be picked with a pointer',()=>{

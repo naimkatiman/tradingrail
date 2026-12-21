@@ -102,6 +102,26 @@ export function edgeRuns(values,x,y){
   return out
 }
 
+// The cords the model draws for the two lines when a cash flow lands at
+// snapshot flow: each line's runs with the cash step taken out, and the steps,
+// which are drawn in cash grey so the jump never reads as a gain.
+export function cashCords(hi,lo,flow,x,y){
+  const split=runs=>{
+    if(flow==null)return {kept:runs,steps:[]}
+    const kept=[],steps=[]
+    for(const run of runs){
+      const k=run.findIndex(p=>p[2]===flow)
+      if(k<1){kept.push(run);continue}
+      steps.push([run[k-1],run[k]])
+      if(k>1)kept.push(run.slice(0,k))
+      if(k<run.length-1)kept.push(run.slice(k))
+    }
+    return {kept,steps}
+  }
+  const balance=split(edgeRuns(hi,x,y)),equity=split(edgeRuns(lo,x,y))
+  return {balance:balance.kept,equity:equity.kept,steps:balance.steps.concat(equity.steps)}
+}
+
 // The chips on the model, in the order they claim space. The cursor's date
 // comes first so a held reading always has its place, on the cursor's top end
 // above the plot (the only chip allowed outside it, and over the data).
