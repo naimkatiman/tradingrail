@@ -49,6 +49,8 @@ export function mountLandscape(ctx,r,apply){
   const cols=grid.columns.length,rows=grid.rows.length
   const colStep=grid.columns[1]-grid.columns[0],rowStep=grid.rows[1]-grid.rows[0],most=grid.columns.at(-1)
   const field=relief(grid.cells,cols,rows)
+  // The flat map's contour step, named in the sheet.
+  const step=bandStep(Math.max(0,field.high)-Math.min(0,field.low))
   const zero=shore(field,8,0)
   const known=field.value.filter((_,k)=>field.known[k])
   const exit=exitOf(field,zero)
@@ -97,8 +99,7 @@ export function mountLandscape(ctx,r,apply){
       </div>
       <p class="lab-facts">${r.inputs.length} signals, ${r.rows.length} candidates on ${feed}<span>${date(bars[0].t)} to ${date(bars.at(-1).t)} · UTC</span></p>
       <details><summary>How this map works</summary>
-        <p>Each point replays every signal at one ${noun} and one entry delay. Height and colour are the average result per signal in R, where 1R is the planned risk of one trade. Green ground made money, terracotta ground lost it, and the white line between them is break-even. In 3D the front wall is the cut at no delay, numbered in R, and each dark line across the ground is one tested delay. The flat map draws the same heights in the strip under it: every tested delay across the costs, numbered in R, with the marked delay bold.</p>
-        <p>The marker is the costs being tested. Its result is an exact replay, not a blend of the points around it. Each limit in the sentence is measured along one axis through the marker, with the other cost held. Use copies its ${noun} and delay into the results below. Fills are modeled from quotes; broker fills are unverified. Tuning costs or rules after seeing a result makes it exploratory.</p>
+        ${mapHelp(noun,step)}
       </details>
     </div>
   </section>`
@@ -209,7 +210,7 @@ export function mountLandscape(ctx,r,apply){
   // under the words it will show, whichever way the view was opened.
   refresh(false)
   scene=terrainScene(host,ctx.lite,{result,bar:q('.lab-bar')},handlers)
-  scene.set({field,levels,step:bandStep(Math.max(0,field.high)-Math.min(0,field.low))})
+  scene.set({field,levels,step})
   refresh(true)
 
   // Delay steps through the measured rows; the marker keeps its cost. A step
@@ -282,6 +283,13 @@ function reach(target){
   if(!node)return
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
   node.scrollIntoView({block:target==='.lab-below'?'start':'center',behavior:calm?'auto':'smooth'})
+}
+
+// The sheet's 'How this map works': what every mark on either map means.
+// step is the flat map's contour step in R.
+export function mapHelp(noun,step){
+  return `<p>Each point replays every signal at one ${noun} and one entry delay. Height and colour are the average result per signal in R, where 1R is the planned risk of one trade. Green ground made money, terracotta ground lost it, and the white line between them is break-even. In 3D the front wall is the cut at no delay, numbered in R, and each dark line across the ground is one tested delay. The flat map draws the same heights in the strip under it: every tested delay across the costs, numbered in R, with the marked delay bold. Its thin lines on the ground join equal results, ${multiple(step,false)} apart.</p>
+        <p>The marker is the costs being tested. Its result is an exact replay, not a blend of the points around it. Each limit in the sentence is measured along one axis through the marker, with the other cost held. Use copies its ${noun} and delay into the results below. Fills are modeled from quotes; broker fills are unverified. Tuning costs or rules after seeing a result makes it exploratory.</p>`
 }
 
 export function landscapeSlot(){

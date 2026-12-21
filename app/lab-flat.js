@@ -6,8 +6,10 @@ import { markScrub, heldChip } from './lab-gesture.js'
 
 // The cost map without depth, for Lite, browsers without WebGL and after a
 // lost context: the same map seen from above, the same colours shaded as if
-// lit from the front left, the same contours, break-even line, marker,
-// labels and gestures. Spread cost runs left to right, delay bottom to top.
+// lit from the front left, the same break-even line, marker, labels and
+// gestures, and thin contour lines every data.step (named in the sheet) that
+// the model, which shows height as height, does not draw. Spread cost runs
+// left to right, delay bottom to top.
 // Both sides start saturated at zero, as on the model. The height the model
 // stands up is read in the strip under the map: every tested delay's result
 // across the costs, numbered in R, with the marked delay drawn bold through

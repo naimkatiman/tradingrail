@@ -5,6 +5,7 @@ import { relief } from '../app/lab-relief.js'
 import { wallLevels } from '../app/lab-labels.js'
 import { reader, cutLine, costLimit } from '../app/lab-reading.js'
 import { multiple } from '../app/ui.js'
+import { mapHelp } from '../app/landscape.js'
 
 // The flat cost map (Lite, no WebGL, a lost context) drawn into enough DOM to
 // read its SVG back: the map, the strip of every tested delay under it, the
@@ -125,6 +126,19 @@ test('a finger on the strip moves the cost only; on the map it moves both',()=>{
   assert.ok(Math.abs(picks.at(-1)[0]-3)<.2,'the cost under the finger: '+picks.at(-1)[0])
   tap(mid,map[1]+10+(map[3]-20)*.25)
   assert.ok(Math.abs(picks.at(-1)[1]-4.5)<.3,'on the map the delay follows the finger: '+picks.at(-1)[1])
+  cleanup(chart)
+})
+
+// The defect: the flat map draws thin contour lines every data.step, the 3D
+// model no longer does, and the sheet dropped the sentence that named them.
+test('the sheet names the flat map\'s thin lines and their step',()=>{
+  const {svg,chart}=board()
+  const contours=pathOf(svg.innerHTML,'lab-contour')
+  assert.ok(contours.length>0,'the flat map draws contour lines')
+  const help=mapHelp('spread',.1)
+  assert.match(help,/thin lines/,'the sheet names them')
+  assert.match(help,/0\.10R/,'and their step')
+  assert.match(mapHelp('slippage',.25),/0\.25R/)
   cleanup(chart)
 })
 
