@@ -290,13 +290,15 @@ function model(host,targets,handlers){
       part(panelGeo,rough,k,-L/2-.2,r.bottom-pad,F,L/2+.2,r.top+pad,F+.012,.04)
       part(pieces,rough,k,-L/2-.2,r.zero-zt,F+.012,L/2+.2,r.zero+zt,F+.018,.004)
     }
-    // Level lines, one per numbered level, just behind the chosen ridge (so a
-    // label, its line and the ridge it names are read at one depth). They run
-    // from the label to the last exit and no further.
+    // Level lines, one per numbered level, a hair inside the chosen ridge's
+    // front face: its face hides them where it stands, and a label, its line
+    // and the edge it names lie in one plane, so at rest (the camera square
+    // to that plane) each level is one screen row across the whole run.
+    // They run from the label to the last exit and no further.
     let k=0
     for(let v=data.bottom;v<=data.top+1e-9&&k<12;v+=data.step){
-      const y=yOf(v),h=Math.max(.006,stage.pixels(0,y,zb())*(Math.abs(v)<1e-9?.75:.5))
-      part(grid,rough,k++,-L/2-.12,y-h,zb()-.016,L/2,y+h,zb()-.01,.002,Math.abs(v)<1e-9?zeroTone:levelTone)
+      const y=yOf(v),h=Math.max(.006,stage.pixels(0,y,zf())*(Math.abs(v)<1e-9?.75:.5))
+      part(grid,rough,k++,-L/2-.12,y-h,zf()-.012,L/2,y+h,zf()-.006,.002,Math.abs(v)<1e-9?zeroTone:levelTone)
     }
     while(k<11)block(grid,rough,k++,none,0)
     // The break-even band on the zero sheet: the gap between the last sampled
@@ -586,13 +588,24 @@ function model(host,targets,handlers){
     // lies over the hanging straps, so only zero and the top are named there.
     const named=v=>!data.depth||Math.abs(v)<1e-9||Math.abs(v-data.top)<1e-9||!d.compact&&!open&&Math.abs(v-data.bottom)<1e-9
     const most=data.depth?Math.round((data.top-data.bottom)/data.step)+1:d.compact?4:5
-    // No name stands under the cost card, the selected exit's flag or an exit group's button.
-    const avoid=()=>[handlers.docked()?null:targets.knob,selected&&!handlers.veiled?.()?targets.tag:null,...targets.kinds]
-    axes.set({quiet:true,avoid,value:{min:data.bottom,max:data.top,most,side:'left',format:v=>named(v)?R(v):'',at:v=>[-d.L/2-.12,yOf(v),cz],stop:v=>[-d.L/2,yOf(v),cz]},
+    // No name stands under or against the cost card, the selected exit's flag
+    // or an exit group's button: each is held 4 px wider than it is.
+    const avoid=()=>{
+      const list=[handlers.docked()?null:targets.knob,selected&&!handlers.veiled?.()?targets.tag:null,...targets.kinds]
+      let origin=null
+      return list.map(node=>{
+        if(!node||node.hidden||!node.isConnected||node.style.visibility==='hidden')return null
+        const r=node.getBoundingClientRect()
+        if(!r.width||!r.height)return null
+        origin||=host.getBoundingClientRect()
+        return {x:r.left-origin.left-4,y:r.top-origin.top-4,w:r.width+8,h:r.height+8}
+      })
+    }
+    axes.set({quiet:true,avoid,value:{min:data.bottom,max:data.top,most,side:'left',format:v=>named(v)?R(v):'',at:v=>[-d.L/2-.12,yOf(v),zf()],stop:v=>[-d.L/2,yOf(v),zf()]},
       ...(steps.length?{depth:{ticks:steps,side:'right',title:d.compact?null:data.depth.axis==='spread'?'Spread':'Slippage'}}:{})})
     // Printed on the panel under the lane: when the run began and when it ended.
     const below=scale.low-Math.max(.06,stage.pixels(0,scale.low,front())*7)
-    lanes.set({quiet:true,avoid:targets.kinds,along:{side:'below',ticks:dateTicks(data.t,data.n,2).map(({i,text})=>({at:[x(i),below,front()+.012],text}))}})
+    lanes.set({quiet:true,avoid,along:{side:'below',ticks:dateTicks(data.t,data.n,2).map(({i,text})=>({at:[x(i),below,front()+.012],text}))}})
   }
   function fallback(){
     flat=true

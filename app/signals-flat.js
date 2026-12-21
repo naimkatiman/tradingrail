@@ -153,6 +153,15 @@ export function signalChart(host,targets,handlers){
       foot[1]=Math.max(place.top,foot[1])
     }
     put(targets.tag,foot[0],foot[1],flagged)
+    // A depth name the flag covers or touches gives way to it.
+    const names=data.depth?svg.querySelectorAll?.('.sp-depth-axis'):null
+    if(names?.length){
+      const t=flagged?targets.tag.getBoundingClientRect():null
+      for(const name of names){
+        const r=t&&t.width?name.getBoundingClientRect():null
+        name.style.visibility=r&&r.left<t.right+4&&t.left<r.right+4&&r.top<t.bottom+4&&t.top<r.bottom+4?'hidden':''
+      }
+    }
     // Rows shorter than a button fan the buttons apart, as on the model.
     const stand=row?null:rowButtons(rows,46)
     // The row is centred, kept inside the screen and, on a landscape phone, between the bar and Explore.
