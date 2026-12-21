@@ -301,7 +301,7 @@ function model(host,targets,handlers){
   }
   // The sampled ridges. One whose slab the chosen ridge would cut is left out:
   // the chosen one stands in its place (no ridge is drawn between samples).
-  function hidden(v){return Math.abs(zOf(v)-cz)<chosenHalf()+finHalf()+.01}
+  function hidden(v,z=cz){return Math.abs(zOf(v)-z)<chosenHalf()+finHalf()+.01}
   function drawFins(){
     fins.reset()
     const depth=view.depth
@@ -676,7 +676,9 @@ function model(host,targets,handlers){
     if(!data||!axes)return
     // The levels move only when the round scale or the dates do, not on every cost step.
     const depth=view.depth,small=handlers.small(d.compact)
-    const key=[data.n,data.draw,view.bottom,view.top,view.step,data.t[1],data.t[data.n],d.compact,small,open,depth?depth.rows.map(r=>r.final.toFixed(2)).join('/'):''].join()
+    // A sampled ridge stands where the chosen one, at its spread, does not hide it.
+    const drawn=v=>v===data.chosen||!hidden(v,czGoal)
+    const key=[data.n,data.draw,view.bottom,view.top,view.step,data.t[1],data.t[data.n],d.compact,small,open,depth?depth.rows.map(r=>r.final.toFixed(2)+(drawn(r.cost)?'':'h')).join('/'):''].join()
     if(!force&&key===labelled)return
     labelled=key
     const R=v=>(v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
@@ -689,7 +691,7 @@ function model(host,targets,handlers){
     // Seen from the right, the level lines' far ends reach past the sheet's
     // edge at zero: the band's name steps out beyond them.
     const out=v=>d.L/2+(!Number.isInteger(v)?(d.compact?.9:1.4):.3)
-    const steps=depth?depthTicks(span.max,depth.band).map(t=>({at:[out(t.v),Number.isInteger(t.v)?end(t.v):scale.plate,zOf(t.v)],text:t.text})):[]
+    const steps=depth?depthTicks(span.max,depth.band,drawn).map(t=>({at:[out(t.v),Number.isInteger(t.v)?end(t.v):scale.plate,zOf(t.v)],text:t.text})):[]
     // At rest every level is named. Opened, every level keeps its line and
     // zero and the two ends are named: the lines between step the same.
     const named=v=>!depth||Math.abs(v)<1e-9||Math.abs(v-view.top)<1e-9||Math.abs(v-view.bottom)<1e-9

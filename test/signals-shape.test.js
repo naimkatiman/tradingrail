@@ -209,6 +209,11 @@ test('the opened 3D names every depth tick with its unit, the break-even band to
   const {depthTicks}=await import('../app/signals-shape.js')
   assert.deepEqual(depthTicks(20,[11,12]).map(t=>t.text),['20 bps','11–12 bps','0 bps'])
   assert.deepEqual(depthTicks(20,null).map(t=>t.text),['20 bps','0 bps'])
+  // Evidence (Round 05 repair): at 19.6 bps the chosen ridge hides the 20 bps ridge, yet '20 bps' stood at
+  // that hidden ridge's final height beside the 19.6 run. A name stands only at a ridge that is drawn.
+  const drawn=v=>v!==20
+  assert.deepEqual(depthTicks(20,[11,12],drawn).map(t=>t.text),['11–12 bps','0 bps'])
+  assert.deepEqual(depthTicks(20,[11,12],v=>v!==0).map(t=>t.text),['20 bps','11–12 bps'])
 })
 
 test('exit group buttons keep their rows when roomy and fan apart, never overlapping, when rows are short', () => {

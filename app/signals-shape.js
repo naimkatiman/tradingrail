@@ -27,11 +27,13 @@ export function dateTicks(t,n,most=4){
 // front with the unit, the break-even band between its two sampled ends
 // (band: [last profitable, first losing]), then the cheapest at the back,
 // each with its unit, on any screen. Only the opened 3D draws the depth.
-export function depthTicks(max,band){
+// drawn(v): whether the ridge at step v stands; a step's name stands only at
+// its own ridge (the chosen one hides any it would cut).
+export function depthTicks(max,band,drawn=()=>true){
   const out=[{v:max,text:max+' bps'}]
   if(band)out.push({v:(band[0]+band[1])/2,text:band[0]+'–'+band[1]+' bps'})
   out.push({v:0,text:'0 bps'})
-  return out
+  return out.filter(t=>!Number.isInteger(t.v)||drawn(t.v))
 }
 
 // The 3D button's words: it names the cost the opened ridges vary (spread on
