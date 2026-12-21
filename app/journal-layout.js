@@ -177,16 +177,19 @@ export function tileAt(t,x,y){
 // the right, one bar per trade, as tall as the trade's own amount on the same
 // scale as the bucket bars. Each row is ranked by size, largest at the back,
 // so every top shows over the smaller ones in front: the depth is the rank.
-// The most trades a row shows: past that the smallest are left off (the sheet lists them).
+// The most trades a row shows: past that the smallest are left off (the sheet
+// lists them), and the front of the depth is named for its rank (see ends).
 export const MOST=24
 // Clear margin on the wall top in front of the first row and behind the last.
 export const PAD=.12
 // splits[i]: {up, upAt, down, downAt}, amounts largest first and each one's
 // rank in the bucket's list. Each bar: {i, row (1 won, -1 lost), k (0 the
-// largest, at the back), at, v, x, z (centre), w, d, h}.
+// largest, at the back), at, v, x, z (centre), w, d, h}. cut: some row holds
+// more trades than the wall shows.
 export function field(splits,form,size,most=MOST){
   const list=slots(splits.length,form),step=form.step
   const deep=Math.max(1,...splits.map(s=>Math.min(most,Math.max(s.up.length,s.down.length))))
+  const cut=splits.some(s=>Math.max(s.up.length,s.down.length)>most)
   const back=BACK-2*PAD-deep*step,first=back+PAD+step/2
   const bars=[]
   splits.forEach((s,i)=>{
@@ -198,10 +201,12 @@ export function field(splits,form,size,most=MOST){
     lay(s.up,s.upAt,1)
     lay(s.down,s.downAt,-1)
   })
-  return {bars,deep,back,step,first,zOf:k=>first+k*step}
+  return {bars,deep,cut,back,step,first,zOf:k=>first+k*step}
 }
+const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]??'th')
 // The depth's two names: the largest trade at the back, the smallest in front.
-export const ends=deep=>deep>1?[{k:0,text:'largest'},{k:deep-1,text:'smallest'}]:[{k:0,text:'largest'}]
+// With a row cut short the front trade is not its smallest: it is named by rank.
+export const ends=(deep,cut=false)=>deep>1?[{k:0,text:'largest'},{k:deep-1,text:cut?nth(deep)+' largest':'smallest'}]:[{k:0,text:'largest'}]
 // The box the opened camera fits: the plinth, the wall behind it and its tallest trade with its label room.
 export function wallBox(form,size,f){
   const s=side(form),tallest=Math.max(0,...f.bars.map(b=>b.h))

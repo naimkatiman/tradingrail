@@ -27,6 +27,8 @@ const PALE=new Color('#eef1f4'),REST={gain:GAIN.clone().lerp(PALE,.14),loss:LOSS
 const FAR={gain:GAIN.clone().lerp(PALE,.38),loss:LOSS.clone().lerp(PALE,.32)}
 // Room for every trade on the wall: eight buckets, two rows each.
 const CAP=8*2*MOST
+// The 3D button's name: what the wall holds, no more than it shows.
+export const OPEN='Open each window\'s trades in 3D, up to '+MOST+' a side, ranked by size'
 
 // Writes one block: y runs from y (default zero) by the signed height, the
 // front face sits at z. tone darkens a block a little where it meets the plate.
@@ -242,7 +244,7 @@ function model(host,targets,handlers){
     state.tray=state.selected>=0&&state.selected<list.length?tray(data.splits[state.selected],form,size,TILE/state.unit,90,keepOf(layer,targets,state.px||state.unit)):null
     // The opened wall's rows, at this scale: laid out always, raised only in 3D.
     const f=state.field=field(data.splits,form,size)
-    const named=ends(f.deep),before=state.ends.map(r=>r.text).join()
+    const named=ends(f.deep,f.cut),before=state.ends.map(r=>r.text).join()
     state.ends=named
     if(named.map(r=>r.text).join()!==before){(targets.ranks||[]).forEach((node,k)=>{node.textContent=named[k]?.text??''});layer.measure()}
   }
@@ -395,7 +397,7 @@ function model(host,targets,handlers){
       // The 3D button is the bar's last control, under the thumb. Opened, the
       // camera climbs and turns a little to look down the ranked rows, so every
       // trade's top stands clear of the one in front of it.
-      explore:{frame:host.parentElement,dock:host.parentElement.querySelector('.dna-bar'),text:'3D',label:'Open every window\'s trades in 3D, ranked by size',
+      explore:{frame:host.parentElement,dock:host.parentElement.querySelector('.dna-bar'),text:'3D',label:OPEN,
         pose:({width})=>width<700?{azimuth:.2,elevation:.42,zoom:.94}:{azimuth:.26,elevation:.4,zoom:.96}},
       drawn(){if(state.data){scaled();layer.place(stage.project,stage.width,stage.height)}},
       lost(){fallback()},

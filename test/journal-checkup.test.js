@@ -487,6 +487,34 @@ test('the depth is named at the wall\'s left end, apart from the value scale: la
   assert.equal(spec.at(out),false)
 })
 
+test('opened in 3D the front of the depth is named for the trade standing there, also when a row holds more trades than the wall shows',async()=>{
+  const {field,ends,MOST}=await import('../app/journal-layout.js')
+  const {splitOf}=await import('../app/trade-review.js')
+  const r=analyze('journal',exampleWithCharges()),t=tradeReview(r.rows)
+  const size=measure({up:1,down:1},wide,6)
+  // Thirty wins 30..1: the wall shows the 24 largest, so its front trade is worth 7, not 1.
+  const up=Array.from({length:30},(_,i)=>30-i),synthetic=[{up,upAt:up.map((_,i)=>i),down:[],downAt:[]}]
+  for(const splits of [synthetic,splitOf('costs',t.costs,r.rows).splits]){
+    assert.ok(splits.some(s=>Math.max(s.up.length,s.down.length)>MOST),'a row holds more trades than the wall shows')
+    const f=field(splits,wide,size),front=ends(f.deep,f.cut).at(-1)
+    for(const b of f.bars.filter(x=>x.k===front.k)){
+      const row=b.row>0?splits[b.i].up:splits[b.i].down
+      // 'smallest' only where it is the row's last trade; otherwise the name is its rank.
+      if(front.text==='smallest')assert.equal(row.length,front.k+1,'the trade named smallest is worth '+b.v+', the row\'s smallest '+row.at(-1))
+      else assert.equal(Math.abs(b.v),Math.abs(row[front.k]))
+    }
+    assert.equal(front.text,MOST+'th largest')
+  }
+  assert.deepEqual(ends(3,false).at(-1),{k:2,text:'smallest'})
+  assert.equal(ends(21,true).at(-1).text,'21st largest')
+  assert.equal(ends(12,true).at(-1).text,'12th largest')
+  assert.equal(ends(23,true).at(-1).text,'23rd largest')
+  // The 3D button promises no more than the wall shows.
+  const {OPEN}=await import('../app/journal-scene.js')
+  assert.doesNotMatch(OPEN,/every/)
+  assert.match(OPEN,new RegExp('up to '+MOST+' a side'))
+})
+
 test('opened in 3D break-even is not named on the face, where a turned bar would stand over it',async()=>{
   const {wire}=await import('../app/journal-flat.js')
   const added=[],node=()=>({}),targets={pin:node(),tag:node(),names:[],values:[],totals:[],worst:[],zero:node()}
