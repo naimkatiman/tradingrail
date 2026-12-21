@@ -18,6 +18,14 @@ for size in "1440,960:desk" "390,844:phone"; do
   done
   "$chrome" --headless=new --no-sandbox --window-size="$dims" --virtual-time-budget=8000 --dump-dom "$file#signals" > "$out/$tag-signals.html" 2>/dev/null || true
 done
+# Checkup on a Kuala Lumpur clock, where entry windows read in UTC+08:00.
+for size in "1440,960:desk" "390,844:phone"; do
+  dims=${size%%:*}; tag=${size##*:}
+  for mode in "" "?lite=1"; do
+    TZ=Asia/Kuala_Lumpur "$chrome" --headless=new --no-sandbox --hide-scrollbars --use-angle=swiftshader --enable-unsafe-swiftshader \
+      --window-size="$dims" --virtual-time-budget=8000 --screenshot="$out/$tag-journal-kl${mode:+-lite}.png" "$file$mode#journal" 2>/dev/null || echo "FAILED kl $tag"
+  done
+done
 # Hosted guide pages, when the hosted build exists.
 if [ -d dist/public/guides ]; then
   for size in "1440,960:desk" "390,844:phone"; do

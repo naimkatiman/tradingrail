@@ -6,7 +6,7 @@ import { money,shade,trend,noCurrency } from './trade-review.js'
 const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 const windowName=slot=>String(slot*4).padStart(2,'0')+':00 – '+String(slot*4+4).padStart(2,'0')+':00'
 const formattedOffset=n=>'UTC'+(n>=0?'+':'−')+String(Math.floor(Math.abs(n)/60)).padStart(2,'0')+':'+String(Math.abs(n)%60).padStart(2,'0')
-const offsets=[-720,-660,-600,-570,-540,-480,-420,-360,-300,-240,-210,-180,-120,-60,0,60,120,180,210,240,270,300,330,345,360,390,420,480,525,540,570,600,630,660,720,765,780,840]
+export const offsets=[-720,-660,-600,-570,-540,-480,-420,-360,-300,-240,-210,-180,-120,-60,0,60,120,180,210,240,270,300,330,345,360,390,420,480,525,540,570,600,630,660,720,765,780,840]
 
 function sector(i) {
   const {inner,outer,start,end}=segment(i)
