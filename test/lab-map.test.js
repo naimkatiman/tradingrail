@@ -54,16 +54,16 @@ test('the delay limit names the last measured delay that still makes money',()=>
 test('each limit in the sentence names the cost it is measured at, so neither reads as holding with the other',()=>{
   const cross={state:'cross',last:5.5,first:5.6,rising:false}
   const at={cost:1.2,delay:0}
-  assert.equal(answer(.3,cross,{state:'gain'},{at}),'With no delay, profitable up to 5.5 bps spread. At 1.2 bps spread, profitable at every delay tested.')
-  assert.equal(answer(.3,cross,{state:'cross',last:900,first:1800},{at:{cost:8,delay:0}}),'With no delay, profitable up to 5.5 bps spread. At 8.0 bps spread, profitable up to 15 min delay.')
-  assert.equal(answer(.3,cross,{state:'cross',last:2700,first:3600},{at:{cost:1.2,delay:900}}),'At 15 min delay, profitable up to 5.5 bps spread. At 1.2 bps spread, profitable up to 45 min delay.')
-  assert.equal(answer(.3,cross,{state:'loss'},{at:{cost:1.2,delay:900}}),'At 15 min delay, profitable up to 5.5 bps spread.')
-  assert.equal(answer(.3,cross,{state:'gain'},{noun:'slippage',at}),'With no delay, profitable up to 5.5 bps slippage. At 1.2 bps slippage, profitable at every delay tested.')
+  assert.equal(answer(.3,cross,{state:'gain'},{at}),'No delay: profitable to 5.5 bps spread. 1.2 bps: profitable at every tested delay.')
+  assert.equal(answer(.3,cross,{state:'cross',last:900,first:1800},{at:{cost:8,delay:0}}),'No delay: profitable to 5.5 bps spread. 8.0 bps: profitable to 15 min delay.')
+  assert.equal(answer(.3,cross,{state:'cross',last:2700,first:3600},{at:{cost:1.2,delay:900}}),'15 min delay: profitable to 5.5 bps spread. 1.2 bps: profitable to 45 min delay.')
+  assert.equal(answer(.3,cross,{state:'loss'},{at:{cost:1.2,delay:900}}),'15 min delay: profitable to 5.5 bps spread.')
+  assert.equal(answer(.3,cross,{state:'gain'},{noun:'slippage',at}),'No delay: profitable to 5.5 bps slippage. 1.2 bps: profitable at every tested delay.')
   for(const d of [{state:'gain'},{state:'cross',last:900,first:1800}])for(const where of [at,{cost:1.2,delay:900}]){
     const s=answer(.3,cross,d,{at:where})
     assert.ok(!/ or | and /.test(s),s)
     // Every limit opens with the cost held for it: no clause stands without one.
-    for(const clause of s.split('. '))assert.match(clause,/^(With no delay|At [\d.]+ (min|s) delay|At [\d.]+ bps spread), profitable /,s)
+    for(const clause of s.split('. '))assert.match(clause,/^(No delay|[\d.]+ (min|s) delay|[\d.]+ bps( spread)?): profitable /,s)
   }
 })
 
@@ -79,19 +79,19 @@ test('the delay limit is measured from the marked delay, so it never stops short
   assert.ok(late.avg>0)
   assert.notEqual(late.delay.state,'cross',JSON.stringify(late.delay))
   assert.ok(!/up to 0 min delay/.test(late.say),late.say)
-  assert.equal(late.say,'At 30 min delay, profitable at every spread tested.')
+  assert.equal(late.say,'30 min delay: profitable at every tested spread.')
   assert.equal(late.spans.delay,null)
   // A marker between the measured delays counts its own delay as making money.
   const {read:linear}=fakeReader(),between=verdict(linear,grid,{cost:2,delay:600},{cost:1.2,delay:0})
   assert.ok(between.avg>0)
   assert.deepEqual(between.delay,{state:'cross',last:600,first:900})
-  assert.ok(between.say.endsWith('At 2.0 bps spread, profitable up to 10 min delay.'),between.say)
+  assert.ok(between.say.endsWith(': profitable to 10 min delay.'),between.say)
 })
 
 test('the sentence states both limits and never contradicts the sign',()=>{
   const cross={state:'cross',last:5.5,first:5.6,rising:false}
   // Two limits that never cross are still two separate readings, not a claim for every pair.
-  assert.equal(answer(.3,{state:'gain'},{state:'gain'},{at:{cost:1.2,delay:0}}),'With no delay, profitable at every spread tested. At 1.2 bps spread, profitable at every delay tested.')
+  assert.equal(answer(.3,{state:'gain'},{state:'gain'},{at:{cost:1.2,delay:0}}),'No delay: profitable at every tested spread. 1.2 bps: profitable at every tested delay.')
   assert.equal(answer(-.2,cross,{state:'loss'}),'Loses money here. Needs under 5.6 bps spread.')
   assert.equal(answer(-.2,{state:'loss'},{state:'loss'}),'Loses money at every spread with this delay.')
   assert.equal(answer(null,cross,{state:'gain'}),'No scored signals at these costs.')
@@ -111,7 +111,7 @@ test('one marked point always reads the same, whatever led to it',()=>{
   for(let c=0;c<=40;c++)verdict(first,grid,{cost:c/10,delay:0},use)
   const a=verdict(first,grid,{cost:0,delay:0},use),b=verdict(second,grid,{cost:0,delay:0},use)
   assert.equal(a.say,b.say)
-  assert.equal(a.say,'With no delay, profitable up to 5.5 bps spread. At 0.0 bps spread, profitable up to 15 min delay.')
+  assert.equal(a.say,'No delay: profitable to 5.5 bps spread. 0.0 bps: profitable to 15 min delay.')
   assert.equal(a.avg,b.avg)
   assert.deepEqual(a.spans,b.spans)
 })
