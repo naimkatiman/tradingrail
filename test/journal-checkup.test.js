@@ -26,7 +26,7 @@ test('the bucket axis is even: equal slots, equal blocks, centred',()=>{
 })
 
 test('the face is only as deep as the deepest loss plus its label room',()=>{
-  const lv=level([-80,40,200],[{up:10,down:90},{up:60,down:20},{up:220,down:20}])
+  const lv=level([-80,40,200])
   const size=measure(lv,wide,6,.3)
   close(size.low,80*size.scale)
   close(size.pit,Math.max(.42,size.low+.3))
@@ -500,7 +500,7 @@ test('the depth is named at the wall\'s left end, apart from the value scale: la
   const {wire}=await import('../app/journal-flat.js')
   const {side,field}=await import('../app/journal-layout.js')
   const added=[],node=()=>({}),targets={pin:node(),tag:node(),names:[],values:[],totals:[],worst:[],ranks:[node(),node()],levels:[]}
-  const size=measure({up:50,down:30,most:50},wide,6),f=field([{up:[50,20],upAt:[0,2],down:[-30],downAt:[1]}],wide,size)
+  const size=measure({up:50,down:30},wide,6),f=field([{up:[50,20],upAt:[0,2],down:[-30],downAt:[1]}],wide,size)
   const s={bars:[],n:0,selected:0,field:f,ends:ends(f.deep),form:wide,size,open:1,data:{values:[40]},known:()=>true}
   wire({add:(n,spec)=>{added.push([n,spec]);return spec}},targets,()=>s)
   const spec=added.find(([m])=>m===targets.ranks[0])[1],out=[0,0,0]

@@ -173,7 +173,7 @@ export function splitOf(lens,groups,rows){
     })
     return split
   })
-  return {sorted,splits,level:level(groups.map(g=>g.value),splits)}
+  return {sorted,splits,level:level(groups.map(g=>g.value))}
 }
 
 // The line under the big number speaks about the same bucket the number

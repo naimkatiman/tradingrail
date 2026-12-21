@@ -18,25 +18,25 @@ export function keepOf(layer,targets,unit){
 // page (never inside a frame loop), and the room left for the model.
 export function claims(host,targets,narrow,exploring=false){
   const frame=host.getBoundingClientRect(),box=n=>{const r=n?.getBoundingClientRect();return r&&r.width?{x:r.left-frame.left,y:r.top-frame.top,w:r.width,h:r.height}:null}
-  const readout=box(targets.readout),bar=box(targets.bar),head=box(targets.head),explore=box(targets.explore?.())
+  const readout=box(targets.readout),bar=box(targets.bar),head=box(targets.head)
   const w=frame.width,h=frame.height
   // Opened, the headline stays and follows the scrub: the model fits under
   // it, centred, on a desk as in the hand, and no label goes behind it.
-  if(exploring)return {readout:null,bar:null,head:null,explore:null,inset:{top:Math.max(narrow?118:96,readout?readout.y+readout.h+14:0),bottom:118,left:narrow?12:40,right:narrow?12:40},keep:[readout]}
+  if(exploring)return {readout:null,bar:null,head:null,inset:{top:Math.max(narrow?118:96,readout?readout.y+readout.h+14:0),bottom:118,left:narrow?12:40,right:narrow?12:40},keep:[readout]}
   // A landscape phone: the model stands beside the headline, above the bar.
   const aside=sideways({width:w,height:h})
   if(aside){
     const left=readout?readout.x+readout.w+18:w*.4,top=head?head.y+head.h+8:64
-    return {readout,bar,head,explore,aside,inset:{top,bottom:h-(bar?bar.y:h)+10,left,right:16},keep:[readout,bar,head,explore,head&&head.y>8?{x:0,y:0,w,h:head.y-4}:null]}
+    return {readout,bar,head,aside,inset:{top,bottom:h-(bar?bar.y:h)+10,left,right:16},keep:[readout,bar,head,head&&head.y>8?{x:0,y:0,w,h:head.y-4}:null]}
   }
   const top=narrow?(readout?readout.y+readout.h+16:h*.3):(head?head.y+head.h+34:96)
-  // In the hand Explore waits beside the mode switch, so only the bar bounds the model.
-  const low=narrow?(bar?bar.y:h):Math.min(bar?bar.y:h,explore?explore.y:h)
+  // The 3D button is docked in the bar, so the bar alone bounds the model.
+  const low=bar?bar.y:h
   // The scale's levels sit inside the plinth's right end, so both sides keep the same margin.
   const inset=narrow?{top,bottom:h-low+12,left:12,right:12}:{top,bottom:h-low+24,left:Math.max(32,w*.04),right:Math.max(32,w*.04)}
   // The shell's top bar sits over the stage: no label goes under it.
   const shell=head&&head.y>8?{x:0,y:0,w,h:head.y-4}:null
-  return {readout,bar,head,explore,aside,inset,keep:[readout,bar,head,explore,shell]}
+  return {readout,bar,head,aside,inset,keep:[readout,bar,head,shell]}
 }
 
 // The model may rise beside the headline, never behind it. Returns the top of

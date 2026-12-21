@@ -27,14 +27,11 @@ export const wide={length:13,block:1.45,share:.56,most:6.4,margin:.34,cap:.36,tr
 export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,tray:.72,step:.2,narrow:true}
 export const side=form=>form.length/2+form.margin+form.cap
 
-// The levels of one lens: the highest gain and the deepest loss among bucket
-// totals, and the largest single trade (splits, see field), which stands on
-// the opened wall at the same scale.
-export function level(values,splits=[]){
-  let up=0,down=0,most=0
+// The levels of one lens: the highest gain and the deepest loss among bucket totals.
+export function level(values){
+  let up=0,down=0
   for(const v of values){if(v===null)continue;up=Math.max(up,v);down=Math.max(down,-v)}
-  for(const s of splits)for(const v of [s.up,s.down].flat())if(Number.isFinite(v))most=Math.max(most,Math.abs(v))
-  return {up,down,most}
+  return {up,down}
 }
 
 // One linear scale for a lens: model units per account-currency unit. The
@@ -185,7 +182,7 @@ export function tileAt(t,x,y){
 // lists them), and the front of the depth is named for its rank (see ends).
 export const MOST=24
 // Clear margin on the wall top in front of the first row and behind the last.
-export const PAD=.12
+const PAD=.12
 // splits[i]: {up, upAt, down, downAt}, amounts largest first and each one's
 // rank in the bucket's list. Each bar: {i, row (1 won, -1 lost), k (0 the
 // largest, at the back), at, v, x, z (centre), w, d, h}. cut: some row holds

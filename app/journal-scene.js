@@ -515,7 +515,7 @@ function model(host,targets,handlers){
 }
 
 // data: {key, values:(number|null)[], splits:{up,upAt,down,downAt}[], level:{up,down}, worst}
-// targets: {values, names, totals, zero, levels, worst, tag, pin, readout, bar, head, explore()}
+// targets: {values, names, totals, zero, levels, worst, tag, pin, readout, bar, head, crest, ranks}
 // handlers: select(i), tile(rank, open), preview(hit), read(), press(event), quiet(on), current(), count(), label()
 export function journalScene(host,lite,targets,handlers){
   return lite?flatChart(host,targets,handlers):model(host,targets,handlers)
