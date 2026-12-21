@@ -7,6 +7,7 @@ import { icon, small, badge, escape, metric, card, note, tone, percent, amount, 
 import { direction, pager } from './proof-view.js'
 import { frame, legend, chartData } from './charts.js'
 import { flagLabels } from '../lib/portfolio.js'
+import { calendarCard } from './calendar-view.js'
 
 export function trader(ctx,r) {
   const broker=ctx.data.broker
@@ -47,7 +48,7 @@ export function trader(ctx,r) {
   ])).join('')
   const table=card(broker?'Settled deals':'Position journal',filter+(rows?statsTable(['Opened','Closed','Market','Side',broker?'Units':'Lots',broker?'P&L':'Net','Flags','Review'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
     '<label class="checkbox"><input type="checkbox" id="flagged" '+(ctx.flagged?'checked':'')+'> Flagged only</label>','journal-table')
-  return (pane==='review'?visual:receipt+visual)+`<div class="dna-below">${pane==='review'?receipt:''}<div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${sessions+table}</div>`
+  return (pane==='review'?visual:receipt+visual)+`<div class="dna-below">${pane==='review'?receipt:''}<div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${calendarCard(ctx,r)}${sessions+table}</div>`
 }
 
 // Signed at the precision shown: a figure that rounds to zero carries no sign, a gain carries a plus.
