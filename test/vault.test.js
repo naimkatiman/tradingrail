@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { extremes, settled, reading, timeAxis, nameAt, detent, moment } from '../app/vault.js'
+import { readFileSync } from 'node:fs'
+import { extremes, settled, reading, timeAxis, nameAt, detent, moment, recoverChip, sheetRows, counter, cursorTag } from '../app/vault.js'
+import { risk } from '../app/portfolio-view.js'
+import { analyze } from '../lib/workspace.js'
 import { bandRuns, edgeRuns, anchored, tagItems, scrubbing } from '../app/risk-flat.js'
 import { levels } from '../lib/levels.js'
 import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
@@ -121,6 +124,8 @@ test('chips claim space in a fixed order: the cursor date first, the equity name
  assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[1].at,[6,9])
  assert.equal(items[3].at,null)
  assert.deepEqual(items[5].sides[0],'left')
+ // The balance name tries places along the balance cord, early in the file first.
+ assert.deepEqual(items[4].ats,[[0,1],[1,1],[2,1],[2,1],[5,1],[6,1]])
  // The name sits halfway up the fall into the worst moment.
  assert.equal(nameAt([0,-1,-2,-4,-3,-1,0],3),2)
 })
@@ -163,6 +168,42 @@ test('a chip above the rim slides past the level column instead of vanishing nea
    const overlaps=x<zone[0]+zone[2]&&x+158>zone[0]&&y<zone[1]+zone[3]&&y+32>zone[1]
    assert.ok(!overlaps,'never over a level label')
  }
+ delete globalThis.document
+})
+
+test('a chip never covers the drawn data or leaves the panel: it moves out along its sides until it is clear',()=>{
+ globalThis.document={createElementNS:()=>({setAttribute(){}})}
+ const node=()=>({offsetWidth:120,offsetHeight:30,style:{}})
+ const chip=node(),other=node()
+ const layer=tagLayer({replaceChildren(){}})
+ layer.measure([chip,other])
+ const frame={left:0,top:0,right:400,bottom:300}
+ const box=c=>{const [x,y]=c.style.transform.match(/-?[\d.]+/g).map(Number);return [x,y,120,30]}
+ const hit=(a,b)=>a[0]<b[0]+b[2]&&a[0]+a[2]>b[0]&&a[1]<b[1]+b[3]&&a[1]+a[3]>b[1]
+ // The data: a steep line just right of the anchor and a band under it.
+ const data=[[208,40,6,200],[150,180,120,40]]
+ layer.place([{node:chip,at:[200,150],sides:['right','below','left']}],frame,[],data)
+ assert.equal(chip.style.visibility,'')
+ const b=box(chip)
+ for(const d of data)assert.ok(!hit(b,d),'clear of the data '+d)
+ assert.ok(b[0]>=0&&b[1]>=0&&b[0]+120<=400&&b[1]+30<=300,'inside the panel')
+ // Near the right edge a chip that would cross the panel goes to its other side, never past the edge.
+ layer.place([{node:other,at:[360,100],sides:['right','left']}],frame,[],[])
+ const o=box(other)
+ assert.ok(o[0]+120<=400&&o[0]+120<=360,'on the left of an anchor near the edge')
+ delete globalThis.document
+})
+
+test('a chip stepping out past a line is pulled back inside the panel rather than dropped, on its own side of the anchor',()=>{
+ globalThis.document={createElementNS:()=>({setAttribute(){}})}
+ const chip={offsetWidth:98,offsetHeight:46,style:{}}
+ const layer=tagLayer({replaceChildren(){}})
+ layer.measure([chip])
+ // A steep climb just right of the anchor; one step out the chip would cross the panel's right edge by a pixel.
+ layer.place([{node:chip,at:[170,150],sides:['right']}],{left:0,top:0,right:290,bottom:300},[],[[176,100,8,80]])
+ assert.equal(chip.style.visibility,'')
+ const [x]=chip.style.transform.match(/-?[\d.]+/g).map(Number)
+ assert.ok(x>184&&x+98<=290,'right of the climb and inside the panel: '+x)
  delete globalThis.document
 })
 
@@ -238,14 +279,89 @@ test('a recovery with a cash flow inside it says the flow was left out of the me
  assert.equal(recoveryWords(series,e,null),'Recovered in 2 days')
 })
 
-test('the headline names the worst, recovered, deposit and latest snapshots and calls any other one Selected',()=>{
- const o={worst:10,e:{end:20,recovered:true},flow:30,flowSign:1,last:40,hovering:false}
+test('the headline names the worst, recovered, deposit and latest snapshots and no other one',()=>{
+ const o={worst:10,e:{end:20,recovered:true},flow:30,flowSign:1,last:40,recovery:true}
  assert.equal(moment(10,o),'Worst')
  assert.equal(moment(20,o),'Recovered')
- assert.equal(moment(20,{...o,e:{end:20,recovered:false}}),'Selected')
+ assert.equal(moment(20,{...o,e:{end:20,recovered:null}}),'')
  assert.equal(moment(30,o),'Deposit')
  assert.equal(moment(30,{...o,flowSign:-1}),'Withdrawal')
  assert.equal(moment(40,o),'Now')
- assert.equal(moment(5,o),'Selected')
- assert.equal(moment(5,{...o,hovering:true}),'')
+ assert.equal(moment(5,o),'')
+ // Beside an open loss, "Recovered" would contradict "below balance": equity is back at its peak, not at the balance.
+ assert.equal(moment(20,{...o,recovery:false}),'Back at peak')
+})
+
+test('the recovery chip names its snapshot with the same word as the headline in each measure',()=>{
+ const series=[0,1,2,3].map(i=>({t:i*86400000})),e={peak:0,trough:1,end:3,recovered:3,recovery:2*86400000}
+ // The name never breaks across lines where the phone folds the chip.
+ const plain=s=>s.replace(/ /g,' ')
+ for(const recovery of [false,true]){
+  const word=moment(e.end,{e,recovery})
+  assert.equal(plain(recoverChip(series,e,null,recovery)),word+' in 2 days')
+  assert.ok(recoverChip(series,e,null,recovery).startsWith(word.replace(/ /g,' ')+' '))
+ }
+ assert.equal(plain(recoverChip(series,e,2,false)),'Back at peak in 2 days, cash flows excluded')
+ // A decline still open has no recovery to name.
+ assert.equal(recoverChip(series,{...e,recovered:null},null,false),'Not recovered after 2 days')
+})
+
+const page=rows=>{
+ const data={...example(),equity:rows.map(([balance,equity],i)=>({t:i*3600000,balance,equity,flow:0}))}
+ return risk({data,view:'risk',page:0,controls:{}},analyze('risk',data))
+}
+const measure=(html,label)=>{const m=html.match(new RegExp('<span>'+label+'</span><div class="metric-number ([^"]*)"><strong>([^<]*)</strong>'));return {style:m[1].trim(),text:m[2]}}
+
+test('a measure that prints as zero carries no sign and no gain or loss colour, on the page and in the sheet',()=>{
+ // Equity 1 in 100,000 below the start: a return and a drawdown of -0.001%, both 0.0% at one decimal.
+ const html=page([[100000,100000],[100000,99999],[100000,99999]])
+ assert.deepEqual(measure(html,'Equity change'),{style:'',text:'0.0%'})
+ assert.deepEqual(measure(html,'Equity drawdown'),{style:'',text:'0.0%'})
+ const none=page([[100,100],[100,100]])
+ assert.deepEqual(measure(none,'Largest open loss'),{style:'',text:'0.00'})
+ // A real move keeps its sign and colour.
+ const down=page([[100,100],[100,90],[100,95]])
+ assert.deepEqual(measure(down,'Equity drawdown'),{style:'down',text:'-10.0%'})
+ assert.deepEqual(measure(down,'Equity change'),{style:'down',text:'-5.0%'})
+ assert.deepEqual(measure(page([[100,100],[100,110]]),'Equity change'),{style:'up',text:'+10.0%'})
+ // The headline and the sheet use the same rule.
+ const hair=reading('balance',{balance:10000,equity:9999.999},{dd:0})
+ assert.deepEqual([hair.figure,hair.unit,hair.rate,hair.sign],['0.00','equity = balance','',0])
+ const near=reading('recovery',{balance:10000,equity:9999.6},{dd:4e-5})
+ assert.equal(near.figure,'0.0%')
+ assert.equal(near.sign,0)
+ // The word follows the printed figure too: "0.0% below peak" would contradict itself.
+ assert.equal(near.unit,'at peak')
+ const rows=sheetRows({t:0,balance:10000,equity:9999.999,flow:0},{dd:4e-5})
+ assert.equal(rows.float,'0.00')
+ assert.equal(rows.share,'0.0%')
+ assert.equal(rows.dd,'0.0%')
+ const deep=sheetRows({t:0,balance:10000,equity:8000,flow:-50},{dd:.2})
+ assert.deepEqual([deep.float,deep.share,deep.dd,deep.flow],['-2,000.00','-20.0%','-20.0%','-50.00'])
+})
+
+test('helpers CopyRisk adds to the file it shares with TraderDNA carry a risk prefix, so the two never declare one name',()=>{
+ const src=readFileSync(new URL('../app/portfolio-view.js',import.meta.url),'utf8')
+ // The signed formatters predate the split and are already on both sides.
+ const shared=new Set(['signedAt','signedAmount','signedShare'])
+ const names=[...src.matchAll(/^(?:const|let|function) (\w+)/gm)].map(m=>m[1]).filter(name=>!shared.has(name))
+ assert.deepEqual(names.filter(name=>!/^risk[A-Z]/.test(name)),[])
+})
+
+test('a wiped-out account prints no equity change, as the scorecard does, never a zero return',()=>{
+ const html=page([[100,100],[100,50],[100,0],[100,20]])
+ assert.deepEqual(measure(html,'Equity change'),{style:'',text:'–'})
+})
+
+test('the cursor tag reads its own value, signed like the headline, so a hover is read at the cursor',()=>{
+ const t=Date.UTC(2026,0,13,16)
+ assert.deepEqual(cursorTag('balance',{t,balance:10000,equity:8148.88},{dd:.19}),{when:'13 Jan · 16:00',figure:'-1,851.12',sign:-1})
+ assert.deepEqual(cursorTag('recovery',{t,balance:10000,equity:8148.88},{dd:.196}),{when:'13 Jan · 16:00',figure:'-19.6%',sign:-1})
+ // At the balance the value is a plain zero: no sign, no loss colour.
+ assert.deepEqual(cursorTag('balance',{t,balance:10000,equity:10000},{dd:0}),{when:'13 Jan · 16:00',figure:'0.00',sign:0})
+})
+
+test('the stepper names the snapshot it is on, so its arrows plainly step snapshots',()=>{
+ assert.equal(counter(0,129),'1 of 129')
+ assert.equal(counter(52,129),'53 of 129')
 })

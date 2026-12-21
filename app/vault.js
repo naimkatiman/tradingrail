@@ -59,7 +59,18 @@ export function timeAxis(times){
   return {ticks:(lists[fine]||[]).slice(0,60).map(i=>({i,major:major.has(i)})),labels:{wide,narrow}}
 }
 
-const signed=n=>(n>0?'+':'')+amount(n)
+// Signed at the precision shown: a figure that rounds to zero carries no sign (and so no gain or loss colour), a gain a plus.
+const signedAt=show=>n=>{const s=show(Math.abs(n));return Number.isFinite(n)&&/[1-9]/.test(s)?(n<0?'-':'+')+s:s}
+const signed=signedAt(amount),share=signedAt(percent)
+const printed=text=>/[1-9]/.test(text)
+// The stepper's own words: the snapshot it is on, so its arrows plainly step snapshots.
+export const counter=(i,n)=>(i+1)+' of '+n
+// The sheet's rows for one snapshot, in the headline's format and sign.
+export function sheetRows(p,row){
+  const gap=p.equity-p.balance,dd=settled(row.dd)
+  return {time:exact(p.t).replace('.000',''),balance:amount(p.balance),equity:amount(p.equity),float:signed(gap),
+    share:p.balance>0?share(gap/p.balance):'–',dd:dd==null?'–':dd?share(-dd):'0.0% (at peak)',flow:p.flow?signed(p.flow):'None'}
+}
 const whole=new Intl.NumberFormat('en-US',{maximumFractionDigits:0}),fraction=new Intl.NumberFormat('en-US',{maximumFractionDigits:2})
 const chevron=d=>'<svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>'
 
@@ -68,11 +79,18 @@ export function reading(mode,point,row){
   if(mode==='recovery'){
     const dd=settled(row.dd)
     if(dd==null)return {figure:'–',unit:'below peak',rate:'',sign:0}
-    return {figure:dd?percent(-dd):'0.0%',unit:dd?'below peak':'at peak',rate:'',sign:-dd}
+    const figure=dd?share(-dd):'0.0%'
+    return {figure,unit:printed(figure)?'below peak':'at peak',rate:'',sign:printed(figure)?-dd:0}
   }
-  const gap=point.equity-point.balance
-  return {figure:signed(gap),unit:gap<0?'below balance':gap>0?'above balance':'equity = balance',
-    rate:point.balance>0&&gap?percent(gap/point.balance)+' of balance':'',sign:gap}
+  const gap=point.equity-point.balance,figure=signed(gap),zero=!printed(figure)
+  return {figure,unit:zero?'equity = balance':gap<0?'below balance':'above balance',
+    rate:point.balance>0&&!zero?share(gap/point.balance)+' of balance':'',sign:zero?0:gap}
+}
+
+// The cursor's own reading: its time and the value it reads, so a hover is read at the cursor.
+export function cursorTag(mode,point,row){
+  const s=reading(mode,point,row)
+  return {when:day(point.t)+' · '+time(point.t),figure:s.figure,sign:Math.sign(s.sign)}
 }
 
 export function vaultPanel(ctx,r) {
@@ -96,12 +114,11 @@ export function vaultPanel(ctx,r) {
     <span class="vault-pin vault-name vault-balance" data-tag="balance" aria-hidden="true">Balance</span>
     <span class="vault-pin vault-name" data-tag="equity" aria-hidden="true">Equity</span>
     <span class="vault-pin vault-cursor-tag" aria-hidden="true"></span>
-    <p class="vault-caveat">Seen at snapshots only.</p>
     <div class="vault-bar">
       <div class="vault-switch" role="group" aria-label="Measure">${modes}</div>
       <div class="vault-step">
         <button type="button" data-earlier aria-label="Previous snapshot">${chevron('m15 6-6 6 6 6')}</button>
-        <button type="button" class="vault-summary" aria-expanded="false" aria-controls="vault-detail"><span data-count>Details</span></button>
+        <button type="button" class="vault-summary" aria-expanded="false" aria-controls="vault-detail">${icon('table',16)}<span data-count style="min-width:${String(n).length*2+2.4}ch;text-align:center"></span></button>
         <button type="button" data-later aria-label="Next snapshot">${chevron('m9 6 6 6-6 6')}</button>
       </div>
     </div>
@@ -137,14 +154,18 @@ export function detent(x,keys,gap){
   return key
 }
 
-// The word beside the headline: which named moment the snapshot is, if any.
-export function moment(i,{worst,e,flow,flowSign,last,hovering}){
+// The word beside the headline: which named moment the snapshot is, if any. Beside an open loss the
+// recovery is "Back at peak": equity regained its earlier peak, which is not the balance.
+export function moment(i,{worst,e,flow,flowSign,last,recovery}){
   if(i===worst)return 'Worst'
-  if(e?.recovered&&i===e.end)return 'Recovered'
+  if(e?.recovered!=null&&i===e.end)return recovery?'Recovered':'Back at peak'
   if(i===flow)return flowSign>0?'Deposit':'Withdrawal'
   if(i===last)return 'Now'
-  return hovering?'':'Selected'
+  return ''
 }
+
+// The recovery chip calls its snapshot what the headline calls it there, the name kept on one line where the chip folds.
+export const recoverChip=(series,e,flow,recovery)=>recoveryWords(series,e,flow).replace(/^Recovered/,moment(e.end,{e,recovery}).replace(/ /g,' '))
 
 export function nameAt(values,worst){
   if(worst==null)return null
@@ -171,7 +192,7 @@ export function connectVault(ctx,r) {
   const gaps=points.map(p=>p.equity-p.balance),downs=series.map(row=>{const dd=settled(row.dd);return dd==null?NaN:-dd})
   const balances=points.map(p=>p.balance),equities=points.map(p=>p.equity),peaks=downs.map(v=>Number.isFinite(v)?0:NaN)
   const axis=timeAxis(points.map(p=>p.t))
-  let mode=ctx.riskMode==='recovery'?'recovery':'balance',shown=null,dated=-1,hushed={scrub:false,hover:false}
+  let mode=ctx.riskMode==='recovery'?'recovery':'balance',shown=null,dated='',hushed={scrub:false,hover:false}
   const pick=()=>mode==='recovery'?domain.drawdown:domain.loss
   let index=Math.max(0,Math.min(last,ctx.snapshot??pick()??last))
   // Where the model and the chips may go, in host pixels: below the headline,
@@ -185,16 +206,16 @@ export function connectVault(ctx,r) {
     }
     const phone=width<700,gutter=phone?10:Math.min(40,Math.max(20,width*.028))
     const head=exploring?null:rect(result),controls=exploring?null:rect(bar),explore=rect(q('.stage-explore'))
-    // The cursor's date rides above the panel: leave it a row under the headline.
-    const top=exploring?84:Math.max(phone?64:72,head?head[1]+head[3]+(phone?40:44):0)
-    // The dated labels hang under the set: keep a row for them above the bar,
-    // the caveat and the explore button.
-    const landscape=!phone&&height<520,caveat=exploring||landscape?null:rect(q('.vault-caveat'))
-    const floor=Math.min(controls?controls[1]:height,explore&&phone?explore[1]:height,caveat&&getComputedStyle(q('.vault-caveat')).display!=='none'?caveat[1]:height)
-    const bottom=exploring?110:Math.max(40,height-floor+(phone?8:14)+26)
+    // The cursor's date rides on the cursor's top end, above the tablet: leave it a row under the headline.
+    const top=exploring?84:Math.max(phone?64:72,head?head[1]+head[3]+(phone?50:56):0)
+    // The set stands clear of the bar and, on a phone, of the explore button above it.
+    const landscape=!phone&&height<520
+    const floor=Math.min(controls?controls[1]:height,explore&&phone?explore[1]:height)
+    // The dates are printed on the tablet's foot, so the set may come down to the bar.
+    const bottom=exploring?110:Math.max(24,height-floor+(phone?12:18))
     const inset={top,bottom,left:gutter+(landscape&&head?Math.min(width*.4,head[0]+head[2]):0),right:gutter}
     if(landscape)inset.top=exploring?84:96
-    return {inset,frame:{left:6,top:Math.max(6,inset.top-36),right:width-6,bottom:height-bottom-6},avoid:[explore,head,controls].filter(Boolean)}
+    return {inset,frame:{left:6,top:Math.max(6,inset.top-52),right:width-6,bottom:height-bottom-6},avoid:[explore,head,controls].filter(Boolean)}
   }
   const targets={ties:q('.vault-ties'),chips:Object.values(chips),marks:[chips.worst,chips.recover,chips.flow,chips.cursor],bar,room,...chips}
   const speak=()=>result.setAttribute('aria-live',hushed.scrub||hushed.hover?'off':'polite')
@@ -209,8 +230,15 @@ export function connectVault(ctx,r) {
     current:()=>index,
     preview,
     held:on=>scene.held(on),
-    // The date on the cursor's handle (the hovered snapshot while a pointer rests): fixed width, written only on change.
-    cursor(i){if(i!==dated){dated=i;chips.cursor.textContent=day(points[i].t)+' · '+time(points[i].t)}},
+    // The cursor's handle (the hovered snapshot while a pointer rests): its date and, where the
+    // plot is wide, its value, so a hover is read at the cursor. Fixed width, written only on change.
+    cursor(i){
+      const key=mode+i
+      if(key===dated)return
+      dated=key
+      const c=cursorTag(mode,points[i],series[i])
+      chips.cursor.innerHTML='<span>'+c.when+'</span><b'+(c.sign<0?' class="down"':c.sign>0?' class="up"':'')+'>'+c.figure+'</b>'
+    },
     quiet:on=>{hushed.scrub=on;speak()},
     clear:()=>scene.clear(),
     read(){
@@ -220,6 +248,8 @@ export function connectVault(ctx,r) {
   }
   const scene=vaultScene(host,ctx.lite,targets,handlers)
   const episode=()=>selectedEpisode(r,ctx.episode)
+  const narrow=matchMedia('(max-width:360px)')
+  const refit=()=>{frame(true);select(index)}
   // What the model shows: balance over equity, or the peak over the
   // drawdown, with the chosen decline's climb back drawn on the equity edge.
   function frame(regrow){
@@ -231,7 +261,10 @@ export function connectVault(ctx,r) {
     const span=Math.max(high-low,recovery?.01:Math.max(1,points[0].balance*.01))
     // Room under the lowest equity for the Worst chip, inside the panel.
     const floor=recovery?Math.min(low,0)-span*.16:low-span*.17
-    const top=recovery?span*.07:high+span*.09
+    // Headroom over the peak in Drawdown, so the deposit chip has a place on the peak line;
+    // a narrow plot stacks its chips, so it gets more.
+    const roomy=narrow.matches?(recovery?2.6:1.8):1
+    const top=recovery?span*.15*roomy:high+span*.09*roomy
     const format=recovery?v=>Math.abs(v)<1e-12?'Peak':(v*100).toFixed(span<.05?1:0)+'%':v=>(span<10?fraction:whole).format(v)
     const e=episode().selected,worst=pick()
     const t=i=>day(points[i].t)+' '+time(points[i].t)
@@ -239,12 +272,13 @@ export function connectVault(ctx,r) {
     chips.worst.innerHTML=worst==null?'':'<span>Worst</span><b>'+reading(mode,points[worst],series[worst]).figure+'</b>'
     chips.worst.setAttribute('aria-label',worst==null?'':'Worst, '+reading(mode,points[worst],series[worst]).figure+', '+t(worst))
     chips.recover.hidden=!e
-    chips.recover.innerHTML=e?'<b>'+recoveryWords(series,e,domain.flow)+'</b>':''
+    chips.recover.innerHTML=e?'<b>'+recoverChip(series,e,domain.flow,recovery)+'</b>':''
     const flow=domain.flow
     chips.flow.hidden=flow==null
     chips.flow.innerHTML=flow==null?'':'<span>'+(points[flow].flow>0?'Deposit':'Withdrawal')+'</span><b>'+signed(points[flow].flow)+'</b>'
     // In Drawdown the level label already says Peak.
     chips.balance.hidden=recovery
+    root.classList.toggle('vault-peak',recovery)
     for(const b of modes)b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
     shown={recovery,worst,e}
     scene.set({n:points.length,hi,lo,values,floor,top,anchor:recovery?0:points[0].balance,format,ticks:axis.ticks,labels:axis.labels,
@@ -261,26 +295,22 @@ export function connectVault(ctx,r) {
     write('unit',s.unit)
     write('rate',s.rate)
     const flow=domain.flow
-    write('state',moment(i,{worst:shown?.worst,e:shown?.e,flow,flowSign:flow==null?0:points[flow].flow,last,hovering}))
+    write('state',moment(i,{worst:shown?.worst,e:shown?.e,flow,flowSign:flow==null?0:points[flow].flow,last,recovery:mode==='recovery'}))
     write('when',day(p.t)+' '+time(p.t))
   }
   // The selected snapshot everywhere: headline, readout, sheet, chips and model.
   function select(i,live=false) {
     index=Math.max(0,Math.min(last,i))
     ctx.snapshot=index
-    const p=points[index],dd=settled(series[index].dd)
     if(hushed.hover){hushed.hover=false;speak()}
     headline(index,false)
     earlier.disabled=index===0
     later.disabled=index===last
     goto.value=String(index+1)
-    write('time',exact(p.t).replace('.000',''))
-    write('balance',amount(p.balance))
-    write('equity',amount(p.equity))
-    write('float',signed(gaps[index]))
-    write('share',p.balance>0?percent(gaps[index]/p.balance):'–')
-    write('dd',dd==null?'–':dd?percent(-dd):'0.0% (at peak)')
-    write('flow',p.flow?signed(p.flow):'None')
+    write('count',counter(index,points.length))
+    summary.setAttribute('aria-label','Snapshot '+counter(index,points.length)+', details')
+    const rows=sheetRows(points[index],series[index])
+    for(const key of ['time','balance','equity','float','share','dd','flow'])write(key,rows[key])
     const e=shown?.e
     chips.worst.setAttribute('aria-pressed',String(shown?.worst===index))
     chips.recover.setAttribute('aria-pressed',String(Boolean(e)&&e.end===index))
@@ -291,6 +321,8 @@ export function connectVault(ctx,r) {
   function preview(i){
     const on=i!==null&&i!==index
     if(hushed.hover!==on){hushed.hover=on;speak()}
+    // While a preview leads the headline, a pressed mark steps back so it does not claim the number.
+    root.classList.toggle('vault-preview',on)
     headline(on?i:index,on)
   }
   // The decline chooser lives in the sheet and is rebuilt in place, so the stage never reloads.
@@ -379,7 +411,9 @@ export function connectVault(ctx,r) {
   addEventListener('touchend',rest,{passive:true})
   addEventListener('touchcancel',rest,{passive:true})
   addEventListener('scroll',rest,{passive:true})
+  narrow.addEventListener('change',refit)
   close=()=>{
+    narrow.removeEventListener('change',refit)
     document.removeEventListener('pointerdown',outside,true)
     for(const b of rows)b.removeEventListener('click',jump)
     removeEventListener('touchend',rest)
