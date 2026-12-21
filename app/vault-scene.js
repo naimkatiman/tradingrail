@@ -265,7 +265,7 @@ function model(host,targets,handlers){
       // Every groove is a step of the ruler; every other one is named (0, 1,000, 2,000), so the figures never crowd.
       depth:{side:'left',ticks:ruler.filter((m,i)=>i%2===0||ruler.length<4).map(m=>({at:[r0-.06,0,-m.depth],text:data.depthFormat(m.value)})),title:d.compact?null:data.depthTitle},
       // A ruler figure under the cursor's handle or a chip gives way to it.
-      avoid:()=>targets.marks,
+      avoid:()=>held,
       quiet:true
     })
   }
@@ -348,7 +348,7 @@ function model(host,targets,handlers){
     const p=(x,y,z)=>{const q=stage.project(x,y,z,spot);return q?[q[0],q[1]]:null}
     const e=data.episode,cursor=hovered>=0?hovered:selected
     if(cursor>=0)handlers.cursor(cursor)
-    tags.place(tagItems(targets,data,{
+    held=tags.place(tagItems(targets,data,{
       low:i=>p(xAt(i),yAt(data.lo,i),d.front),
       post:()=>{const a=p(-d.L/2-.02,top(),d.front),b=p(-d.L/2-.02,bottom()-d.foot,d.front);return a&&b?[0,a[1]-10,a[0],b[1]-a[1]+10]:null},
       high:i=>p(xAt(i),yAt(data.hi,i),d.front),
@@ -357,7 +357,8 @@ function model(host,targets,handlers){
       climb:(u=.5)=>{const k=Math.round(e.trough+((e.recovered??e.end)-e.trough)*u);return p(xAt(k),yAt(data.lo,k),d.front)}
     },cursor),plot,room.avoid,print)
   }
-  let axes=null,ruleMesh=null
+  // The chips' boxes as last placed: the ruler's figures give way to them, a frame late, with no layout read.
+  let axes=null,ruleMesh=null,held=[]
   const home=size=>{
     room=targets.room(size,stage?.exploring)
     const inset=room.inset,free=(size.height-inset.top-inset.bottom)/Math.max(1,size.width-inset.left-inset.right)
