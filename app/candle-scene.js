@@ -131,6 +131,7 @@ function model(host,targets,handlers){
     const future=Math.max(narrow?wide*.2:wide*.13,labels.rail(narrow)/unit)
     const next={wide,label,base,small:narrow,future,unit,floor,gutter:labels.gutter(narrow),rail:labels.rail(narrow)}
     if(!lay||['wide','label','base','future','floor'].some(key=>Math.abs(next[key]-lay[key])>.01)||next.small!==lay.small){lay=next;relay()}
+    else axis()
     // The box around the leaning board and the floor in front of it.
     const x0=-wide/2-label,x1=wide/2+LIP,top=W(0,TOP+LIP,-BOARD),foot=W(0,-base,SHELF)
     return {azimuth:0,elevation:LEAN,box:[[x0,-base,top[2]],[x1,top[1],Math.max(foot[2],FRONT+floor)]],inset}
@@ -151,7 +152,10 @@ function model(host,targets,handlers){
     curtain.position.set((n+right)/2,TOP/2,SHELF/2)
     edge.position.set(n,TOP/2,SHELF+.05)
     set?.release()
-    set=ground(stage,{boxes:[[-lay.wide/2-.1,-b,FRONT-.1,n+.1,-b+PLATE,FRONT+lay.floor+.1]],level:-b,depth:.5})
+    // The plate is the floor's only box and it is almost flat, so it bakes no
+    // shade: at a low angle the baked layer's depth offset would lift it over
+    // the plate and paint the whole floor grey. The fins' live shadows remain.
+    set=ground(stage,{boxes:[[-lay.wide/2-.1,-b,FRONT-.1,n+.1,-b+PLATE,FRONT+lay.floor+.1]],level:-b,depth:.5,sun:0,sky:0})
     block(tray,fine,0,{x:(n-lay.wide/2)/2,y:-b+PLATE/2,z:FRONT+lay.floor/2,hx:(n+lay.wide/2)/2+.1,hy:PLATE/2,hz:lay.floor/2+.1,r:.953,g:.957,b:.969},.04)
     tray.getAttribute('position').needsUpdate=true
     if(data)aims()
@@ -173,16 +177,19 @@ function model(host,targets,handlers){
   // The floor's depth axis: -1R, 0 and the target at the left end of the rails.
   function axis(){
     if(!axes||!data?.depth)return
-    const key=data.depth.ticks.map(t=>t.r).join()+'/'+data.depth.lo+'/'+data.depth.hi+'/'+lay.floor+'/'+lay.wide+'/'+data.floorTitle
+    const open=Boolean(stage?.exploring)
+    const key=data.depth.ticks.map(t=>t.r).join()+'/'+data.depth.lo+'/'+data.depth.hi+'/'+lay.floor+'/'+lay.wide+'/'+data.floorTitle+'/'+open
     if(key===ticked)return
     ticked=key
     // Under the hidden part the floor holds no fin: its scale is read there,
     // just right of now, beside the ends of the rails.
     const x=nowX()+.12,y=floorY()
     // Its name is a caption over the middle of the floor, between the board's
-    // foot and the floor's back rail.
+    // foot and the floor's back rail. Opened, the camera drops toward the
+    // floor and that gap closes, so the name moves to the floor's front edge.
+    const z=open?FRONT+lay.floor+.75:FRONT*.45
     axes.set({depth:{ticks:data.depth.ticks.map(t=>({at:[x,y,floorZ(t.r)],text:multiple(t.r)})),side:'right',
-      title:{text:data.floorTitle,at:[(nowX()-lay.wide/2)/2,y,FRONT*.45]}},quiet:true})
+      title:{text:data.floorTitle,at:[(nowX()-lay.wide/2)/2,y,z]}},quiet:true})
   }
   const chosen=()=>hovered>=0?hovered:picked
   // A flat bar of a volume between two prices, from x0 to x1.
@@ -392,7 +399,7 @@ function model(host,targets,handlers){
       // Opened, the camera turns a little and rises over the floor, so every
       // fin's length reads against the rails. Offsets from the resting pose.
       explore:{dock:targets.dock,text:'Every entry',label:'Open 3D: the result of this plan from every revealed close',
-        pose:({width})=>width<700?{azimuth:.25,elevation:.5,zoom:1}:{azimuth:.45,elevation:.55,zoom:.9}},
+        pose:({width})=>width<700?{azimuth:.42,elevation:.5,zoom:1}:{azimuth:.45,elevation:.55,zoom:.9}},
       drawn(){labels.place(geometry(),data,chosen(),held)},
       lost(){fallback()},
       restored(){if(flat)revive()}
