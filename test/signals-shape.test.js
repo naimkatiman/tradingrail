@@ -251,6 +251,19 @@ test('a held exit reads its own scope: the trades it covers and, on the drawdown
   assert.equal(heldReading(dd,dd.n,multiple,'').streak,String(r.summary.longest))
 })
 
+// Evidence: at 0 bps spread 99 of 126 held exits read 'Spread -0.00R' (a 3.55e-15 residue) beside the legend's 'Spread 0.00R'.
+test('a held term that rounds to zero carries no sign, as the legend at rest prints it',async()=>{
+  const {heldReading}=await import('../app/signals-shape.js')
+  const {defaults}=await import('../lib/proof.js')
+  const free=analyze('signals',data,{costs:{...defaults,spread:0}})
+  const m=signalModel(chartData(ctx,free).points)
+  for(let i=1;i<=m.n;i++){
+    const held=heldReading(m,i,multiple,'126 trades')
+    for(const key of ['figure','gross','spread','charges'])assert.doesNotMatch(held[key],/^[-+]0\.00R$/,'exit '+i+' '+key)
+    assert.equal(held.spread,'0.00R','exit '+i)
+  }
+})
+
 test('holding the run rewrites every scoped word of the headline, and the whole-history comparison steps aside',async()=>{
   const {followInto}=await import('../app/signals-stage.js')
   const {heldReading}=await import('../app/signals-shape.js')

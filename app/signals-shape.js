@@ -87,10 +87,12 @@ export function runAt(model,i){
 // i exits: the figure, the three terms (the worst losing streak so far on the
 // drawdown chart) and the count beside the figure. rest: that count's words
 // for the whole history ('126 trades', or with the test's name before it).
-// format: a number to its signed text (ui.js multiple).
+// format: a number to its signed text (ui.js multiple). A figure that rounds
+// to zero carries no sign: the running sums leave float residue (3.55e-15 of
+// spread at 0 bps) that would print as -0.00R.
 export function heldReading(model,i,format,rest){
-  const at=runAt(model,i)
-  return {i:at.i,net:at.net,figure:format(at.net),gross:format(at.gross),spread:format(-at.spread||0),charges:format(-at.charges||0),
+  const at=runAt(model,i),shown=v=>{const text=format(v);return /[1-9]/.test(text)?text:format(0)}
+  return {i:at.i,net:at.net,figure:shown(at.net),gross:shown(at.gross),spread:shown(-at.spread),charges:shown(-at.charges),
     streak:String(model.streak[at.i]),scope:at.i<model.n?String(rest).replace(/\d+ trades$/,at.i+' of '+model.n+' trades'):String(rest)}
 }
 
