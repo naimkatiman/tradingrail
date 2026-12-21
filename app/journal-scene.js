@@ -27,8 +27,10 @@ const PALE=new Color('#eef1f4'),REST={gain:GAIN.clone().lerp(PALE,.14),loss:LOSS
 const FAR={gain:GAIN.clone().lerp(PALE,.38),loss:LOSS.clone().lerp(PALE,.32)}
 // Room for every trade on the wall: eight buckets, two rows each.
 const CAP=8*2*MOST
-// The 3D button's name: what the wall holds, no more than it shows.
-export const OPEN='Open each window\'s trades in 3D, up to '+MOST+' a side, ranked by size'
+// The 3D button's name: what the wall holds, no more than it shows, in words
+// true on every lens (a bar is a window, a cap or a charge type; the rank is
+// the trade's amount on that bar, never its position size).
+export const OPEN='Open the trades behind each bar in 3D, up to '+MOST+' a side, ranked by amount'
 
 // Writes one block: y runs from y (default zero) by the signed height, the
 // front face sits at z. tone darkens a block a little where it meets the plate.

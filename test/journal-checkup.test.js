@@ -513,6 +513,8 @@ test('opened in 3D the front of the depth is named for the trade standing there,
   const {OPEN}=await import('../app/journal-scene.js')
   assert.doesNotMatch(OPEN,/every/)
   assert.match(OPEN,new RegExp('up to '+MOST+' a side'))
+  // One name for every lens: no 'window' on Size and Costs, no 'size' that reads as position size.
+  assert.doesNotMatch(OPEN,/window|size/i)
 })
 
 test('opened in 3D break-even is not named on the face, where a turned bar would stand over it',async()=>{
