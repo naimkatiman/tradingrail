@@ -366,7 +366,10 @@ function model(host,targets,handlers){
   function geometry(){
     if(!data||!lay||!now.length)return null
     const n=nowX(),p=(x,y,z)=>P(x,y,z,spot)?.slice()||[0,0]
-    const left=p(-lay.wide/2,TOP/2,0)[0],now0=p(n,TOP/2,SHELF)[0],right=p(lay.wide/2-.06,TOP/2,SHELF)[0]
+    // A turned camera slants the now line and the glass's far edge: the tags
+    // and the curtain's word keep right of the line's rightmost point and
+    // left of the edge's leftmost, so none crosses either.
+    const left=p(-lay.wide/2,TOP/2,0)[0],now0=Math.max(p(n,TOP,SHELF)[0],p(n,0,SHELF)[0]),right=Math.min(p(lay.wide/2-.06,TOP,SHELF)[0],p(lay.wide/2-.06,0,SHELF)[0])
     // The band labels may use: where the front of the glass and the board overlap on screen.
     const top=Math.max(p(n,TOP,SHELF)[1],p(n,TOP,0)[1]),bottom=Math.min(p(n,0,SHELF)[1],p(n,0,0)[1])
     const a=p(-lay.wide/2-lay.label,TOP+LIP,0),b=p(lay.wide/2+LIP,-lay.base,0)
