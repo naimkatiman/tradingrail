@@ -7,57 +7,73 @@
 // plinth's face under a thin roof of the plane itself, as deep as the loss,
 // its front a little behind the face so the well's walls show its depth.
 // Both on one scale per lens: a bar's far end is its value. Under the
-// deepest well a lip names the buckets. Under the lip a tray holds the trades
-// of the selected bucket in two rows, wins over losses, each trade a tile
-// whose length is its share of the bucket. Both rows start at the same edge,
-// so the longer row is the side that won.
+// deepest well a lip names the buckets.
+//
+// Behind the gains rises a wall. Its face carries the value scale; its top
+// carries the trades: behind every bucket, two rows running away from the
+// reader, the bucket's winning trades on the left of its slot and its losing
+// trades on the right, one bar per trade, as tall as the trade's own amount
+// on the same scale as the bucket bars. Each row is ranked by size with the
+// largest at the back, so every bar's top shows over the smaller ones in
+// front of it. The depth is the rank: how far forward a row reaches is how
+// many trades it holds.
 export const FRONT=.55,FACE=FRONT-.16,DEEP=.9,BACK=FACE-DEEP-.02,GAP=.1,ROW=.4,LIP=.7,BASE=.2,CUT=.22
-export const CHANNEL=ROW*2+GAP*3
 // A loss bar sits in its well with this much clearance at the sides and the floor.
 export const SEAT=.028
+// The most trades a row shows: past that the smallest are left off the wall
+// and its count says so (the sheet lists them all).
+export const MOST=24
 // A wide plinth for a desk, a short one in the hand. share: block width per
-// slot; most: the tallest the value scale may get, in model units; tray: the
-// share of the tray the longer row takes, the rest holds its caption.
-// The longer row stops short of the tray's end, so each row's total sits past it.
-export const wide={length:13,block:1.45,share:.56,most:6.4,margin:.34,cap:.36,tray:.8,narrow:false}
-export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,tray:.72,narrow:true}
+// slot; most: the tallest the value scale may get, in model units; step: the
+// depth one trade takes on the wall.
+export const wide={length:13,block:1.45,share:.56,most:6.4,margin:.34,cap:.36,step:.3,narrow:false}
+export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,step:.26,narrow:true}
 export const side=form=>form.length/2+form.margin+form.cap
+// The resting camera looks down far enough to see the wall top, never so far
+// that the bars' faces foreshorten away.
+export const REST=form=>form.narrow?.34:.3
+// Clear margin on the wall top in front of the first row and behind the last.
+export const PAD=.12
 
-// The levels of one lens: the highest gain and the deepest loss among bucket totals.
-export function level(values){
-  let up=0,down=0
+// The levels of one lens: the highest gain and the deepest loss among bucket
+// totals, and the largest single trade, which stands on the wall.
+export function level(values,splits=[]){
+  let up=0,down=0,most=0
   for(const v of values){if(v===null)continue;up=Math.max(up,v);down=Math.max(down,-v)}
-  return {up,down}
+  for(const s of splits)for(const v of [...s.up,...s.down])most=Math.max(most,Math.abs(v))
+  return {up,down,most}
 }
 
 // One linear scale for a lens: model units per account-currency unit. The
-// span from the deepest loss to the highest gain takes the budget the screen
-// leaves. The plinth is as deep as the deepest pocket plus room for its
-// label, so no well stands empty below the data. room is that label room;
-// least the shallowest a non-zero bucket may be drawn (a few pixels).
-// roof is the thickness of break-even over a well; a loss is never drawn
-// shorter than the roof plus least, so its bar always shows under it.
+// span from the deepest loss to the highest gain, plus the largest trade on
+// the wall, takes the budget the screen leaves. The plinth is as deep as the
+// deepest pocket plus room for its label, so no well stands empty below the
+// data. room is that label room; least the shallowest a non-zero bar may be
+// drawn (a few pixels). roof is the thickness of break-even over a well; a
+// loss is never drawn shorter than the roof plus least. The wall top (shelf)
+// stands a label's room above the tallest gain.
 export function measure(lv,form,budget,room=.45,least=.05,roof=.05,base=BASE){
-  const total=lv.up+lv.down,scale=total>0?budget/total:1
+  const most=lv.most??0,total=lv.up+lv.down+most,scale=total>0?budget/total:1
   const short=roof+least
   const high=lv.up*scale,low=Math.max(lv.down?short:0,lv.down*scale)
-  return {scale,high,low,pit:Math.max(.42,low+room),peak:high+room,room,least,roof,base}
+  const shelf=high+room,tallest=most?Math.max(most*scale,least):0
+  return {scale,high,low,pit:Math.max(.42,low+room),shelf,peak:shelf+tallest+(most?room:0),room,least,roof,base}
 }
 // Model units of value height the screen leaves once the fixed parts (lip,
-// tray, base and the label rooms) are paid for. unit is CSS px per model unit
-// at the width the plinth spans.
+// base, the label rooms and the wall's depth as the camera sees it) are paid
+// for. unit is CSS px per model unit at the width the plinth spans.
 // A value label's room past its block's end, in CSS px: its own line, its gap
 // and the clearance that keeps it off the bucket names on the lip.
 export const ROOM=34
-export function budget(view,inset,form){
+export function budget(view,inset,form,deep=0){
   const unit=Math.max(40,view.width-inset.left-inset.right)/(side(form)*2)
-  const fixed=LIP+CHANNEL+baseOf(unit)
-  const free=(view.height-inset.top-inset.bottom)/unit-fixed-2*(ROOM/unit)
+  const fixed=LIP+baseOf(unit)+(deep*form.step+2*PAD)*Math.sin(REST(form))
+  const free=(view.height-inset.top-inset.bottom)/unit-fixed-3*(ROOM/unit)
   return {unit,value:Math.max(1.6,Math.min(form.most,free))}
 }
-// The lip of face under the tray: a few pixels of porcelain, never less than BASE.
+// The lip of face under the names: a few pixels of porcelain, never less than BASE.
 export const baseOf=unit=>Math.max(BASE,16/unit)
-export const bottom=size=>-(size.pit+LIP+CHANNEL+(size.base??BASE))
+export const bottom=size=>-(size.pit+LIP+(size.base??BASE))
 // The roof over a well: at least 4 CSS px, so it reads as the plane's own edge.
 export const roofOf=unit=>Math.max(.05,4/unit)
 
@@ -95,57 +111,50 @@ export function zeroAt(values,form,size,width,pad=.12){
   return s-clear-2*pad>=width?{x:s-pad,side:'left',above:true}:null
 }
 
-// The two tray rows, wins (row 1) over losses (row -1).
-export function rows(size){
-  const top=-(size.pit+LIP)
-  return {top,low:top-CHANNEL,win:top-GAP-ROW/2,loss:top-GAP*2-ROW*1.5}
+// The trades on the wall for one lens. splits[i]: {up, upAt, down, downAt},
+// the bucket's positive and negative amounts largest first and each one's
+// rank in the bucket's trade list. A row shows at most most trades, the
+// largest. Each bar: {i, row (1 won, -1 lost), k (0 is the largest, at the
+// back), at (rank in the bucket's list), v, x, z (centre), w, d, h}. Bars
+// stand on the wall top (size.shelf). counts[i] is how many each row holds.
+export function field(splits,form,size,most=MOST){
+  const list=slots(splits.length,form),step=form.step
+  const deep=Math.max(1,...splits.map(s=>Math.min(most,Math.max(s.up.length,s.down.length))))
+  const back=BACK-2*PAD-deep*step,first=back+PAD+step/2
+  const bars=[],counts=splits.map(s=>({up:s.up.length,down:s.down.length}))
+  splits.forEach((s,i)=>{
+    const u=list[i].x1-list[i].x0,w=u*.3,off=u*.19
+    const lay=(amounts,ranks,row)=>amounts.slice(0,most).forEach((v,k)=>{
+      const a=Math.abs(v),h=a>=.005?Math.max(a*size.scale,size.least??.05):0
+      bars.push({i,row,k,at:ranks[k],v,x:list[i].x-row*off,z:first+k*step,w,d:step*.7,h})
+    })
+    lay(s.up,s.upAt,1)
+    lay(s.down,s.downAt,-1)
+  })
+  return {bars,counts,deep,back,step,first,zOf:k=>first+k*step}
 }
-// Tiles of the selected bucket. split: {up, upAt, down, downAt} with amounts
-// largest first. The longer row takes form.tray of the tray, both rows start
-// at its left edge, so their ends compare the bucket's gains with its losses.
-// Each tile spans its share of the row; the gap between tiles is carved out
-// of the tiles, so a row always ends exactly at its total. Trades too short
-// to touch (under least model units) share one paler tile at their summed
-// length, never picked (at -1): the sheet lists them. Past most tiles in a
-// row the smallest share it too, so the row still ends at its total.
-export function tray(split,form,size,least=0,most=90,keep=0){
-  const r=rows(size),start=-form.length/2+.14,span=form.length-.28
-  // keep: model units held free past the longer row for its total, never more than half.
-  const reach=Math.max(span*.5,Math.min(span*form.tray,span-keep))
-  const sum=list=>list.reduce((a,b)=>a+Math.abs(b),0)
-  const longest=split?Math.max(sum(split.up),sum(split.down)):0
-  const per=longest>0?reach/longest:0
-  const tiles=[],ends={win:start,loss:start}
-  const lay=(list,at,row,y)=>{
-    let x=start
-    const put=(v,rank,fine)=>{
-      const len=Math.abs(v)*per,cut=Math.min(.028,len*.3)
-      tiles.push({x0:x+cut/2,x1:Math.max(x+cut/2+.006,x+len-cut/2),y,row,v,at:fine?-1:rank,fine})
-      x+=len
+// The bar a ray meets first (origin o, direction d, both {x,y,z}), or -1.
+export function fieldAt(f,size,o,d){
+  let best=-1,near=Infinity
+  f.bars.forEach((b,k)=>{
+    if(!b.h)return
+    const lo=[b.x-b.w/2,size.shelf,b.z-b.d/2],hi=[b.x+b.w/2,size.shelf+b.h,b.z+b.d/2],p=[o.x,o.y,o.z],v=[d.x,d.y,d.z]
+    let t0=0,t1=Infinity
+    for(let a=0;a<3;a++){
+      if(Math.abs(v[a])<1e-12){if(p[a]<lo[a]||p[a]>hi[a])return;continue}
+      let s=(lo[a]-p[a])/v[a],e=(hi[a]-p[a])/v[a]
+      if(s>e)[s,e]=[e,s]
+      t0=Math.max(t0,s);t1=Math.min(t1,e)
+      if(t0>t1)return
     }
-    // Largest first: every trade from the first too-short one on joins one
-    // paler tile at their summed length, as do the smallest past most tiles.
-    let shown=list.findIndex(v=>Math.abs(v)*per<least)
-    if(shown<0)shown=list.length
-    if(shown+(shown<list.length?1:0)>most)shown=most-1
-    for(let k=0;k<shown;k++)put(list[k],at[k],false)
-    if(shown<list.length)put(list.slice(shown).reduce((a,b)=>a+b,0),-1,true)
-    return x
-  }
-  if(split){
-    ends.win=lay(split.up,split.upAt,1,r.win)
-    ends.loss=lay(split.down,split.downAt,-1,r.loss)
-  }
-  return {tiles,ends,start,end:start+(form.length-.28),per,rows:r}
+    if(t0<near){near=t0;best=k}
+  })
+  return best
 }
-// The tile under a model point on the tray's face, or -1.
-export function tileAt(t,x,y){
-  const r=t.rows,half=ROW/2+GAP/2
-  const row=Math.abs(y-r.win)<=half?1:Math.abs(y-r.loss)<=half?-1:0
-  if(!row)return -1
-  for(let k=0;k<t.tiles.length;k++){
-    const tile=t.tiles[k]
-    if(tile.row===row&&x>=tile.x0-.02&&x<=tile.x1+.02)return tile.at<0?-1:k
-  }
-  return -1
+// The depth's ticks: ranks counted from the back of the wall, where the
+// largest trade of every row stands.
+export function ranks(deep){
+  const out=[{k:0,text:'largest'}]
+  for(let k=4;k<deep;k+=5)out.push({k,text:(k+1)+'th'})
+  return out
 }
