@@ -74,7 +74,7 @@ test('MCP handler serves initialize, tools/list and all local research tools cle
   const list = await handleMcpMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
   assert.equal(list.result.tools.length, TOOLS.length)
   assert.deepEqual(list.result.tools.map(t => t.name), [
-    'audit_signals', 'stress_test_strategy', 'measure_broker_spreads', 'audit_trade_journal', 'verify_public_record'
+    'audit_signals', 'stress_test_strategy', 'measure_broker_spreads', 'audit_trade_journal', 'verify_public_record', 'extract_telegram_signals'
   ])
 
   const audit = await handleMcpMessage({

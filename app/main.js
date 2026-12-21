@@ -8,7 +8,7 @@ import { describe, keep, settle, guardDialog } from './focus.js'
 import { mountDesk } from './replay-desk.js'
 import { connectVault, clearVault } from './vault.js'
 import { connectPattern } from './position-review.js'
-import { connectWeek } from './week.js'
+import { connectWeek, offsets } from './week.js'
 import { connectPaths, pathSlot } from './paths.js'
 import { splitPanel,splitContent,connectDivider } from './periods.js'
 import { mountLandscape, landscapeSlot, releaseLandscape } from './landscape.js'
@@ -33,6 +33,8 @@ import { openDialog, fields, requirements, syncImport } from './dialogs.js'
 import { checkFiles, verificationResult } from './record-view.js'
 import { cardInfo } from './card-data.js'
 import { shareSummary } from './scorecard.js'
+import { remember, recall, forget } from './memory.js'
+import { snapshot, restore, viewFor } from '../lib/saved.js'
 
 const el = id => document.getElementById(id)
 const dialog = document.querySelector('dialog')
@@ -49,6 +51,8 @@ const ctx = {
   snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'periods', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, practiceSample:null, practicePlan:null, playing:false, speed:1,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, practiceSide:1, advanced:false
 }
 let closeMarket, closeReview, desk, current, timer, notice, generation=0
+// Entry windows open on the visitor's own clock, when the week picker offers it.
+const localOffset=()=>{const o=-new Date().getTimezoneOffset();return offsets.includes(o)?o:0}
 
 // A toast sits under the top bar; it moves above the dock (data-place=bottom) when it would cover the control that caused it.
 function toast(message) {
@@ -258,7 +262,7 @@ function replace(data) {
   ctx.riskMode='balance'
   ctx.episode=0
   ctx.segment=null
-  ctx.offset=0
+  ctx.offset=localOffset()
   ctx.data=data
   ctx.labPane='periods'
   ctx.rank=499
@@ -389,13 +393,16 @@ async function load(event) {
     if(route==='signals' && !files.signals) throw Error('Add signals and matching prices, or select Test a strategy to use prices alone.')
     const next=loadFiles(files,options)
     if(route==='lab' && !next.market?.step) throw Error('Choose candles to test a strategy. Use Practice for ticks.')
-    if (route!=='all') ctx.view=route
-    else if (next.signals.length) ctx.view='signals'
-    else if(next.market) ctx.view=next.market.step?'lab':'replay'
-    else ctx.view=next.trades.length?'journal':'risk'
+    ctx.view=viewFor(route,next)
     history.replaceState(null,'','#'+ctx.view)
+    const keepIt=form.elements.remember?.checked
     replace(next)
-    toast('Local files loaded. '+(next.skipped?next.skipped+' messages skipped.':''))
+    let kept=''
+    if(keepIt){
+      try {kept=await remember(snapshot(files,options,route))?' Remembered on this device.':' This browser could not remember them.'}
+      catch(err){kept=' '+err.message}
+    } else await forget()
+    toast('Local files loaded.'+(next.skipped?' '+next.skipped+' messages skipped.':'')+kept)
   } catch(error) {
     if(form.id!=='records-form'||(generation===key&&form.isConnected&&dialog.open))throw error
   } finally { submit.disabled=false }
@@ -478,6 +485,7 @@ async function action(btn) {
   if(a==='dismiss') {dialog.close();return}
   if(a==='play') return play()
   if(ctx.playing) {stop();redraw()}
+  if(a==='confirm-clear') forget()
   if(a==='sample'||a==='confirm-clear') return replace(example(key||'XAUUSD'))
   if(a==='remove-file') {
     const input=inputById('file-'+key)
@@ -758,3 +766,16 @@ window.addEventListener('resize',()=>{
 window.addEventListener('beforeprint',()=>refreshChart())
 window.addEventListener('afterprint',()=>refreshChart())
 replace(ctx.data)
+// Reopen the files remembered on this device. A broken record is forgotten and the example stays.
+const bootGeneration=generation
+recall().then(record=>{
+  if(!record||generation!==bootGeneration)return
+  let saved
+  try {saved=restore(record)} catch {forget();return}
+  if(!saved||generation!==bootGeneration)return
+  const asked=location.hash.slice(1)
+  ctx.view=asked==='market'||(views.includes(asked)&&available(saved.data)[asked])?asked:saved.view
+  history.replaceState(null,'','#'+ctx.view)
+  replace(saved.data)
+  toast('Reopened your files'+(saved.savedAt?' from '+date(saved.savedAt):'')+'. Clear data forgets them.')
+})

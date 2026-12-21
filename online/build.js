@@ -2,6 +2,7 @@ import '../offline.js'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { buildOgPng } from './og.js'
+import { guides, guidePage, guideIndex } from './guides.js'
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8').replaceAll('\r\n','\n')
 const directory=new URL('../dist/public/',import.meta.url)
@@ -26,7 +27,12 @@ const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
     <changefreq>hourly</changefreq>
     <priority>0.8</priority>
   </url>
-</urlset>
+${['', ...guides.map(g => g.slug + '/')].map(path => `  <url>
+    <loc>https://tradingrail.com/guides/${path}</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+`).join('')}</urlset>
 `
 
 const llms = `# TradingRail
@@ -42,6 +48,9 @@ const llms = `# TradingRail
 - Broker spread measurement & anonymized receipt export: \`npx tradingrail spreads --ticks mt5-ticks.csv --broker "Broker" --account raw --symbol XAUUSD --offset 120 --receipt\`
 - Open Broker Spread Index verification & aggregation: \`npx tradingrail index merge data/spread-index/*.json\`
 - Zero-dependency stdio MCP server: \`npx tradingrail mcp\` (tools: \`audit_signals\`, \`stress_test_strategy\`, \`measure_broker_spreads\`, \`audit_trade_journal\`, \`verify_public_record\`)
+
+## Guides
+${guides.map(g => `- ${g.title}: https://tradingrail.com/guides/${g.slug}/`).join('\n')}
 
 ## Boundaries
 - Research and verification only. TradingRail does not place orders, offer signals, or provide investment advice.
@@ -76,6 +85,12 @@ for(const name of ['demo','quotes']){
   mkdirSync(new URL(name+'/',directory),{recursive:true})
   write(name+'/index.html',html)
 }
+mkdirSync(new URL('guides/',directory),{recursive:true})
+write('guides/index.html',guideIndex())
+for(const g of guides){
+  mkdirSync(new URL('guides/'+g.slug+'/',directory),{recursive:true})
+  write('guides/'+g.slug+'/index.html',guidePage(g))
+}
 // Reject stray previews, configuration, links or files in the publication directory.
 function inventory(dir,prefix=''){
   return readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
@@ -84,6 +99,6 @@ function inventory(dir,prefix=''){
     return entry.isDirectory()?inventory(new URL(entry.name+'/',dir),path+'/'):[path]
   })
 }
-const expected='demo/index.html,index.html,llms.txt,og.png,quotes/index.html,robots.txt,sitemap.xml'
+const expected=['demo/index.html','guides/index.html',...guides.map(g=>'guides/'+g.slug+'/index.html'),'index.html','llms.txt','og.png','quotes/index.html','robots.txt','sitemap.xml'].sort().join(',')
 if(inventory(directory).sort().join(',')!==expected)throw Error('Unexpected hosted asset')
-console.log('Online package ready · / · /demo/ · /quotes/ · /og.png · /robots.txt · /sitemap.xml · /llms.txt')
+console.log('Online package ready · / · /demo/ · /quotes/ · /guides/ · /og.png · /robots.txt · /sitemap.xml · /llms.txt')

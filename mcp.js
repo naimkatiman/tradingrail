@@ -10,9 +10,10 @@ import { spreadStats } from './lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex, SPREAD_SCHEMA } from './lib/spread-index.js'
 import { checkArchive, checkCosts } from './lib/records.js'
 import { tradeReview } from './lib/trade-review.js'
+import { extractTelegram, extractedCsv, SKIP_REASONS } from './lib/telegram-extract.js'
 
 const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
-const SUPPORTED_PROTOCOLS = ['2025-03-26', '2024-11-05']
+const SUPPORTED_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 
 async function readLocalText(path) {
   if (typeof path !== 'string' || !path.trim()) throw Error('File path must be a non-empty string.')
@@ -144,6 +145,21 @@ export const TOOLS = [
         view: { type: 'string', enum: ['signals', 'lab', 'journal', 'risk'] }
       }
     }
+  },
+  {
+    name: 'extract_telegram_signals',
+    description: 'Turn a Telegram Desktop channel export (result.json) into reviewable signal CSV rows: side, symbol, entry, stop loss and first or last take profit, with counts of skipped messages by reason. Show the rows to the user before passing the CSV to audit_signals as signalsText.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        filePath: { type: 'string', description: 'Local path to the Telegram Desktop JSON export.' },
+        text: { type: 'string', description: 'Inline export JSON (alternative to filePath).' },
+        symbol: { type: 'string', description: 'Symbol to assume when a message names none, for single-market channels.' },
+        target: { type: 'string', enum: ['first', 'last'], description: 'Which take profit to score when a message lists several (default first).' },
+        zone: { type: 'string', enum: ['skip', 'first', 'mid'], description: 'How to treat entry zones such as 2640-2636 (default skip).' }
+      }
+    }
   }
 ]
 
@@ -185,7 +201,9 @@ export async function callMcpTool(name, args = {}) {
     const netLte = asFiniteNumber(args.failIfNetLte, 'failIfNetLte')
     const expLte = asFiniteNumber(args.failIfExpectancyLte, 'failIfExpectancyLte')
     if (netLte !== undefined && s.net <= netLte) gateReasons.push(`net ${s.net} <= ${netLte}`)
-    if (expLte !== undefined && s.expectancy <= expLte) gateReasons.push(`expectancy ${s.expectancy} <= ${expLte}`)
+    const expectancy = s.expectancy ?? s.avg
+    if (expLte !== undefined && !Number.isFinite(expectancy)) gateReasons.push('expectancy unavailable for this dataset')
+    else if (expLte !== undefined && expectancy <= expLte) gateReasons.push(`expectancy ${expectancy} <= ${expLte}`)
     return {
       ...doc,
       costSharePct,
@@ -259,6 +277,18 @@ export async function callMcpTool(name, args = {}) {
       return checkReport(JSON.stringify(payload), current)
     }
     throw Error(`Unsupported verification kind: ${kind}`)
+  }
+  if (name === 'extract_telegram_signals') {
+    const text = args.filePath ? await readLocalText(args.filePath) : args.text
+    if (typeof text !== 'string' || !text.trim()) throw Error('Supply filePath or text with a Telegram Desktop export.')
+    const { rows, considered, skipped } = extractTelegram(text, { symbol: args.symbol, target: args.target ?? 'first', zone: args.zone ?? 'skip' })
+    return {
+      extracted: rows.length,
+      considered,
+      skipped: Object.fromEntries(Object.entries(skipped).filter(([, n]) => n).map(([k, n]) => [SKIP_REASONS[k], n])),
+      rows,
+      signalsCsv: extractedCsv(rows)
+    }
   }
   throw Error(`Unknown tool: ${name}`)
 }

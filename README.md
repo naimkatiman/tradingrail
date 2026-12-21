@@ -3,44 +3,125 @@ TradingRail
 
 [Open TradingRail](https://tradingrail.com/) · [Live quotes](https://tradingrail.com/quotes/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/tradingrail/releases/download/tradingrail-v1.3.1/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
 
+**See what spread, slippage and your own habits really cost your trading.** Free and open source. It runs in your browser with no sign-up and no broker login, and your files never leave your device.
+
 Open-source, local-first execution-cost verification. Replay trading signals after spread and slippage, measure what your broker actually quoted, gate AI trading agents in CI or over MCP, and contribute anonymized receipts to the Open Broker Spread Index. Runs in your browser or Node 22+ with zero dependencies and no broker login. Places no orders.
 
-![SignalProof showing the cost of execution on synthetic gold data](docs/signalproof.png)
+![TradingRail demo: SignalProof on a synthetic gold example drops from +44.75R to +36.69R when spread and slippage double, then Checkup, Strategy Lab and FX exposure](docs/demo.gif)
+
+*Synthetic gold example. Doubling spread and slippage takes the result from +44.75R to +36.69R. One R is the planned entry-to-stop distance.*
+
+Try it with your own data
+-------------------------
+
+| You want to know | Bring this | Open |
+| --- | --- | --- |
+| Which hours, sizes and charges cost you money | MT5 desktop: History tab, set to Positions, right-click, Report, HTML. Or a trades CSV | [Checkup](https://tradingrail.com/#journal) |
+| Whether a signal channel's calls made money after spread | Telegram Desktop: chat menu, Export chat history, JSON. Plus MT5 M1 bars for the same symbol (View, Symbols, Bars, Export) | [SignalProof](https://tradingrail.com/#signals) |
+| What your broker really quotes, hour by hour | MT5: View, Symbols, Ticks, Request, Export | [FX](https://tradingrail.com/#market), then Check my broker spread |
+| Whether a simple rule survives costs and a later period | Candles for one market | [Strategy Lab](https://tradingrail.com/#lab) |
+
+Every view opens with a labelled synthetic example first, so you can see what you'll get before you import anything. Tick **Remember these files in this browser** on import and they reopen on your next visit. Clear data forgets them.
 
 CLI, CI cost gate & MCP server for AI agents
 --------------------------------------------
 
-TradingRail ships a unified CLI (`bin/tradingrail.js`), programmatic ESM SDK (`index.js`), and zero-dependency stdio Model Context Protocol (MCP) server (`mcp.js`) so quant pipelines and AI trading agents verify strategies after real spread, slippage, and delay before touching capital.
+Find out in one command whether a signal feed still makes money after spread, slippage, fees and delay. Node 22+, zero dependencies, no install, no account, places no orders.
 
-    # Replay signals and fail CI (exit code 3) if net expectancy or R drops below threshold
-    node bin/tradingrail.js audit --demo XAUUSD --fail-if-net-lte 40
-    node bin/tradingrail.js audit --prices quotes.csv --signals ideas.csv --spread 2.0 --slip 0.5 --fail-if-net-lte 0
+    npx -y github:naimkatiman/tradingrail audit --demo XAUUSD --format text
 
-    # Measure MT5 tick spreads by UTC hour or export a signed anonymized receipt
-    node bin/tradingrail.js spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --units 100
-    node bin/tradingrail.js spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --broker "Broker Name" --account raw --receipt > receipt.json
+```text
+TradingRail audit · XAUUSD · signals · synthetic data
 
-    # Verify and aggregate community receipts into the Open Broker Spread Index
-    node bin/tradingrail.js index verify data/spread-index/*.json
-    node bin/tradingrail.js index merge data/spread-index/*.json
+  Verdict          PASS
+  Signals scored   126  (win rate 61.1%)
+  Gross result     +57.35 R
+  Modeled costs    -12.60 R  (22.0% of gross)
+  Net after costs  +44.75 R
+  Per signal       +0.355 R
+  Max drawdown     12.30 R
+  Profit factor    2.00
+  Holdout (unseen) +14.78 R over 38 signals
+  Bootstrap 5th pct +24.7% return over 126 signals
+```
 
-Connect any MCP client (Claude Desktop, Claude Code, Codex, Cursor) to run local verification with zero network egress:
+Then point it at your own files (`npx -y github:naimkatiman/tradingrail template signals` prints the column layout):
 
-    {
-      "mcpServers": {
-        "tradingrail": {
-          "command": "node",
-          "args": ["mcp.js"]
-        }
-      }
+    npx -y github:naimkatiman/tradingrail audit --prices quotes.csv --signals ideas.csv --spread 2.0 --slip 0.5 --format text
+
+Add `--fail-if-net-lte`, `--fail-if-expectancy-lte` or `--fail-if-cost-share-gte` and the command exits with code 3 when the strategy misses the bar. `--format markdown` prints a table, and `--summary <file>` appends one while stdout stays JSON.
+
+### Does that Telegram signal channel make money after costs?
+
+1. In Telegram Desktop, open the channel, choose Export chat history, pick JSON and untick photos and files.
+2. In MT5, open View > Symbols > Bars for the same market and dates, choose M1 or M5, Request, then Export.
+3. Turn the export into a signal file, read it, then audit it:
+
+```sh
+npx -y github:naimkatiman/tradingrail telegram result.json --symbol XAUUSD > signals.csv
+npx -y github:naimkatiman/tradingrail audit --prices XAUUSD_M5.csv --signals signals.csv --symbol XAUUSD --offset 120 --spread 2.0 --slip 0.5 --format text
+```
+
+`--offset` is your broker's clock in minutes east of UTC (120 for UTC+2), because MT5 exports broker time while Telegram stamps UTC.
+
+The extractor reads BUY/SELL, the market (GOLD counts as XAUUSD), entry, SL and TP1, across multi-line posts with emoji. It skips replies, entry zones and posts missing a stop or target, and tells you how many it skipped and why. Use `--zone mid`, `--zone first` or `--target last` to choose for yourself. Nothing is guessed inside the audit: you review the CSV first.
+
+### GitHub Action: stop merging strategies that lose after costs
+
+```yaml
+# .github/workflows/strategy.yml
+on: [push, pull_request]
+jobs:
+  cost-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: naimkatiman/tradingrail@main
+        with:
+          prices: data/xauusd-m5.csv
+          signals: signals/latest.csv
+          spread: '2.0'
+          slip: '0.5'
+          fail-if-net-lte: '0'
+```
+
+Or let the CLI add it for you, with synthetic sample files you then swap for your own:
+
+    npx -y github:naimkatiman/tradingrail init
+
+Every run writes the after-cost table to the job summary and sets the `net`, `gross`, `passed` and `report` outputs. Try it with `demo: XAUUSD` before you have files.
+
+### MCP server for AI trading agents
+
+Give Claude, Cursor or any MCP client a cost check it must pass before it believes a backtest. Everything runs locally with no network calls.
+
+    claude mcp add tradingrail -- npx -y github:naimkatiman/tradingrail mcp
+
+Claude Desktop, Cursor and other clients:
+
+```json
+{
+  "mcpServers": {
+    "tradingrail": {
+      "command": "npx",
+      "args": ["-y", "github:naimkatiman/tradingrail", "mcp"]
     }
+  }
+}
+```
 
-Exposed MCP tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, and `verify_public_record`.
+Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, `verify_public_record` and `extract_telegram_signals`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split and a SHA-256 report digest.
+
+### Measure what your broker actually quoted
+
+    npx -y github:naimkatiman/tradingrail spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --units 100
+    npx -y github:naimkatiman/tradingrail spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --broker "Broker Name" --account raw --receipt > receipt.json
+    npx -y github:naimkatiman/tradingrail index merge data/spread-index/*.json --format markdown
 
 Open Broker Spread Index (`tradingrail-spread/0.1`)
 ---------------------------------------------------
 
-In MT5 Spreads (`Broker spread check -> Export anonymized Open Spread Index receipt`) or via `tradingrail spreads --receipt`, TradingRail computes nearest-rank median, P95, peak, and UTC-hour spreads in basis points, strips all raw ticks, timestamps, units, and account IDs, and signs the canonical summary with SHA-256. See [data/spread-index/README.md](data/spread-index/README.md) and [data/spread-index/SCHEMA.json](data/spread-index/SCHEMA.json) to contribute verified receipts via PR. Rankings sort strictly by ascending tick-weighted `medianBps`, then `p95Bps`.
+In MT5 Spreads (`Broker spread check -> Export anonymized Open Spread Index receipt`) or via `tradingrail spreads --receipt`, TradingRail computes nearest-rank median, P95, peak, and UTC-hour spreads in basis points, strips all raw ticks, timestamps, units, and account IDs, and signs the canonical summary with SHA-256. See the current [leaderboard](data/spread-index/INDEX.md), and read [data/spread-index/README.md](data/spread-index/README.md) and [data/spread-index/SCHEMA.json](data/spread-index/SCHEMA.json) to contribute verified receipts via PR. Rankings sort strictly by ascending tick-weighted `medianBps`, then `p95Bps`.
 
 ![FX exposure with dated ECB reference data](docs/exposure.png)
 
@@ -162,3 +243,15 @@ The included examples use artificial paths. No result establishes a profitable s
 [Design brief](docs/PROMPT.md) · [Original Sculta models and Three.js graphics](docs/graphics.md) · [File formats and methodology](docs/methodology.md) · [How to contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 Run the test suite with npm test. The license covers this software. Third-party datasets and user files keep their own terms.
+
+
+## More free trading tools
+
+From the same author: each one starts with one command, with no API key or account.
+
+- [Mini Bloomberg](https://github.com/naimkatiman/mini-bloomberg): a 3D market terminal you run in one command, no keys
+- [TradeClaw](https://github.com/naimkatiman/tradeclaw): audit a Telegram signal channel before you pay for it
+- [Holy Grail](https://github.com/naimkatiman/holygrail): replay published signals in your browser at the price you could act on
+- [Mini Hedge Fund](https://github.com/naimkatiman/mini-hedge-fund): paper-trade simple strategies against buy-and-hold on live prices
+
+All five on one page: [naimkatiman.github.io/trading](https://naimkatiman.github.io/trading/)

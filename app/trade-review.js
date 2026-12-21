@@ -1,5 +1,5 @@
 import { icon, escape, price, amount, stamp, exact, statsTable, tr, card } from './ui.js'
-import { tradeReview, contribution, reviewCSV } from '../lib/trade-review.js'
+import { tradeReview, contribution, reviewCSV, zone } from '../lib/trade-review.js'
 import { journalScene } from './journal-scene.js'
 import { level } from './journal-layout.js'
 
@@ -24,12 +24,14 @@ const cut=6,most=6,SMALL=30
 const rows={timing:['won','lost'],size:['saved','given up'],costs:['credited','charged']}
 const splits={timing:['Wins','Losses'],size:['Smaller losses','Gains given up'],costs:['Credits','Debits']}
 const pad=h=>String(h).padStart(2,'0')
-// A bucket's name in words, one spelling everywhere: "04:00–08:00 UTC".
+// A bucket's name in words, one spelling everywhere: "04:00–08:00 UTC" or "12:00–16:00 UTC+08:00".
 const named=g=>g.label.replace(' – ','–')
+// The window without its zone.
+const bare=g=>named(g).replace(/ UTC.*$/,'')
 // A bucket's short name on the lip.
 const short=(lens,g)=>lens==='timing'?g.short+'–'+pad(Number(g.short)+4):g.short
 // A bucket's name in the reading line: the window without its zone, the cap, the charge.
-const plain=(lens,g)=>lens==='timing'?named(g).replace(' UTC',''):lens==='size'?g.short+' cap':g.label
+const plain=(lens,g)=>lens==='timing'?bare(g):lens==='size'?g.short+' cap':g.label
 
 // The lens a trader opens on: the bucket that answers "where do I lose".
 // Entry time and charges open on their most negative bucket; size cap on the
@@ -49,7 +51,7 @@ export function finding(lens,groups,initial){
 // same for a finger as for a pointer.
 export function chipFor(lens,group,n,broker=null){
   if(!group)return null
-  const what=(lens==='timing'?named(group).replace(' UTC',''):lens==='size'?group.short+' cap':group.label)+' · '+count(n)
+  const what=(lens==='timing'?bare(group):lens==='size'?group.short+' cap':group.label)+' · '+count(n)
   return {what,value:group.value===null?'no data':money(group.value)+(broker?' '+broker.currency:''),sign:group.value??0}
 }
 // The big number reads the selected bucket, and says which bucket it is, so
@@ -111,11 +113,12 @@ export function reviewPanel(switches){
 // The table under the stage: the same buckets, numbers and signs as the model.
 export function bucketTable(lens,groups,selected=-1,broker=null){
   const unit=broker?'P&L':'Net'
-  const titles={timing:'By entry time · UTC',size:'By size cap · model',costs:'By charge type'}
+  const clock=lens==='timing'?(groups[0]?.label.match(/ (UTC\S*)$/)?.[1]??'UTC'):''
+  const titles={timing:'By entry time · '+clock,size:'By size cap · model',costs:'By charge type'}
   // The average per trade sits beside each total, as the old entry-time table had it.
   const heads={timing:['Opened',broker?'Deals':'Trades','Wins','Losses',broker?'Avg. P&L':'Avg. net',unit],size:['Cap','Trades capped','Smaller losses','Gains given up','Avg. change','Change in '+unit.toLowerCase()],
     costs:['Charge','Trades','Credits','Debits','Avg. charge','Net charges']}
-  const body=groups.map((g,i)=>tr([escape(lens==='timing'?named(g).replace(' UTC',''):lens==='size'?g.short+' usual size':g.label),g.indices.length.toLocaleString('en-US'),
+  const body=groups.map((g,i)=>tr([escape(lens==='timing'?bare(g):lens==='size'?g.short+' usual size':g.label),g.indices.length.toLocaleString('en-US'),
     g.value===null?'–':money(g.positive),g.value===null?'–':money(g.negative),g.value===null||!g.indices.length?'–':money(g.value/g.indices.length),
     '<b class="'+shade(g.value)+'">'+money(g.value)+'</b>']).replace('<tr>',i===selected?'<tr class="now">':'<tr>')).join('')
   return card(titles[lens],statsTable(heads[lens],body),'','dna-table')
@@ -151,10 +154,10 @@ export function phrase(lens,g,demo){
   return (demo?'<i>Simulated</i> ':'')+label+' cost most, on <b>'+count(n)+'</b>'
 }
 
-function rowButton(lens,g,row,index,broker){
+function rowButton(lens,g,row,index,broker,offset=0){
   const delta=contribution(lens,g,row)
   const description=lens==='size'?price(row.lots)+' → '+price(row.baseline*g.key)+(broker?' units':' lots'):
-    lens==='timing'?stamp(row.open)+' UTC':g.label+' · Net '+money(row.net)
+    lens==='timing'?stamp(row.open+offset*60000)+' '+zone(offset):g.label+' · Net '+money(row.net)
   return `<button class="review-trade" type="button" data-action="inspect-position" data-index="${index}" title="${escape(row.id)} · ${exact(row.open)}">
     <span><b>${escape(row.symbol)} · ${row.dir===1?'Buy':'Sell'}</b><small>${escape(row.id)}</small></span>
     <span>${description}</span><b class="${shade(delta)}">${money(delta)}</b>${icon('arrow',16)}</button>`
@@ -166,7 +169,8 @@ export function connectReview(ctx,r,save){
   const broker=ctx.data.broker
   // The hosted build puts two links under the top bar: the stage steps down for them.
   root.classList.toggle('dna-hosted',Boolean(document.querySelector('#heading .connections')))
-  const data=tradeReview(r.rows)
+  const offset=ctx.offset??0
+  const data=tradeReview(r.rows,offset)
   const answers=Object.fromEntries(lenses.map(([lens])=>[lens,finding(lens,data[lens],data.initial[lens])]))
   const state=ctx.review??={lens:'timing',group:{...answers},page:0}
   let group,indices=[],pinned=-1,hovered=-1
@@ -256,7 +260,7 @@ export function connectReview(ctx,r,save){
     if(drawer.hidden&&mark<0)return
     const n=indices.length,start=state.page*cut
     get('.dna-head h2').innerHTML=n?'<b>'+count(n)+'</b> '+escape(state.lens==='size'?group.short+' usual size':named(group)):'Trade details'
-    list.innerHTML=n?indices.slice(start,start+cut).map(i=>rowButton(state.lens,group,r.rows[i],i,broker)).join(''):
+    list.innerHTML=n?indices.slice(start,start+cut).map(i=>rowButton(state.lens,group,r.rows[i],i,broker,offset)).join(''):
       '<p class="review-missing">'+(group.value===null?'No supporting trades in this file.':'No positions exceeded this size cap.')+'</p>'
     pages.hidden=n<=cut
     prev.disabled=start===0
