@@ -2,6 +2,7 @@ import { scrubber } from './scrub.js'
 import { axisLayer } from './stage-axes.js'
 import { levels } from '../lib/levels.js'
 import { tagLayer, footprint } from './risk-labels.js'
+import { firing } from './risk-inlay.js'
 
 // What both the model and the flat drawing hand to the kit's scrubber: p
 // runs from the first snapshot (0) to the latest (1), one stop per snapshot.
@@ -71,6 +72,24 @@ export function bandRuns(hi,lo,x,y){
   return runs
 }
 
+// The loss band's quads, each as an SVG path d with how far it is fired
+// (0 pale wash, 1 deepest red) at its balance edge (top) and at equity (low):
+// by the size of the loss there, as the model's inlay is (firing in
+// app/risk-inlay.js), never by its place on screen. ends: [x, gap share of
+// the widest] at both columns, so a drawing can blend the shade along time.
+export function firedQuads(runs){
+  let widest=1e-9
+  for(const run of runs)if(run.sign<0)for(const p of run)widest=Math.max(widest,Math.abs(p[2]-p[1]))
+  const share=p=>Math.min(1,Math.abs(p[2]-p[1])/widest)
+  const out=[]
+  for(const run of runs)if(run.sign<0)for(let k=0;k+1<run.length;k++){
+    const a=run[k],b=run[k+1],t=(share(a)+share(b))/2
+    out.push({d:'M'+f(a[0])+' '+f(a[1])+'L'+f(b[0])+' '+f(b[1])+'L'+f(b[0])+' '+f(b[2])+'L'+f(a[0])+' '+f(a[2])+'Z',
+      ends:[[a[0],share(a)],[b[0],share(b)]],top:firing(t,0),low:firing(t,1)})
+  }
+  return out
+}
+
 // A line: one polyline per stretch of known values, each point [x, y, snapshot].
 export function edgeRuns(values,x,y){
   const out=[]
@@ -81,6 +100,26 @@ export function edgeRuns(values,x,y){
   }
   if(run.length>1)out.push(run)
   return out
+}
+
+// The cords the model draws for the two lines when a cash flow lands at
+// snapshot flow: each line's runs with the cash step taken out, and the steps,
+// which are drawn in cash grey so the jump never reads as a gain.
+export function cashCords(hi,lo,flow,x,y){
+  const split=runs=>{
+    if(flow==null)return {kept:runs,steps:[]}
+    const kept=[],steps=[]
+    for(const run of runs){
+      const k=run.findIndex(p=>p[2]===flow)
+      if(k<1){kept.push(run);continue}
+      steps.push([run[k-1],run[k]])
+      if(k>1)kept.push(run.slice(0,k))
+      if(k<run.length-1)kept.push(run.slice(k))
+    }
+    return {kept,steps}
+  }
+  const balance=split(edgeRuns(hi,x,y)),equity=split(edgeRuns(lo,x,y))
+  return {balance:balance.kept,equity:equity.kept,steps:balance.steps.concat(equity.steps)}
 }
 
 // The chips on the model, in the order they claim space. The cursor's date
@@ -95,9 +134,11 @@ export function tagItems(t,data,spot,cursor){
     {node:t.cursor,at:cursor>=0?spot.rim(cursor):null,sides:['above'],gap:-6,over:true,frame:spot.screen},
     // Beside the low rather than under it, so the chip never sits on the plot floor.
     {node:t.worst,at:data.worst!=null?spot.low(data.worst):null,sides:['left','right','below']},
-    // Named halfway up the climb, on its open side.
-    {node:t.recover,at:data.episode?spot.climb():null,sides:['right','below','left','above']},
-    {node:t.flow,at:data.flow!=null?spot.high(data.flow):null,sides:['above','left','right','below'],gap:14,dot:true},
+    // Named halfway up the climb, on its open side, else lower or higher up it.
+    {node:t.recover,ats:data.episode?[.5,.3,.7].map(spot.climb):[],sides:['right','below','left','above']},
+    // The cash step is named at its top, else on equity at the same snapshot (where the cursor's bead sits when it is
+    // pressed), so the dot always marks the deposit's own date, never the snapshot before it.
+    {node:t.flow,ats:data.flow!=null?[spot.high(data.flow),spot.low(data.flow)]:[],sides:['above','left','right','below'],gap:14,dot:true},
     // The two lines are named in their own ink beside them, never on them.
     // Balance is named above its line, early on where the room is, or later on when
     // a narrow plot gives the early room to the recovery chip.
@@ -107,8 +148,12 @@ export function tagItems(t,data,spot,cursor){
 }
 
 const f=v=>Number.isFinite(v)?v.toFixed(1):'0'
-// The flat band's clay: pale lip, terracotta, then fired deep at the widest gap.
-const STOPS=[['0','#e2beac'],['.5','#c98466'],['1','#9c3f30']]
+// The flat band's clay: pale wash, terracotta, then fired deep (firing 0, .5, 1).
+const STOPS=['#e2beac','#c98466','#9c3f30'].map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)))
+const clay=v=>{
+  const u=Math.max(0,Math.min(1,v))*2,k=Math.min(1,Math.floor(u)),w=u-k
+  return '#'+STOPS[k].map((c,j)=>Math.round(c+(STOPS[k+1][j]-c)*w).toString(16).padStart(2,'0')).join('')
+}
 const path=pts=>'M'+pts.map(p=>f(p[0])+' '+f(p[1])).join('L')
 // Flat drawing for Lite, for browsers without WebGL and after a lost
 // context: the same band, the same scale, the same chips, the same gestures.
@@ -144,18 +189,33 @@ export function flatVault(host,targets,handlers){
       if(y<top-1||y>bottom+1)continue
       body+='<path class="vault-grid" d="M'+f(left)+' '+f(y)+'H'+f(right)+'"/>'
     }
-    // The band is fired down its depth, from a pale lip at the balance to the
-    // deepest red at the widest gap, so slivers stay a pale wash with no column steps.
+    // Each part of the band is fired by its own gap, from its lip at the
+    // balance to equity, as the model's inlay is (app/risk-inlay.js): a sliver
+    // stays a pale wash wherever it lies, the widest gap is the deepest red.
     const runs=bandRuns(data.hi,data.lo,xAt,v=>yOf(v))
-    let widest=1e-9,lip=top,deep=bottom
-    for(const run of runs)for(const p of run)if(run.sign<0&&Math.abs(p[2]-p[1])>widest){widest=Math.abs(p[2]-p[1]);lip=Math.min(p[1],p[2]);deep=Math.max(p[1],p[2])}
-    let mass='',gains=''
-    for(const run of runs)for(let k=0;k+1<run.length;k++){
-      const a=run[k],b=run[k+1]
-      const quad='M'+f(a[0])+' '+f(a[1])+'L'+f(b[0])+' '+f(b[1])+'L'+f(b[0])+' '+f(b[2])+'L'+f(a[0])+' '+f(a[2])+'Z'
-      if(run.sign>0)gains+=quad;else mass+=quad
+    // Two shades run along time, blended between the columns as the model's
+    // vertex colours are: the lip's (under the balance) and equity's. The
+    // equity shade is laid over the lip's through a mask that fades in down
+    // each quad, from its balance edge to its equity edge.
+    const quads=firedQuads(runs)
+    if(quads.length){
+      const ends=new Map()
+      for(const q of quads)for(const [x,t] of q.ends)ends.set(f(x),[x,t])
+      const stops=[...ends.values()].sort((a,b)=>a[0]-b[0])
+      const along=(id,s)=>'<linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="'+f(left)+'" x2="'+f(right)+'" y1="0" y2="0">'+
+        stops.map(([x,t])=>'<stop offset="'+Math.max(0,Math.min(1,(x-left)/Math.max(1e-9,right-left))).toFixed(5)+'" stop-color="'+clay(firing(t,s))+'"/>').join('')+'</linearGradient>'
+      const mass=quads.map(q=>q.d).join('')
+      body+=along('vault-lip',0)+along('vault-deep',1)+
+        '<linearGradient id="vault-down" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>'+
+        '<mask id="vault-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="'+w+'" height="'+h+'">'+quads.map(q=>'<path d="'+q.d+'" fill="url(#vault-down)" stroke="url(#vault-down)" stroke-width=".6"/>').join('')+'</mask>'+
+        '<path class="vault-mass" fill="url(#vault-lip)" stroke="url(#vault-lip)" d="'+mass+'"/>'+
+        '<path class="vault-mass" fill="url(#vault-deep)" stroke="url(#vault-deep)" mask="url(#vault-fade)" d="'+mass+'"/>'
     }
-    if(mass)body+='<linearGradient id="vault-fired" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="'+f(lip)+'" y2="'+f(deep)+'">'+STOPS.map(s=>'<stop offset="'+s[0]+'" stop-color="'+s[1]+'"/>').join('')+'</linearGradient><path class="vault-mass" d="'+mass+'"/>'
+    let gains=''
+    for(const run of runs)if(run.sign>0)for(let k=0;k+1<run.length;k++){
+      const a=run[k],b=run[k+1]
+      gains+='M'+f(a[0])+' '+f(a[1])+'L'+f(b[0])+' '+f(b[1])+'L'+f(b[0])+' '+f(b[2])+'L'+f(a[0])+' '+f(a[2])+'Z'
+    }
     if(gains)body+='<path class="vault-mass gain" d="'+gains+'"/>'
     // Equity is its own thin line everywhere, under the climb back and the balance.
     for(const run of edgeRuns(data.lo,xAt,v=>yOf(v)))body+='<path class="vault-low" d="'+path(run)+'"/>'
@@ -188,7 +248,7 @@ export function flatVault(host,targets,handlers){
     if(cursor>=0)handlers.cursor(cursor)
     tags.place(tagItems(targets,data,{
       low:i=>at(data.lo,i),high:i=>at(data.hi,i),rim:i=>[xAt(i),area.yTop-4],post:()=>[0,area.top-10,area.left-2,area.yLow-area.top+10],screen:room.frame,
-      climb:()=>at(data.lo,Math.round(e.trough+((e.recovered??e.end)-e.trough)*.5))
+      climb:(u=.5)=>at(data.lo,Math.round(e.trough+((e.recovered??e.end)-e.trough)*u))
     },cursor),{left:area.left+3,top:area.top-8,right:area.right-3,bottom:area.bottom-3},room.avoid,print)
   }
   function hover(i){

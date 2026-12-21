@@ -33,6 +33,26 @@ test('depleted equity does not present a zero return and redaction excludes cash
   assert.doesNotMatch(cardLabel(cardInfo('risk',false,r,true)),/12,?874/)
 })
 
+test('the CopyRisk scorecard prints a figure that rounds to zero without a sign or a loss tint',()=>{
+  // A drawdown and a return too small to show at one decimal.
+  const r={series:[{dd:0},{dd:.00004}],under:0,equityReturn:-.00004,maxDD:.00004,balanceDD:.00003,worstFloat:.001}
+  const info=cardInfo('risk',false,r,false)
+  assert.equal(info.value,'0.0%')
+  assert.equal(info.negative,false)
+  for(const [,v] of info.details)assert.doesNotMatch(String(v),/^-0\.0+%?$/)
+})
+
+test('the CopyRisk scorecard signs the largest open loss as the page does, beside its signed drawdowns',()=>{
+  const data=example(),r=analyze('risk',data)
+  const details=new Map(cardInfo('risk',false,r,false).details)
+  assert.equal(details.get('Equity drawdown'),'-19.6%')
+  // The page prints signedAmount(-worstFloat) as "Largest open loss": -1,851.12.
+  assert.equal(details.get('Max open loss'),'-1,851.12')
+  // A loss that rounds to zero still prints without a sign.
+  const hair={series:[{dd:0}],under:0,equityReturn:0,maxDD:0,balanceDD:0,worstFloat:.001}
+  assert.equal(new Map(cardInfo('risk',false,hair,false).details).get('Max open loss'),'0.00')
+})
+
 test('shareable text summary preserves privacy guarantees and cites tradingrail.com',()=>{
   const data=example()
   const r=analyze('signals',data,{},begin(data.market))
