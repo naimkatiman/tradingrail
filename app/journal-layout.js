@@ -68,7 +68,7 @@ export const ROOM=34
 export function budget(view,inset,form,deep=0){
   const unit=Math.max(40,view.width-inset.left-inset.right)/(side(form)*2)
   const fixed=LIP+baseOf(unit)+(deep*form.step+2*PAD)*Math.sin(REST(form))
-  const free=(view.height-inset.top-inset.bottom)/unit-fixed-3*(ROOM/unit)
+  const free=(view.height-inset.top-inset.bottom)/unit-fixed-(form.narrow?2:3)*(ROOM/unit)
   return {unit,value:Math.max(1.6,Math.min(form.most,free))}
 }
 // The lip of face under the names: a few pixels of porcelain, never less than BASE.

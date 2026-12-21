@@ -182,11 +182,12 @@ export function lineFor(lens,g,finding,demo){
   const n=g.indices.length,small=n&&n<SMALL&&lens!=='costs'?' <i>Small sample</i>':''
   const [up,down]=rows[lens]
   const parts=[[g.positive,'gain',up],[g.negative,'loss',down]].filter(([v])=>shade(v))
-  const sums=n&&g.value!==null&&parts.length?'<em class="dna-sum">'+parts.map(([v,t,word])=>'<b class="tone" data-tone="'+t+'">'+money(v)+'</b> '+word).join(' · ')+'</em>':''
-  if(finding||lens==='size')return phrase(lens,g,demo)+sums+small
+  // The small-sample caveat shares the totals' line when there is one.
+  const tail=n&&g.value!==null&&parts.length?'<em class="dna-sum">'+parts.map(([v,t,word])=>'<b class="tone" data-tone="'+t+'">'+money(v)+'</b> '+word).join(' · ')+small+'</em>':small
+  if(finding||lens==='size')return phrase(lens,g,demo)+tail
   const label='<span>'+escape(named(g))+'</span>'
   if(g.value===null)return phrase(lens,g,demo)
-  return label+(lens==='timing'?' entries':'')+' · <b>'+count(n)+'</b>'+sums+small
+  return label+(lens==='timing'?' entries':'')+' · <b>'+count(n)+'</b>'+tail
 }
 
 function rowButton(lens,g,row,index,broker,offset=0){

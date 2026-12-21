@@ -65,7 +65,8 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-line b.tone { white-space:nowrap }
 /* A caution about the data, not a control: plain words, no pill. */
 /* The selected bucket's two rows by their totals: what its wins and its losses add up to. */
-.dna-sum { display:block; font-style:normal; font-size:14px; font-weight:560; color:var(--text-2); white-space:nowrap }
+.dna-sum { display:block; font-style:normal; font-size:14px; font-weight:560; color:var(--text-2) }
+.dna-sum b { white-space:nowrap }
 .dna-sum b { font-weight:700; font-variant-numeric:tabular-nums }
 .dna-line i { font-style:normal; font-size:13px; font-weight:620; color:#7a4a0e; white-space:nowrap }
 .dna-line i::before { content:"· "; color:var(--text-3) }
