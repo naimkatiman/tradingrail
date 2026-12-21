@@ -1,7 +1,7 @@
 import { landscape } from '../lib/landscape.js'
 import { terrainScene } from './terrain.js'
 import { relief, shore, exitOf, bandStep, delayUnit } from './lab-relief.js'
-import { reader, verdict, costText, delayText, quantize, rounded, toneOf, cutLine, against } from './lab-reading.js'
+import { reader, verdict, costText, delayText, quantize, rounded, toneOf, cutLine, against, spokenWhatIf } from './lab-reading.js'
 import { wallLevels } from './lab-labels.js'
 import { KEY_STEP } from './lab-gesture.js'
 import { readout } from './readout.js'
@@ -142,7 +142,7 @@ export function mountLandscape(ctx,r,apply){
     diff.dataset.tone=sign
     q('#lab-way').textContent=way?way.word:'vs'
     q('#lab-base').textContent=s.base==null?'':multiple(rounded(s.base))
-    q('#lab-spoken').textContent=on&&s.diff!=null?'What if: '+(s.diff===0?'the same as':multiple(s.diff)+' against')+' '+multiple(rounded(s.base))+' in use.':''
+    q('#lab-spoken').textContent=on?spokenWhatIf(s.diff,s.base):''
     const note=q('#lab-note'),few=s.n>0&&s.n<30
     note.hidden=!few
     note.textContent=few?'Small sample: '+s.n+' scored signals':''

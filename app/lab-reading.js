@@ -1,6 +1,6 @@
 import { verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
-import { amount } from './ui.js'
+import { amount, multiple } from './ui.js'
 
 // Exact results anywhere on the cost map. Every reading is the replay that
 // lib/landscape.js runs for its cells (verifySignals, then summary), at one
@@ -136,6 +136,12 @@ export function against(diff){
   if(diff==null)return null
   if(diff===0)return {amount:'',word:'same as'}
   return {amount:amount(Math.abs(diff))+'R',word:diff<0?'below':'above'}
+}
+// The what-if as screen readers hear it: the same change the line shows.
+export function spokenWhatIf(diff,base){
+  const way=against(diff)
+  if(!way)return ''
+  return 'What if: '+(way.amount?way.amount+' '+way.word:'the '+way.word)+' '+multiple(rounded(base))+' in use.'
 }
 // The marked delay across the costs, as the flat map's strip draws it: the
 // exact reading at every measured column, at the marker and either side of

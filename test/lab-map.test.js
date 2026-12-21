@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reader, costLimit, delayLimit, answer, quantize, verdict, rounded, cutLine, against } from '../app/lab-reading.js'
+import { reader, costLimit, delayLimit, answer, quantize, verdict, rounded, cutLine, against, spokenWhatIf } from '../app/lab-reading.js'
 import { relief, shore, exitOf } from '../app/lab-relief.js'
 import { tickEvery, mapSpec, mapLabels, join, floorLevel, levelsOf, wallLevels } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
@@ -149,6 +149,16 @@ test('the what-if names its difference from the costs in use as a change, never 
   assert.deepEqual(against(.12),{amount:'0.12R',word:'above'})
   assert.deepEqual(against(0),{amount:'',word:'same as'})
   assert.equal(against(null),null)
+})
+
+// The defect: the visible line read '0.48R below +0.36R in use' while screen
+// readers still heard '-0.48R against +0.36R in use', a signed second result.
+test('screen readers hear the what-if as the same change the line shows',()=>{
+  assert.equal(spokenWhatIf(-.48,.3551),'What if: 0.48R below +0.36R in use.')
+  assert.equal(spokenWhatIf(.12,.3551),'What if: 0.12R above +0.36R in use.')
+  assert.equal(spokenWhatIf(0,.3551),'What if: the same as +0.36R in use.')
+  assert.equal(spokenWhatIf(null,.3551),'')
+  for(const d of [-.48,.12])assert.doesNotMatch(spokenWhatIf(d,.3551),/[-+]0\.\d\dR (against|below|above)/)
 })
 
 test('a result that prints as 0.00R has no sign and no colour, and is called break-even',()=>{
