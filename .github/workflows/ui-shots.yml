@@ -1,0 +1,57 @@
+name: UI screenshots
+
+# Desktop and phone screenshots of every view, for reviewing interface changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ui/**']
+  pull_request:
+    paths: ['app/**', 'lib/**', 'index.html', 'online/**', 'offline.js', 'scripts/**']
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build:hosted
+      - run: scripts/ui-shots.sh shots
+      - name: Browser checks
+        id: e2e
+        continue-on-error: true
+        run: |
+          (node serve.js > /tmp/serve.log 2>&1 &)
+          sleep 1
+          node scripts/e2e.mjs "$(command -v google-chrome)" shots
+      - name: Demo animation
+        continue-on-error: true
+        run: |
+          (node serve.js > /tmp/serve2.log 2>&1 &) ; sleep 1
+          command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+          node scripts/demo-frames.mjs "$(command -v google-chrome)" /tmp/frames
+          ffmpeg -loglevel error -y -framerate 8 -i /tmp/frames/f%04d.png -vf "scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" shots/demo.gif
+          ls -la shots/demo.gif
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-shots
+          path: shots
+          retention-days: 14
+      # Also keep the latest set on a throwaway branch, so reviewers can fetch it with git.
+      - name: Publish to the ui-shots branch
+        if: github.event_name != 'pull_request'
+        run: |
+          cd shots
+          git init -q -b ui-shots
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          printf 'Screenshots of %s at %s\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > README.md
+          git add -A && git commit -qm "UI screenshots of $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ui-shots
+      - name: Fail if a browser check failed
+        if: steps.e2e.outcome == 'failure'
+        run: exit 1

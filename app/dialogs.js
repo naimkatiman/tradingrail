@@ -59,6 +59,7 @@ function importForm(view) {
     </details>
     <div class="import-bottom">
       <div id="problem" role="alert"></div>
+      <label class="remember-line"><input type="checkbox" name="remember"> Remember these files in this browser, so they reopen next time. Leave this off on a shared computer.</label>
       <small class="safe-line">${icon('lock',14)} Only on this device · 24 MiB per file</small>
       <div class="dialog-actions"><span class="file-tally" role="status"></span><button type="submit" class="btn primary">Load workspace ${icon('arrow')}</button></div>
       <small>Replaces open data and practice history.</small>
@@ -139,7 +140,7 @@ export function dialogContent(action,ctx,r,index) {
       </details>
       <div id="problem" role="status"></div></section>`]
 
-    case 'clear':return ['Clear the workspace?',`<p>Remove your files and current practice session from the app. The synthetic gold example will return. Saved downloads stay on your device.</p>
+    case 'clear':return ['Clear the workspace?',`<p>Remove your files and current practice session from the app, and forget any files remembered on this device. The synthetic gold example will return. Saved downloads stay on your device.</p>
       <div class="dialog-actions">${button('dismiss','Cancel')}${button('confirm-clear','Clear data','trash','btn primary')}</div>`]
     case 'reset-session':return ['Restart practice?',`<p>Clear practice orders and conceal the future again. Imported files stay loaded.</p>
       <label>Start at<select id="start-at">${[10,25,50,75].map(n=>option(n,n+'% through history',25)).join('')}</select></label>

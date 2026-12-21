@@ -33,6 +33,8 @@ import { openDialog, fields, requirements, syncImport } from './dialogs.js'
 import { checkFiles, verificationResult } from './record-view.js'
 import { cardInfo } from './card-data.js'
 import { shareSummary } from './scorecard.js'
+import { remember, recall, forget } from './memory.js'
+import { snapshot, restore, viewFor } from '../lib/saved.js'
 
 const el = id => document.getElementById(id)
 const dialog = document.querySelector('dialog')
@@ -389,13 +391,16 @@ async function load(event) {
     if(route==='signals' && !files.signals) throw Error('Add signals and matching prices, or select Test a strategy to use prices alone.')
     const next=loadFiles(files,options)
     if(route==='lab' && !next.market?.step) throw Error('Choose candles to test a strategy. Use Practice for ticks.')
-    if (route!=='all') ctx.view=route
-    else if (next.signals.length) ctx.view='signals'
-    else if(next.market) ctx.view=next.market.step?'lab':'replay'
-    else ctx.view=next.trades.length?'journal':'risk'
+    ctx.view=viewFor(route,next)
     history.replaceState(null,'','#'+ctx.view)
+    const keepIt=form.elements.remember?.checked
     replace(next)
-    toast('Local files loaded. '+(next.skipped?next.skipped+' messages skipped.':''))
+    let kept=''
+    if(keepIt){
+      try {kept=await remember(snapshot(files,options,route))?' Remembered on this device.':' This browser could not remember them.'}
+      catch(err){kept=' '+err.message}
+    } else await forget()
+    toast('Local files loaded.'+(next.skipped?' '+next.skipped+' messages skipped.':'')+kept)
   } catch(error) {
     if(form.id!=='records-form'||(generation===key&&form.isConnected&&dialog.open))throw error
   } finally { submit.disabled=false }
@@ -478,6 +483,7 @@ async function action(btn) {
   if(a==='dismiss') {dialog.close();return}
   if(a==='play') return play()
   if(ctx.playing) {stop();redraw()}
+  if(a==='confirm-clear') forget()
   if(a==='sample'||a==='confirm-clear') return replace(example(key||'XAUUSD'))
   if(a==='remove-file') {
     const input=inputById('file-'+key)
@@ -758,3 +764,16 @@ window.addEventListener('resize',()=>{
 window.addEventListener('beforeprint',()=>refreshChart())
 window.addEventListener('afterprint',()=>refreshChart())
 replace(ctx.data)
+// Reopen the files remembered on this device. A broken record is forgotten and the example stays.
+const bootGeneration=generation
+recall().then(record=>{
+  if(!record||generation!==bootGeneration)return
+  let saved
+  try {saved=restore(record)} catch {forget();return}
+  if(!saved||generation!==bootGeneration)return
+  const asked=location.hash.slice(1)
+  ctx.view=asked==='market'||(views.includes(asked)&&available(saved.data)[asked])?asked:saved.view
+  history.replaceState(null,'','#'+ctx.view)
+  replace(saved.data)
+  toast('Reopened your files'+(saved.savedAt?' from '+date(saved.savedAt):'')+'. Clear data forgets them.')
+})
