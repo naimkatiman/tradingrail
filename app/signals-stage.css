@@ -223,12 +223,6 @@ body[data-view=signals] .stage-chip { display:none!important }
 .sp-axis { font-size:12px; font-weight:620; fill:#3a4763; font-variant-numeric:tabular-nums }
 .sp-net { fill:#4d9c82 }
 .sp-net.loss,.sp-net.fall { fill:#cc4b61 }
-/* The sampled spreads, flat: thin lines over the chosen ridge, green or red by where each ends. */
-.sp-depth { fill:none; stroke-width:1.1; stroke-linejoin:round; stroke-opacity:.6 }
-.sp-depth.gain { stroke:#1f6b52 }
-.sp-depth.loss { stroke:#b23a52 }
-.sp-depth.flat { stroke:#5d6880 }
-.sp-depth-axis { font-size:12px; font-weight:620; fill:#3a4763; font-variant-numeric:tabular-nums }
 .sp-band { fill:#f5c063; fill-opacity:.8 }
 .sp-band.fee { fill:#e49a2e; fill-opacity:.8 }
 .sp-lip { fill:none; stroke:#b55f08; stroke-width:2.2; stroke-linejoin:round }

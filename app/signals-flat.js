@@ -1,6 +1,6 @@
 import { scrubber } from './scrub.js'
 import { levels } from '../lib/levels.js'
-import { crossings, exitAt, placeOf, leanFor, dateTicks, depthTicks, rowButtons } from './signals-shape.js'
+import { crossings, exitAt, placeOf, leanFor, dateTicks, rowButtons, shownDepth } from './signals-shape.js'
 
 // What both the model and the flat chart hand to the kit's scrubber: p runs
 // from the first scored exit (0) to the last (1), one stop per exit. A press
@@ -42,8 +42,7 @@ export function signalChart(host,targets,handlers){
       // No handle rides the flat drawing, so its right side only needs the lane's levels.
       const inset=handlers.inset({width:w,height:h},w<700,false)
       // A phone keeps 34 px: the last exit's tag leans left on a stem 24 px from its right end and stays off the screen edge.
-      // With the sampled spreads drawn it keeps room for their names ("20 bps") at the lines' right end.
-      room={w,h,inset:{...inset,right:w<700?Math.max(inset.right,data.depth?56:34):Math.min(inset.right,64)}}
+      room={w,h,inset:{...inset,right:w<700?Math.max(inset.right,34):Math.min(inset.right,64)}}
       // The flat drawing centres its group row itself.
       host.parentElement.style.setProperty('--kinds-shift','0px')
     }
@@ -53,7 +52,11 @@ export function signalChart(host,targets,handlers){
     if(right-left<20||bottom-top<40){svg.innerHTML='';return}
     const unit=(bottom-top)/(k.rise+k.gap+k.lane),n=data.n
     const ridgeLow=top+k.rise*unit,laneTop=ridgeLow+k.gap*unit,laneLow=laneTop+k.lane*unit
-    const span=(data.top-data.bottom)||1,s=(ridgeLow-top)/span,zero=ridgeLow+data.bottom*s
+    // The 3D stand's first screen: the chosen run alone on its own scale. The
+    // sampled spreads under zero read as "this loses money" beside a
+    // profitable headline, so they belong to the opened 3D only, and Lite has none.
+    const view=shownDepth(data,false)
+    const span=(view.top-view.bottom)||1,s=(ridgeLow-top)/span,zero=ridgeLow+view.bottom*s
     // One row per way a trade closed, all on one R scale (signals-shape.js laneRows).
     const sl=(laneLow-laneTop)/data.rows.span
     const rows=data.rows.rows.map(r=>({key:r.key,top:laneTop+r.top*sl,zero:laneTop+r.zero*sl,bottom:laneTop+r.bottom*sl})),index={}
@@ -62,10 +65,8 @@ export function signalChart(host,targets,handlers){
     const x=i=>left+(n?i/n:0)*(right-left),y=v=>zero-v*s,ly=(v,i)=>rowOf(i).zero-v*sl
     area={left,right,top,bottom,zero,laneZero:laneTop+(laneLow-laneTop)/2,x,y,n}
     let body=rect('sp-wall',left-6,top-4,right-left+12,ridgeLow-top+4,10)
-    // Every level has its line; with the depth drawn only zero and the ends are
-    // named (a phone names zero and the top), as on the 3D stand.
-    const named=v=>!data.depth||v===0||v===data.top||!compact&&v===data.bottom
-    for(const v of levels(data.bottom,data.top,data.depth?7:5))body+='<path class="sp-level'+(v===0?' zero':'')+'" d="M'+f(left-6)+' '+f(y(v))+'H'+f(right+6)+'"/>'+(named(v)?text('sp-axis',left-12,y(v)+4,plain(v)):'')
+    // Every level is named, as the 3D stand names them at rest.
+    for(const v of levels(view.bottom,view.top,compact?4:5))body+='<path class="sp-level'+(v===0?' zero':'')+'" d="M'+f(left-6)+' '+f(y(v))+'H'+f(right+6)+'"/>'+text('sp-axis',left-12,y(v)+4,plain(v))
     // Ridge: after costs, split at zero, then the two cost strata and the lip.
     if(n){
       let up='',down=''
@@ -74,23 +75,6 @@ export function signalChart(host,targets,handlers){
         if(ya+yb>=0)up+=piece;else down+=piece
       }
       body+='<path class="sp-net'+(data.draw?' fall':'')+'" d="'+up+'"/><path class="sp-net loss" d="'+down+'"/>'
-      // The depth, flat: every sampled spread's running result after costs as
-      // one thin line, point for point as signals-even.js replayed it, green
-      // when it ends above zero and red below. A sampled spread equal to the
-      // chosen one is the filled ridge itself. The right end names the
-      // dearest, the break-even band (on zero) and the cheapest.
-      const depth=data.depth
-      if(depth){
-        for(const row of depth.rows){
-          if(row.cost===data.chosen)continue
-          let d=''
-          for(let k=0;k<row.x.length;k++)d+=(k?'L':'M')+f(left+row.x[k]*(right-left))+' '+f(y(row.y[k]))
-          body+='<path class="sp-depth '+row.tone+'" d="'+d+'"/>'
-        }
-        const end=v=>{const row=depth.rows.find(r=>r.cost===v);return row?y(row.final):zero}
-        for(const tick of depthTicks(depth.columns.at(-1),depth.band,compact))
-          body+=text('sp-depth-axis',right+8,(Number.isInteger(tick.v)?end(tick.v):zero)+4,tick.text,'start')
-      }
       if(!data.draw){
         const strip=(lo,hi)=>{
           let d='M'+f(x(0))+' '+f(y(lo[0]))
@@ -153,15 +137,6 @@ export function signalChart(host,targets,handlers){
       foot[1]=Math.max(place.top,foot[1])
     }
     put(targets.tag,foot[0],foot[1],flagged)
-    // A depth name the flag covers or touches gives way to it.
-    const names=data.depth?svg.querySelectorAll?.('.sp-depth-axis'):null
-    if(names?.length){
-      const t=flagged?targets.tag.getBoundingClientRect():null
-      for(const name of names){
-        const r=t&&t.width?name.getBoundingClientRect():null
-        name.style.visibility=r&&r.left<t.right+4&&t.left<r.right+4&&r.top<t.bottom+4&&t.top<r.bottom+4?'hidden':''
-      }
-    }
     // Rows shorter than a button fan the buttons apart, as on the model.
     const stand=row?null:rowButtons(rows,46)
     // The row is centred, kept inside the screen and, on a landscape phone, between the bar and Explore.

@@ -26,13 +26,11 @@ export function dateTicks(t,n,most=4){
 // What the depth axis names, in priority order: the dearest step at the
 // front with the unit, the break-even band between its two sampled ends
 // (band: [last profitable, first losing]), then the cheapest at the back,
-// which Lite's phone leaves to the order of the range. Shared by the 3D depth
-// axis and Lite's right end. full: the opened 3D, which names all three, each
-// with its unit, on any screen.
-export function depthTicks(max,band,compact=false,full=false){
+// each with its unit, on any screen. Only the opened 3D draws the depth.
+export function depthTicks(max,band){
   const out=[{v:max,text:max+' bps'}]
-  if(band)out.push({v:(band[0]+band[1])/2,text:band[0]+'–'+band[1]+(full?' bps':'')})
-  if(!compact||full)out.push({v:0,text:'0 bps'})
+  if(band)out.push({v:(band[0]+band[1])/2,text:band[0]+'–'+band[1]+' bps'})
+  out.push({v:0,text:'0 bps'})
   return out
 }
 

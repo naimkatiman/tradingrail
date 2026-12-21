@@ -653,7 +653,7 @@ function model(host,targets,handlers){
     // Seen from the right, the level lines' far ends reach past the sheet's
     // edge at zero: the band's name steps out beyond them.
     const out=v=>d.L/2+(!Number.isInteger(v)?(d.compact?.9:1.4):.3)
-    const steps=depth?depthTicks(span.max,depth.band,d.compact,true).map(t=>({at:[out(t.v),Number.isInteger(t.v)?end(t.v):scale.plate,zOf(t.v)],text:t.text})):[]
+    const steps=depth?depthTicks(span.max,depth.band).map(t=>({at:[out(t.v),Number.isInteger(t.v)?end(t.v):scale.plate,zOf(t.v)],text:t.text})):[]
     // At rest every level is named. Opened, every level keeps its line and
     // zero and the two ends are named: the lines between step the same.
     const named=v=>!depth||Math.abs(v)<1e-9||Math.abs(v-view.top)<1e-9||Math.abs(v-view.bottom)<1e-9

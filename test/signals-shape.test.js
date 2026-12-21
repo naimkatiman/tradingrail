@@ -207,10 +207,8 @@ test('the held exit tag rises clear of the run under its whole width, never past
 // Round 05 review: on the phone '11–12' stood alone beside '20 bps' with no unit and no axis name.
 test('the opened 3D names every depth tick with its unit, the break-even band too, on any screen',async()=>{
   const {depthTicks}=await import('../app/signals-shape.js')
-  assert.deepEqual(depthTicks(20,[11,12],true,true).map(t=>t.text),['20 bps','11–12 bps','0 bps'])
-  assert.deepEqual(depthTicks(20,[11,12],false,true).map(t=>t.text),['20 bps','11–12 bps','0 bps'])
-  // Lite's narrow right end keeps its short names.
-  assert.deepEqual(depthTicks(20,[11,12],true).map(t=>t.text),['20 bps','11–12'])
+  assert.deepEqual(depthTicks(20,[11,12]).map(t=>t.text),['20 bps','11–12 bps','0 bps'])
+  assert.deepEqual(depthTicks(20,null).map(t=>t.text),['20 bps','0 bps'])
 })
 
 test('exit group buttons keep their rows when roomy and fan apart, never overlapping, when rows are short', () => {
