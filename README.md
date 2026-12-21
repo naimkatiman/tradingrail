@@ -28,7 +28,7 @@ CLI, CI cost gate & MCP server for AI agents
 
 Find out in one command whether a signal feed still makes money after spread, slippage, fees and delay. Node 22+, zero dependencies, no install, no account, places no orders.
 
-    npx -y github:naimkatiman/holygrail audit --demo XAUUSD --format text
+    npx -y github:naimkatiman/tradingrail audit --demo XAUUSD --format text
 
 ```text
 TradingRail audit · XAUUSD · signals · synthetic data
@@ -45,9 +45,9 @@ TradingRail audit · XAUUSD · signals · synthetic data
   Bootstrap 5th pct +24.7% return over 126 signals
 ```
 
-Then point it at your own files (`npx -y github:naimkatiman/holygrail template signals` prints the column layout):
+Then point it at your own files (`npx -y github:naimkatiman/tradingrail template signals` prints the column layout):
 
-    npx -y github:naimkatiman/holygrail audit --prices quotes.csv --signals ideas.csv --spread 2.0 --slip 0.5 --format text
+    npx -y github:naimkatiman/tradingrail audit --prices quotes.csv --signals ideas.csv --spread 2.0 --slip 0.5 --format text
 
 Add `--fail-if-net-lte`, `--fail-if-expectancy-lte` or `--fail-if-cost-share-gte` and the command exits with code 3 when the strategy misses the bar. `--format markdown` prints a table, and `--summary <file>` appends one while stdout stays JSON.
 
@@ -58,8 +58,8 @@ Add `--fail-if-net-lte`, `--fail-if-expectancy-lte` or `--fail-if-cost-share-gte
 3. Turn the export into a signal file, read it, then audit it:
 
 ```sh
-npx -y github:naimkatiman/holygrail telegram result.json --symbol XAUUSD > signals.csv
-npx -y github:naimkatiman/holygrail audit --prices XAUUSD_M5.csv --signals signals.csv --symbol XAUUSD --offset 120 --spread 2.0 --slip 0.5 --format text
+npx -y github:naimkatiman/tradingrail telegram result.json --symbol XAUUSD > signals.csv
+npx -y github:naimkatiman/tradingrail audit --prices XAUUSD_M5.csv --signals signals.csv --symbol XAUUSD --offset 120 --spread 2.0 --slip 0.5 --format text
 ```
 
 `--offset` is your broker's clock in minutes east of UTC (120 for UTC+2), because MT5 exports broker time while Telegram stamps UTC.
@@ -76,7 +76,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: naimkatiman/holygrail@main
+      - uses: naimkatiman/tradingrail@main
         with:
           prices: data/xauusd-m5.csv
           signals: signals/latest.csv
@@ -87,7 +87,7 @@ jobs:
 
 Or let the CLI add it for you, with synthetic sample files you then swap for your own:
 
-    npx -y github:naimkatiman/holygrail init
+    npx -y github:naimkatiman/tradingrail init
 
 Every run writes the after-cost table to the job summary and sets the `net`, `gross`, `passed` and `report` outputs. Try it with `demo: XAUUSD` before you have files.
 
@@ -95,7 +95,7 @@ Every run writes the after-cost table to the job summary and sets the `net`, `gr
 
 Give Claude, Cursor or any MCP client a cost check it must pass before it believes a backtest. Everything runs locally with no network calls.
 
-    claude mcp add tradingrail -- npx -y github:naimkatiman/holygrail mcp
+    claude mcp add tradingrail -- npx -y github:naimkatiman/tradingrail mcp
 
 Claude Desktop, Cursor and other clients:
 
@@ -104,7 +104,7 @@ Claude Desktop, Cursor and other clients:
   "mcpServers": {
     "tradingrail": {
       "command": "npx",
-      "args": ["-y", "github:naimkatiman/holygrail", "mcp"]
+      "args": ["-y", "github:naimkatiman/tradingrail", "mcp"]
     }
   }
 }
@@ -114,9 +114,9 @@ Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit
 
 ### Measure what your broker actually quoted
 
-    npx -y github:naimkatiman/holygrail spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --units 100
-    npx -y github:naimkatiman/holygrail spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --broker "Broker Name" --account raw --receipt > receipt.json
-    npx -y github:naimkatiman/holygrail index merge data/spread-index/*.json --format markdown
+    npx -y github:naimkatiman/tradingrail spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --units 100
+    npx -y github:naimkatiman/tradingrail spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --broker "Broker Name" --account raw --receipt > receipt.json
+    npx -y github:naimkatiman/tradingrail index merge data/spread-index/*.json --format markdown
 
 Open Broker Spread Index (`tradingrail-spread/0.1`)
 ---------------------------------------------------

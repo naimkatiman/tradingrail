@@ -227,7 +227,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: naimkatiman/holygrail@main
+      - uses: naimkatiman/tradingrail@main
         with:
           prices: tradingrail/prices.csv
           signals: tradingrail/signals.csv
@@ -264,7 +264,7 @@ async function runInit(args) {
     ...files.map(([path]) => '  ' + relative(root, path)),
     '',
     'The sample files are synthetic gold data. Try them now:',
-    '  npx -y github:naimkatiman/holygrail audit --prices tradingrail/prices.csv --signals tradingrail/signals.csv --format text',
+    '  npx -y github:naimkatiman/tradingrail audit --prices tradingrail/prices.csv --signals tradingrail/signals.csv --format text',
     '',
     'Then replace them with your own candles and signals, commit, and push.',
     'If your .gitignore skips *.csv, add: !tradingrail/*.csv'

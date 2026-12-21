@@ -89,7 +89,7 @@ test('init scaffolds a working cost gate and refuses to overwrite', () => {
   const first = runCli('init', '--dir', dir)
   assert.equal(first.status, 0, first.stderr)
   const workflow = readFileSync(join(dir, '.github/workflows/tradingrail.yml'), 'utf8')
-  assert.match(workflow, /uses: naimkatiman\/holygrail@main/)
+  assert.match(workflow, /uses: naimkatiman\/tradingrail@main/)
   assert.match(workflow, /prices: tradingrail\/prices\.csv/)
   const audit = runCli('audit', '--prices', join(dir, 'tradingrail/prices.csv'), '--signals', join(dir, 'tradingrail/signals.csv'), '--quiet', '--fail-if-net-lte', '0')
   assert.equal(audit.status, 0, audit.stderr)
