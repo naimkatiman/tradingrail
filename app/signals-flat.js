@@ -81,13 +81,15 @@ export function signalChart(host,targets,handlers){
         body+='<path class="sp-band fee" d="'+strip(data.net,data.fees)+'"/><path class="sp-band" d="'+strip(data.fees,data.gross)+'"/><path class="sp-seam" d="'+seam+'"/><path class="sp-lip" d="'+lip+'"/>'
       }
     }
-    // Lane: one row per way a trade closed, each mark on its row's zero, losses hanging under it.
+    // Lane: one row per way a trade closed, each mark on its row's zero, losses
+    // hanging under it. Every mark has the same width, as on the model: its row
+    // says how the trade closed.
     for(const r of rows)body+=rect('sp-lane',left-6,r.top-4,right-left+12,r.bottom-r.top+8,6)
     const pitch=n?(right-left)/n:0,full=Math.max(.8,Math.min(pitch*.32,4))
     for(let i=0;i<n;i++){
       if(i===selected-1&&!handlers.veiled?.())continue
-      const v=data.trade[i],r=rowOf(i),a=ly(v,i),half=data.kind[i]==='time'?Math.max(.6,full*.5):full
-      body+=rect('sp-mark '+(v>=0?'gain':'loss')+(lit&&data.kind[i]!==lit?' dim':''),x(i+1)-half,Math.min(a,r.zero),half*2,Math.max(1,Math.abs(a-r.zero)),Math.min(half,1.5))
+      const v=data.trade[i],r=rowOf(i),a=ly(v,i)
+      body+=rect('sp-mark '+(v>=0?'gain':'loss')+(lit&&data.kind[i]!==lit?' dim':''),x(i+1)-full,Math.min(a,r.zero),full*2,Math.max(1,Math.abs(a-r.zero)),Math.min(full,1.5))
     }
     for(const r of rows)body+='<path class="sp-zero" d="M'+f(left-6)+' '+f(r.zero)+'H'+f(right+6)+'"/>'
     // When the run began and ended, under the lane. A phone reads the date of
@@ -101,7 +103,7 @@ export function signalChart(host,targets,handlers){
     }
     // The selected exit: a hairline with a dot on each edge, its mark, its cost and its plan.
     if(selected&&n&&!handlers.veiled?.()){
-      const cx=x(selected),i=selected-1,v=data.trade[i],g=data.tradeGross[i],r=rowOf(i),hx=Math.max(pitch*.42,3.5)*(data.kind[i]==='time'?.6:1)
+      const cx=x(selected),i=selected-1,v=data.trade[i],g=data.tradeGross[i],r=rowOf(i),hx=Math.max(pitch*.42,3.5)
       const net=data.net[selected],gross=data.gross[selected],high=y(Math.max(0,gross,net))
       body+='<path class="sp-hair" d="M'+f(cx)+' '+f(high-14)+'V'+f(Math.max(y(Math.min(0,net)),zero))+'M'+f(cx)+' '+f(laneTop-4)+'V'+f(laneLow+4)+'"/>'
       body+='<circle class="sp-dot '+(net>=0?'gain':'loss')+'" cx="'+f(cx)+'" cy="'+f(y(net))+'" r="4.5"/>'

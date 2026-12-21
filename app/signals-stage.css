@@ -108,7 +108,7 @@ body[data-view=signals] .stage-chip { display:none!important }
 .sp-kind[aria-pressed=true] { background:#131f38; border-color:#131f38; color:#e9edf6 }
 .sp-kind[aria-pressed=true] b[data-tone=gain] { color:#7fe0bd }
 .sp-kind[aria-pressed=true] b[data-tone=loss] { color:#ff9fae }
-/* The swatch is the row's mark: rising for a target, hanging for a stop, half width both ways for a time exit. */
+/* The swatch is the row's mark: rising for a target, hanging for a stop, both ways for a time exit, all one width as on the lane. */
 /* The same swatch at the left end of each row of the lane. */
 .sp-row { pointer-events:none }
 .sp-row[hidden] { display:none }
@@ -120,8 +120,8 @@ body[data-view=signals] .stage-chip { display:none!important }
 .sp-kind-mark:after { top:50%; height:0; background:#cc4b61 }
 .sp-kind-mark.stop:before { height:0 }
 .sp-kind-mark.stop:after { height:8px }
-.sp-kind-mark.time:before { left:5px; width:4px; height:7px }
-.sp-kind-mark.time:after { left:5px; width:4px; height:5px }
+.sp-kind-mark.time:before { height:7px }
+.sp-kind-mark.time:after { height:5px }
 .sp-kind-mark:not(.target):not(.stop):not(.time):before { height:6px }
 .sp-kind-mark:not(.target):not(.stop):not(.time):after { height:6px }
 /* The cost control. On a wide screen it is a card at the top of the stand's
