@@ -969,7 +969,7 @@ export function createStage(host,options={}){
     host.classList.add('stage-host')
     if(options.explore!==false){
       const e=options.explore||{}
-      explore=explorer({host,frame:e.frame||host.parentElement,before:e.before,label:e.label,text:e.text,dock:e.dock,scrub:s,paused:scrubs,camera:steering})
+      explore=explorer({host,frame:e.frame||host.parentElement,before:e.before,label:e.label,text:e.text,dock:e.dock,lift:e.lift,scrub:s,paused:scrubs,camera:steering})
     }
   }else{
     host.addEventListener('pointerdown',down)

@@ -21,9 +21,35 @@ const icons={
 let told=false
 const RATE=.0065,FOCUSABLE='button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'
 
+// What one ancestor must give up, from its computed style, so the fixed frame
+// covers the page: [[property, inline value], ...]. An ancestor that makes its
+// own stacking context paints the frame inside it, under the shell's top bar
+// and rail (Signals' isolated stage at 1440): a positioned one rises to the
+// frame's level, a static isolated one drops its isolation. A transform, a
+// perspective, a filter, containment or a will-change make it the frame's
+// containing block, so the frame would fill that box and not the viewport:
+// they are dropped while open (the frame covers the ancestor meanwhile).
+// container-type also does that, but dropping it would change the frame's own
+// container queries, so it is left: a stage must not sit inside a container.
+const CONTAINS=['transform','translate','rotate','scale','perspective','filter','backdrop-filter']
+export function untrap(style){
+  const get=name=>style.getPropertyValue(name).trim()
+  const placed=(get('position')||'static')!=='static',z=get('z-index')||'auto',isolated=get('isolation')==='isolate'
+  const out=[]
+  if(placed&&(isolated||z!=='auto')&&!(Number(z)>=1000))out.push(['z-index','1000'])
+  else if(!placed&&isolated)out.push(['isolation','auto'])
+  for(const name of CONTAINS)if((get(name)||'none')!=='none')out.push([name,'none'])
+  if((get('contain')||'none')!=='none')out.push(['contain','none'])
+  if((get('will-change')||'auto')!=='auto')out.push(['will-change','auto'])
+  return out
+}
+
 // text: the button's visible words. dock: an element of the view's own bar
 // the button is mounted in (last child), instead of floating over the stage.
-export function explorer({host,frame,before,camera,scrub,paused,label='Explore in 3D',text='Explore',dock=null}){
+// lift: true when an ancestor of the frame would hold it under the shell or
+// inside its own box while open (see raise below); off, nothing outside the
+// frame is restyled.
+export function explorer({host,frame,before,camera,scrub,paused,label='Explore in 3D',text='Explore',dock=null,lift=false}){
   const doc=host.ownerDocument,view=doc.defaultView
   const motion=view.matchMedia('(prefers-reduced-motion: reduce)')
   const button=doc.createElement('button')
@@ -63,20 +89,16 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
     help.setAttribute('aria-expanded',String(on))
     if(on)legendTimer=setTimeout(()=>showLegend(false),6000)
   }
-  // A frame inside an ancestor that makes its own stacking context (Signals'
-  // isolated stage) is painted inside it, under the shell's top bar and rail,
-  // whatever its own z-index. While open, such an ancestor is lifted to the
-  // frame's level: a positioned one takes the z-index, a plain isolated one
-  // drops its isolation. Inline values are put back on close.
+  // With lift, while open, every ancestor of the frame gives up what would
+  // trap it (untrap below). Inline values are put back on close.
   let lifted=[]
-  function lift(on){
+  function raise(on){
     if(!on){for(const [node,name,value] of lifted)node.style.setProperty(name,value);lifted=[];return}
     for(let node=frame.parentElement;node&&node!==doc.body&&node!==doc.documentElement;node=node.parentElement){
-      const style=view.getComputedStyle(node),placed=style.position!=='static'
-      const own=style.isolation==='isolate'||style.zIndex!=='auto'&&placed
-      if(!own)continue
-      if(placed&&!(Number(style.zIndex)>=1000)){lifted.push([node,'z-index',node.style.getPropertyValue('z-index')]);node.style.setProperty('z-index','1000')}
-      else if(!placed&&style.isolation==='isolate'){lifted.push([node,'isolation',node.style.getPropertyValue('isolation')]);node.style.setProperty('isolation','auto')}
+      for(const [name,value] of untrap(view.getComputedStyle(node))){
+        lifted.push([node,name,node.style.getPropertyValue(name)])
+        node.style.setProperty(name,value)
+      }
     }
   }
   // Insets in host px that clear Close and the bottom row, for home(size).
@@ -113,7 +135,7 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
     scrolled=view.scrollY
     paused.pause(true)
     seal(true)
-    lift(true)
+    if(lift)raise(true)
     doc.documentElement.classList.add('stage-locked')
     frame.classList.add('stage-exploring')
     frame.setAttribute('role','dialog')
@@ -150,7 +172,7 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
     doc.documentElement.classList.remove('stage-locked')
     view.scrollTo(0,scrolled)
     seal(false)
-    lift(false)
+    raise(false)
     doc.removeEventListener('keydown',keys)
     paused.pause(false)
     camera.home(false)

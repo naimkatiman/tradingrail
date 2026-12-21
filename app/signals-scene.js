@@ -394,7 +394,7 @@ function model(host,targets,handlers){
       }),
       axis:()=>{const n=data?.n||1;return [[x(Math.min(1,n)),0,d.front],[x(n),0,d.front]]},
       relay:targets.relay},
-      explore:{label:'Explore the result in 3D'},
+      explore:{label:'Explore the result in 3D',lift:true},
       lost(){fallback()},
       restored(){if(flat)revive()}
     })
