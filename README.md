@@ -7,7 +7,9 @@ TradingRail
 
 Open-source, local-first execution-cost verification. Replay trading signals after spread and slippage, measure what your broker actually quoted, gate AI trading agents in CI or over MCP, and contribute anonymized receipts to the Open Broker Spread Index. Runs in your browser or Node 22+ with zero dependencies and no broker login. Places no orders.
 
-![SignalProof showing the cost of execution on synthetic gold data](docs/signalproof.png)
+![TradingRail demo: SignalProof on a synthetic gold example drops from +44.75R to +36.69R when spread and slippage double, then Checkup, Strategy Lab and FX exposure](docs/demo.gif)
+
+*Synthetic gold example. Doubling spread and slippage takes the result from +44.75R to +36.69R. One R is the planned entry-to-stop distance.*
 
 Try it with your own data
 -------------------------
