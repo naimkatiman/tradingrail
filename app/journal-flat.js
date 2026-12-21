@@ -13,7 +13,9 @@ export function claims(host,targets,narrow,exploring=false){
   const frame=host.getBoundingClientRect(),box=n=>{const r=n?.getBoundingClientRect();return r&&r.width?{x:r.left-frame.left,y:r.top-frame.top,w:r.width,h:r.height}:null}
   const readout=box(targets.readout),bar=box(targets.bar),head=box(targets.head)
   const w=frame.width,h=frame.height
-  if(exploring)return {readout:null,bar:null,head:null,inset:{top:narrow?118:96,bottom:118,left:narrow?10:40,right:narrow?40:72},keep:[]}
+  // Opened, the headline stays and follows the scrub: in the hand the model
+  // fits under it, on a desk beside it.
+  if(exploring)return {readout:null,bar:null,head:null,inset:narrow?{top:Math.max(118,readout?readout.y+readout.h+12:0),bottom:118,left:10,right:40}:{top:96,bottom:118,left:Math.max(40,readout?readout.x+readout.w+24:0),right:72},keep:[readout]}
   // A landscape phone: the model stands beside the headline, above the bar.
   const aside=sideways({width:w,height:h})
   if(aside){
@@ -107,7 +109,8 @@ export function wire(layer,targets,get){
   // other steps one line up, over its own column; a loss moves beside
   // its well's floor onto the face when no neighbouring well reaches there,
   // else steps one line down. Where the second place clashes too, a gain still
-  // steps a line up; anything else hides.
+  // steps a line up, then sits beside its top's right corner; a loss tries the
+  // left of its well's floor. Past that it hides.
   const end=i=>out=>{
     const s=get(),b=s.bars[i]
     if(i>=s.n||!b||!s.known(i))return false
@@ -133,7 +136,8 @@ export function wire(layer,targets,get){
   const turns={up:['above',30],corner:['right',6],beside:['right',6],down:['below',28]}
   targets.values.forEach((node,i)=>layer.add(node,{side:()=>up(i)?'above':'below',gap:6,space:6,lead:chosen(i),at:end(i),
     alt:{side:()=>turns[move(i)][0],get gap(){return turns[move(i)][1]},at:second(i)},
-    last:{side:'above',gap:30,at:out=>up(i)&&end(i)(out)}}))
+    last:[{side:'above',gap:30,at:out=>up(i)&&end(i)(out)},{side:'right',gap:6,at:out=>{if(!up(i)||!end(i)(out))return false;out[0]+=get().bars[i].w/2;return true}},
+      {side:'left',gap:6,at:out=>{if(up(i)||!end(i)(out))return false;out[0]-=get().bars[i].w/2+SEAT;out[1]+=.12;return true}}]}))
   // The scale's levels: a level gives way to any value near it.
   ;(targets.levels||[]).forEach((node,k)=>layer.add(node,{side:()=>get().marks?.[k]?.side??'left',gap:6,space:6,at:out=>{
     const m=get().marks?.[k]
@@ -168,7 +172,7 @@ export function levelMarks(data,size,form,narrow){
   const first=tall(data.values[0],size)
   return levels(-data.level.down,data.level.up,narrow?3:5)
     .filter(v=>v>0&&v*size.scale<=size.high+1e-6&&(!narrow||first<v*size.scale-size.room*.5))
-    .map(v=>({v,text:'+'+v.toLocaleString('en-US',{maximumFractionDigits:2}),at:[narrow?-side(form)+.06:side(form)+.04,v*size.scale,BACK],side:'right'}))
+    .map(v=>({v,text:'+'+v.toLocaleString('en-US',{maximumFractionDigits:2}),at:[narrow?-side(form)+.06:side(form)+.1,v*size.scale,BACK],side:'right'}))
 }
 // Break-even's name, in the levels' column at the foot of the wall (past its
 // right end on a desk, as the depth's ranks are past the top's): none in
@@ -176,7 +180,7 @@ export function levelMarks(data,size,form,narrow){
 export function zeroMark(data,form,narrow){
   if(!data)return null
   if(narrow&&(data.values[0]??0)>0)return null
-  return {at:[narrow?-side(form)+.06:side(form)+.04,0,BACK],side:'right'}
+  return {at:[narrow?-side(form)+.06:side(form)+.1,0,BACK],side:'right'}
 }
 // The faint level lines across the wall's face, from end to end, so every
 // bucket, gain or loss, reads against the same scale.

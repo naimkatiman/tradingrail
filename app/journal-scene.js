@@ -78,7 +78,7 @@ function model(host,targets,handlers){
   const layer=labelLayer()
   // The scene as the labels see it: animated bars, the wall, the selection.
   const state={data:null,form:null,size:null,n:0,bars:[],field:null,pit:1,pockets:[],marks:[],zero:null,ticks:[],selected:-1,hovered:null,pinned:-1,grow:1,unit:40,px:0,known:i=>state.data?.values[i]!==null}
-  let stage=null,goal=[],born=0,blocksDue=true,laid=null,held=false,flat=false,chart=null,body=[],cut='',set=null,room=null,extra=0,light=0,rules=null,spoken='',rise=1
+  let kept=null,stage=null,goal=[],born=0,blocksDue=true,laid=null,held=false,flat=false,chart=null,body=[],cut='',set=null,room=null,extra=0,light=0,rules=null,spoken='',rise=1
   // Gains stand in clay and cast on the plinth top. Losses hang in their
   // wells and cast nothing, so no shadow on the face can be read as a second block.
   const bars=blocks(fine,8),hangs=blocks(fine,8),strip=blocks(tiny,CAP)
@@ -153,9 +153,17 @@ function model(host,targets,handlers){
     const form=state.form
     room=claims(host,targets,form.narrow,stage?.exploring)
     const inset={...room.inset,right:room.inset.right+extra}
+    // Opened, the kit names the room clear of Close and the bottom row; the
+    // headline's own room is ours, so each side keeps the larger of the two.
+    if(view.room)for(const k of ['top','right','bottom','left'])inset[k]=Math.max(inset[k],view.room[k]??0)
+    // Opening keeps the resting scale: every bar stays the height it had, and
+    // only the camera moves.
+    if(stage?.exploring&&kept&&kept.form===form&&kept.data===state.data)return {inset,size:kept.size}
     const b=budget(view,inset,form,state.data?deepOf(state.data):0)
     state.unit=b.unit
-    return {inset,size:state.data?measure(state.data.level,form,b.value,ROOM/b.unit,6/b.unit,roofOf(b.unit),baseOf(b.unit)):null}
+    const size=state.data?measure(state.data.level,form,b.value,ROOM/b.unit,6/b.unit,roofOf(b.unit),baseOf(b.unit)):null
+    kept=size?{form,data:state.data,size}:null
+    return {inset,size}
   }
   function marks(){
     const narrow=state.form.narrow||room?.aside
@@ -324,7 +332,7 @@ function model(host,targets,handlers){
       // from the key and rises so the rows on the wall separate.
       // Opened, the camera climbs and turns a little: it looks down the rows, so
       // every trade's top stands clear of the one in front and the ranks read.
-      explore:{frame:host.parentElement,dock:bar,text:'3D trades',label:'Turn the trades behind every window in 3D',fill:true,
+      explore:{frame:host.parentElement,dock:bar,text:'3D trades',label:'Turn the trades behind every window in 3D',
         pose:({width})=>width<700?{azimuth:.22,elevation:.42,zoom:.9}:{azimuth:.3,elevation:.36,zoom:.94}},
       drawn(){if(state.data){scaled();layer.place(stage.project,stage.width,stage.height)}},
       lost(){fallback()},

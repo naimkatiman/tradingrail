@@ -259,10 +259,20 @@ test('the chosen bucket wins a clash: its name and value are placed before a nei
   wire({add:(n,spec)=>{more.push([n,spec]);return spec}},targets,()=>end)
   const last=more.find(([m])=>m===targets.values[1])[1]
   assert.equal(last.alt.side(),'right')
-  assert.equal(last.last.side,'above')
-  assert.equal(last.last.gap,30)
-  assert.equal(last.last.at(out),true)
-  assert.equal(more.find(([m])=>m===targets.values[0])[1].last.at(out),false,'a loss never steps up onto the plane')
+  const [stepUp,beside]=last.last
+  assert.equal(stepUp.side,'above')
+  assert.equal(stepUp.gap,30)
+  assert.equal(stepUp.at(out),true)
+  // Crowded above as well (a short gain beside a tall one), it sits beside its top's corner.
+  assert.equal(beside.side,'right')
+  assert.equal(beside.at(out),true)
+  assert.equal(out[0],2.5)
+  const loss=more.find(([m])=>m===targets.values[0])[1].last
+  assert.ok(loss.slice(0,2).every(p=>p.at(out)===false),'a loss never steps up onto the plane')
+  // A crowded loss tries the left of its well's floor, never above the plane.
+  assert.equal(loss[2].side,'left')
+  assert.equal(loss[2].at(out),true)
+  assert.ok(out[1]<0&&out[0]<-.5)
   // The layer tries that place after the second one.
   const layer2=labelLayer(),p=node(50,18),q=node(50,18)
   layer2.add(p,{side:'above',gap:6,at:at(100,100)})
@@ -557,4 +567,20 @@ test('the depth ticks name trade ranks from the back of the wall',async()=>{
   assert.deepEqual(ranks(22).map(r=>[r.k,r.text]),[[0,'largest'],[4,'5th'],[9,'10th'],[14,'15th'],[19,'20th']])
   assert.deepEqual(ranks(3).map(r=>r.text),['largest'])
   assert.deepEqual(ranks(7).map(r=>r.text),['largest','5th'])
+})
+
+test('opened in 3D the model still fits under the headline, and no label goes behind it',async()=>{
+  const {claims}=await import('../app/journal-flat.js')
+  const rect=(x,y,w,h)=>({getBoundingClientRect:()=>({left:x,top:y,width:w,height:h})})
+  const host=rect(0,0,1440,930),readout={getBoundingClientRect:()=>({left:40,top:150,width:420,height:150})}
+  for(const narrow of [false,true]){
+    const c=claims(host,{readout,bar:null,head:null},narrow,true)
+    // In the hand under the headline; on a desk beside it.
+    if(narrow)assert.ok(c.inset.top>=300+10,'top '+c.inset.top)
+    else assert.ok(c.inset.left>=460+10,'left '+c.inset.left)
+    assert.ok(c.keep.some(b=>b&&b.y===150&&b.h===150),'the headline is claimed')
+  }
+  // Without a headline on screen the opened model keeps its own margin.
+  assert.equal(claims(host,{readout:rect(0,0,0,0)},true,true).inset.top,118)
+  assert.equal(claims(host,{readout:rect(0,0,0,0)},false,true).inset.left,40)
 })

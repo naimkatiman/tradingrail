@@ -4,7 +4,7 @@
 // before it, leave the stage or cross a claimed box (the headline, the bar) is
 // hidden instead: earlier labels win.
 //
-// add(node,{at(out)->bool, side:'above'|'below'|'right'|'left'|'centre', gap, space, alt:{at, side, gap}, last:{at, side, gap}, lead()->bool})
+// add(node,{at(out)->bool, side:'above'|'below'|'right'|'left'|'centre', gap, space, alt:{at, side, gap}, last:{at, side, gap} or a list of them, lead()->bool})
 // space is the clear px a label keeps from any placed before it (3 by default).
 // at writes a model point into out ([x,y,z]) or returns false to hide; a
 // label whose lead() is true is placed before every other.
