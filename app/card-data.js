@@ -7,11 +7,14 @@ export function cardInfo(view,demo,r,counts,broker=false) {
   if(view==='risk'){
     const n=r.series.length
     const linked=r.series.filter(x=>Number.isFinite(x.dd)).length
+    // A figure that rounds to zero at the precision shown carries no sign, as on the page.
+    const bare=text=>/[1-9]/.test(text)?text:text.replace(/^-/,'')
+    const change=bare(percent(r.equityReturn))
     return {...base,title:counts?'Observations':'Adjusted equity change',
-      value:counts?String(n):percent(r.equityReturn),negative:!counts&&r.equityReturn<0,
+      value:counts?String(n):change,negative:!counts&&r.equityReturn<0&&/[1-9]/.test(change),
       gauge:'Below balance',part:r.under,total:n,
       details:counts?[['Equity below',r.under],['At or above',n-r.under],['Linked samples',linked]]:
-        [['Equity drawdown',percent(-r.maxDD)],['Balance drawdown',percent(-r.balanceDD)],['Max open loss',amount(r.worstFloat)]],
+        [['Equity drawdown',bare(percent(-r.maxDD))],['Balance drawdown',bare(percent(-r.balanceDD))],['Max open loss',bare(amount(r.worstFloat))]],
       foot:counts?'Observed snapshots only':n+' snapshots · Account currency · Snapshots only'}
   }
   if(view==='journal'){

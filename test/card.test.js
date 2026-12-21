@@ -33,6 +33,15 @@ test('depleted equity does not present a zero return and redaction excludes cash
   assert.doesNotMatch(cardLabel(cardInfo('risk',false,r,true)),/12,?874/)
 })
 
+test('the CopyRisk scorecard prints a figure that rounds to zero without a sign or a loss tint',()=>{
+  // A drawdown and a return too small to show at one decimal.
+  const r={series:[{dd:0},{dd:.00004}],under:0,equityReturn:-.00004,maxDD:.00004,balanceDD:.00003,worstFloat:.001}
+  const info=cardInfo('risk',false,r,false)
+  assert.equal(info.value,'0.0%')
+  assert.equal(info.negative,false)
+  for(const [,v] of info.details)assert.doesNotMatch(String(v),/^-0\.0+%?$/)
+})
+
 test('shareable text summary preserves privacy guarantees and cites tradingrail.com',()=>{
   const data=example()
   const r=analyze('signals',data,{},begin(data.market))
