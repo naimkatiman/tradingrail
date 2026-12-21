@@ -252,6 +252,9 @@ test('a stop that gaps through at the exit open names where the trade left, with
     // Its R is within the trade's costs of the headline, as a level that was hit cleanly is.
     assert.ok(Math.abs(libR(row.dir,row.planned,row.stop,row.entry,row.exit)-row.net)<=row.cost)
     assert.equal(m.closed.out,row.exit,'the tag stands at the exit, where its words put it')
+    // The headline's side tag uses the same words as the pill.
+    assert.match(html,/<span class="rp-side-tag">Stop gapped<\/span>/)
+    assert.doesNotMatch(html,/Stop hit/)
   }
 })
 

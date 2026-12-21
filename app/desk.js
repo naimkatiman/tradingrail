@@ -4,8 +4,9 @@ import { deskModel, lastClosed, levelR, sampleOf, windows, STOP, REWARD } from '
 
 const TICKS=10,TIMES=5
 const shape=n=>n>0?'gain':n<0?'loss':'flat'
-// What closed a trade, in plain words.
-export const ending=row=>row.state==='target'?'Target hit':row.state==='stop'?'Stop hit':row.state==='manual'?'Closed':states[row.state]
+// What closed a trade, in plain words. A stop the exit open gapped through
+// reads as the level's pill does (deskModel's gapped).
+export const ending=row=>row.state==='target'?'Target hit':row.state==='stop'?(row.dir*(row.exit-row.stop)<-1e-9?'Stop gapped':'Stop hit'):row.state==='manual'?'Closed':states[row.state]
 
 // The whole practice desk as markup. Parts tagged data-rp are swapped in place
 // after each step, so the stage and the focused control survive. Nothing here
