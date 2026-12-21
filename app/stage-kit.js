@@ -826,14 +826,16 @@ export function createStage(host,options={}){
           if(!lean&&heavy>5)degrade()
         }
       }else{streak=0;speed=0}
-      if(lean&&!moving){polished=true;last=0;return}
+      if(lean&&!moving){polished=true;last=0;legible();return}
       frame=requestAnimationFrame(tick)
       return
     }
     streak=0
     speed=0
     if(lean){
-      if(!polished||shadowsDue){draw();polished=true;legible()}
+      // Every arrival at rest rechecks the quiet labels: the picture behind them may have moved.
+      if(!polished||shadowsDue){draw();polished=true}
+      legible()
       rested('lean')
       last=0
       return
