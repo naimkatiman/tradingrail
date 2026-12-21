@@ -35,7 +35,7 @@ export function trader(ctx,r) {
     <p>${x.coverage?'Combined P&L '+money(x.sum):'No comparable records'}</p></div>`).join('')+
     '<p class="helper">Flags can overlap. A missing recorded stop does not establish intent.</p>',small('patterns','Explain patterns','info'))
   // The Checkup's own buckets: the stage swaps this table to the lens it shows.
-  const review=ctx.review??null,lens=pane==='review'&&review?review.lens:'timing',groups=tradeReview(r.rows)[lens]
+  const review=ctx.review??null,lens=pane==='review'&&review?review.lens:'timing',groups=tradeReview(r.rows,ctx.offset??0)[lens]
   const sessions=bucketTable(lens,groups,pane==='review'?review?.group?.[lens]??-1:-1,broker)
   const {chosen:group,label}=filteredPositions(ctx,r)
   const chosen=ctx.flagged?group.filter(x=>x.flags.length):group

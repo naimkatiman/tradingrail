@@ -64,3 +64,23 @@ test('roundoff at a decimal lot boundary does not introduce a phantom size chang
   const rows=journal([...earlier.map(r=>({...r,lots:.7})),row('same',5,6,30,1.05)]).rows
   assert.deepEqual(tradeReview(rows).size[2].indices,[])
 })
+
+test('entry windows follow the trader clock without changing any result', () => {
+  const {rows}=journal([row('a',4,5,10),row('b',3.5,6,-4),row('c',23.75,24.5,7)])
+  const utc=tradeReview(rows), kl=tradeReview(rows,480), ny=tradeReview(rows,-300), india=tradeReview(rows,330)
+  assert.equal(utc.timing[1].label,'04:00 – 08:00 UTC')
+  assert.equal(kl.timing[3].label,'12:00 – 16:00 UTC+08:00')
+  assert.equal(ny.timing[0].label,'00:00 – 04:00 UTC−05:00')
+  // 04:00 UTC is 12:00 in Kuala Lumpur and 23:00 the day before in New York.
+  assert.deepEqual(kl.timing[3].indices.map(i=>rows[i].id),['a'])
+  assert.deepEqual(kl.timing[2].indices.map(i=>rows[i].id),['b'])
+  assert.deepEqual(ny.timing[5].indices.map(i=>rows[i].id),['a','b'])
+  // 23:45 UTC + 5:30 is 05:15, a half-hour zone near midnight.
+  assert.deepEqual(india.timing[1].indices.map(i=>rows[i].id),['c'])
+  const total=p=>p.timing.reduce((a,g)=>a+(g.value??0),0)
+  for(const p of [kl,ny,india])assert.equal(total(p),total(utc))
+  assert.deepEqual(kl.costs,utc.costs)
+  assert.deepEqual(kl.size,utc.size)
+  assert.throws(()=>tradeReview(rows,900),/offset/)
+  assert.throws(()=>tradeReview(rows,1.5),/offset/)
+})

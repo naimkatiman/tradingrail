@@ -8,7 +8,7 @@ import { describe, keep, settle, guardDialog } from './focus.js'
 import { mountDesk } from './replay-desk.js'
 import { connectVault, clearVault } from './vault.js'
 import { connectPattern } from './position-review.js'
-import { connectWeek } from './week.js'
+import { connectWeek, offsets } from './week.js'
 import { connectPaths, pathSlot } from './paths.js'
 import { splitPanel,splitContent,connectDivider } from './periods.js'
 import { mountLandscape, landscapeSlot, releaseLandscape } from './landscape.js'
@@ -51,6 +51,8 @@ const ctx = {
   snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'periods', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, practiceSample:null, practicePlan:null, playing:false, speed:1,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, practiceSide:1, advanced:false
 }
 let closeMarket, closeReview, desk, current, timer, notice, generation=0
+// Entry windows open on the visitor's own clock, when the week picker offers it.
+const localOffset=()=>{const o=-new Date().getTimezoneOffset();return offsets.includes(o)?o:0}
 
 // A toast sits under the top bar; it moves above the dock (data-place=bottom) when it would cover the control that caused it.
 function toast(message) {
@@ -260,7 +262,7 @@ function replace(data) {
   ctx.riskMode='balance'
   ctx.episode=0
   ctx.segment=null
-  ctx.offset=0
+  ctx.offset=localOffset()
   ctx.data=data
   ctx.labPane='periods'
   ctx.rank=499
