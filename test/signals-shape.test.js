@@ -66,7 +66,12 @@ test('the selected tag leans inward near the ends and never covers the cost card
   assert.deepEqual(leanFor(1,[726,296],[760,250],false,1024,head),{side:'sp-left',lift:0,top:156,shift:0})
   assert.equal(leanFor(.3,[400,250],null,false,1024,head).top,308)
   // The card reaches down to its break-even line: a reading just under its first row still clears it.
-  assert.notDeepEqual(leanFor(.5,[1000,490],[1000,370],false,1440),{side:'',lift:0,top:0,shift:0})
+  // A reading whose card would overlap the cost card's lower rows rises until its foot sits above the card's top.
+  const under=leanFor(.5,[1000,490],[1000,370],false,1440)
+  assert.deepEqual(under,{side:'',lift:128,top:0,shift:0})
+  assert.ok(490-under.lift<=370-4)
+  // Past the card's bottom by a whole tag, it stays at its point.
+  assert.deepEqual(leanFor(.5,[1000,370+108+4+86],[1000,370],false,1440),{side:'',lift:0,top:0,shift:0})
   // The first exit: the card steps right off the value levels (its stem moves toward its corner, at most 14 px).
   assert.deepEqual(leanFor(0,[200,300],null,true,390,0,190),{side:'sp-right',lift:0,top:0,shift:14})
   // A card that clears the cost card but not the levels stays at its point: it never rises to the headline (found at 1024 wide, exit 1).

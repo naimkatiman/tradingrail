@@ -30,6 +30,16 @@ function draw({width=1440,height=930,small=false}={}){
   }finally{globalThis.ResizeObserver=saved}
 }
 
+// A phone reads a held exit's date in the headline, as the 3D stand does, so Lite prints no dates under its lane there.
+test('Lite prints the run dates under the lane on a wide screen and none on a phone',()=>{
+  const dates=svg=>Array.from(svg.matchAll(/<text class="sp-axis"[^>]*>(\d{2} [A-Z][a-z]{2})<\/text>/g),m=>m[1])
+  assert.ok(dates(draw().svg).length>=2)
+  assert.deepEqual(dates(draw({width:390,height:844}).svg),[])
+  assert.deepEqual(dates(draw({width:844,height:390,small:true}).svg),[])
+  // The levels still print on a phone.
+  assert.match(draw({width:390,height:844}).svg,/<text class="sp-axis"[^>]*>0R<\/text>/)
+})
+
 // Evidence: the 3D lane drew time exits at full width while Lite still drew them at half width.
 test('Lite draws every lane mark at one width, as the 3D lane does: the row says how a trade closed',()=>{
   const {svg,model}=draw()
