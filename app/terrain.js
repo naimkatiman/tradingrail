@@ -330,11 +330,17 @@ function model(host,targets,handlers){
   // Opened, the camera rises and turns to the right, away from the key: every
   // delay row separates from the next and the cut at the highest cost shows its
   // own profile. A drag down from there lowers it into the relief.
-  const opened=({width})=>phone({width})?{azimuth:.95,elevation:.8,zoom:.92}:{azimuth:1.05,elevation:.8,zoom:.95}
+  const opened=({width})=>phone({width})?{azimuth:.7,elevation:.4,zoom:1}:{azimuth:.7,elevation:.4,zoom:.95}
   // What the page lays over the stage, measured on resize only: the headline
   // and the bar with the 3D button in it. The model is fitted into what is
   // left, and the labels keep clear of both.
+  // Opened, the room the kit leaves clear of Close and its bottom row is
+  // narrowed to keep the headline clear and the axis numbers on screen.
   function room(rect,size){
+    const r=size.room,out=layout(rect,size)
+    return r?{top:Math.max(out.top,r.top),bottom:Math.max(out.bottom,r.bottom+56),left:Math.max(out.left,r.left),right:Math.max(out.right,r.right)}:out
+  }
+  function layout(rect,size){
     const near=node=>{
       if(!node||!node.getClientRects().length)return null
       const r=node.getBoundingClientRect()
@@ -352,7 +358,8 @@ function model(host,targets,handlers){
     labels.reset()
     const below=bar&&bar.y>size.height*.5?bar.y:size.height
     const top=result?result.y+result.h:80
-    if(result&&bar&&bar.x+bar.w<size.width*.5&&size.width>size.height*1.5)return {top:72,bottom:28,left:Math.max(result.x+result.w,bar.x+bar.w)+24,right:92}
+    // A landscape phone: the reading (and the bar, unless opened) in a column on the left.
+    if(result&&result.x+result.w<size.width*.5&&size.width>size.height*1.5)return {top:72,bottom:28,left:Math.max(result.x+result.w,bar?bar.x+bar.w:0)+24,right:92}
     // The fitted box reaches the pin's height over the back row, so the box's top
     // stays under the headline and a pin at the longest delay never covers words.
     // Under the base: the caret, the cost numbers and the axis name.
@@ -426,7 +433,7 @@ function model(host,targets,handlers){
         const v=mark.v
         return [[x(0),at(0,v),z(v)],[x(field.cols-1),at(field.cols-1,v),z(v)]]
       }},
-      explore:{dock:targets.bar,text:'3D map',label:'Open the cost map in 3D: turn it to read the heights of every delay row',pose:opened,fill:true},
+      explore:{dock:targets.bar,text:'3D map',label:'Open the cost map in 3D: turn it to read the heights of every delay row',pose:opened},
       drawn,
       lost(){fallback()},
       restored(){if(flat)revive()}
