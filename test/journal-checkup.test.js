@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { exampleWithCharges } from '../lib/examples.js'
 import { analyze } from '../lib/workspace.js'
 import { tradeReview } from '../lib/trade-review.js'
-import { wide, slim, slots, measure, level, field, fieldAt, pockets, tall, SEAT, MOST, BACK } from '../app/journal-layout.js'
+import { wide, slim, slots, measure, level, tray, tileAt, rows, pockets, tall, SEAT } from '../app/journal-layout.js'
 import { labelLayer } from '../app/journal-labels.js'
 import { money, shade, bucketTable, reviewPanel, finding, leak, chipFor, unnamed, inCurrency } from '../app/trade-review.js'
 import { trader } from '../app/portfolio-view.js'
@@ -26,11 +26,52 @@ test('the bucket axis is even: equal slots, equal blocks, centred',()=>{
 })
 
 test('the face is only as deep as the deepest loss plus its label room',()=>{
-  const lv=level([-80,40,200])
+  const lv=level([-80,40,200],[{up:10,down:90},{up:60,down:20},{up:220,down:20}])
   const size=measure(lv,wide,6,.3)
   close(size.low,80*size.scale)
   close(size.pit,Math.max(.42,size.low+.3))
   close(size.high+size.low,6)
+})
+
+test('each tray row ends at its total, also when the smallest trades share a tile',()=>{
+  const up=Array.from({length:120},(_,i)=>120-i),down=[-50,-30,-5]
+  const split={up,upAt:up.map((_,i)=>i),down,downAt:down.map((_,i)=>120+i)}
+  const total=up.reduce((a,b)=>a+b,0)
+  const size=measure({up:1,down:1},wide,4)
+  // A trade shorter than a tenth of a unit is too short to see: it joins the rest.
+  const t=tray(split,wide,size,.1)
+  close(t.ends.win-t.start,total*t.per,1e-6)
+  close(t.ends.loss-t.start,85*t.per,1e-6)
+  // Trades too short to see share one paler tile at their summed length, never picked:
+  // a comb of hairline ribs would shimmer and read as noise.
+  const rest=t.tiles.filter(tile=>tile.fine)
+  assert.ok(rest.length>0&&rest.every(tile=>tile.at<0))
+  for(const row of [1,-1])assert.ok(t.tiles.filter(tile=>tile.row===row&&tile.fine).length<=1,'one merged tile per row')
+  const r=rows(size),rib=rest.find(tile=>tile.row===1)
+  assert.equal(tileAt(t,(rib.x0+rib.x1)/2,r.win),-1)
+  for(const tile of t.tiles.filter(tile=>tile.at>=0))assert.ok(Math.abs(tile.v)*t.per>=.1)
+  // A row holds at most 90 tiles: the smallest trades past that share the last one.
+  assert.ok(tray(split,wide,size,0,90).tiles.filter(tile=>tile.row===1).length<=90)
+  assert.equal(tray(split,wide,size,0,200).tiles.filter(tile=>tile.row===1).length,120)
+  // Room kept past the rows for their totals shortens the longer row, never past half the tray.
+  const kept=tray(split,slim,measure({up:1,down:1},slim,4),0,90,2)
+  assert.ok(Math.max(kept.ends.win,kept.ends.loss)<=kept.end-2+1e-9)
+  assert.ok(Math.max(kept.ends.win,kept.ends.loss)-kept.start>=(kept.end-kept.start)*.5-1e-9)
+})
+
+test('the longer row takes the tray share from its left edge, the shorter one the same scale',()=>{
+  const split={up:[30,20],upAt:[0,1],down:[-60,-40],downAt:[2,3]}
+  for(const form of [wide,slim]){
+    const size=measure({up:1,down:1},form,4)
+    const t=tray(split,form,size)
+    close(t.start,-form.length/2+.14)
+    close(t.ends.loss-t.start,(form.length-.28)*form.tray)
+    close(t.ends.win-t.start,(t.ends.loss-t.start)/2)
+    assert.ok(t.end>=Math.max(t.ends.win,t.ends.loss)-1e-9,'the rows end inside the tray')
+  }
+  // A trade long enough to touch keeps its rank, so a tap names it.
+  const one=tray({up:[50,1],upAt:[7,9],down:[],downAt:[]},wide,measure({up:1,down:1},wide,4),.4)
+  assert.deepEqual(one.tiles.map(tile=>tile.at),[7,-1])
 })
 
 test('every loss is a well under an unbroken break-even roof, its bar ending at its value',()=>{
@@ -47,13 +88,6 @@ test('every loss is a well under an unbroken break-even roof, its bar ending at 
   close(tall(-80,size),-80*size.scale)
   assert.ok(cut[0].x0<list[0].x-list[0].w/2&&cut[0].x1>list[0].x+list[0].w/2)
   assert.ok(cut.every(p=>p.depth<size.pit),'every well ends above the lip')
-})
-
-test('the roof over a well stays thicker than the plinth\'s two bevels, so the face never closes over a well',async()=>{
-  const {roofOf,BEVEL}=await import('../app/journal-layout.js')
-  // The cap face shrinks the outline by one bevel and grows each hole by one:
-  // a roof thinner than both plus a hair makes the two contours cross.
-  for(const unit of [20,40,60,80,100,140,200])assert.ok(roofOf(unit)>=2*BEVEL+.015,'unit '+unit+' roof '+roofOf(unit))
 })
 
 test('each lens opens on its finding and its tab says the leak in one figure',()=>{
@@ -252,35 +286,6 @@ test('the chosen bucket wins a clash: its name and value are placed before a nei
   assert.equal(out[0],2+.5+SEAT)
   assert.equal(won.side(),'above')
   assert.equal(won.gap,30)
-  // The last gain tries the open corner beside its top; when that leaves the
-  // stage too (a phone's edge) it still steps up a line rather than hide.
-  const end={bars:[{x:0,w:1,h:-1,lift:0},{x:2,w:1,h:1,lift:0}],n:2,selected:0,pinned:-1,hovered:null,grow:1,pit:1,known:()=>true}
-  const more=[]
-  wire({add:(n,spec)=>{more.push([n,spec]);return spec}},targets,()=>end)
-  const last=more.find(([m])=>m===targets.values[1])[1]
-  assert.equal(last.alt.side(),'right')
-  const [stepUp,beside]=last.last
-  assert.equal(stepUp.side,'above')
-  assert.equal(stepUp.gap,30)
-  assert.equal(stepUp.at(out),true)
-  // Crowded above as well (a short gain beside a tall one), it sits beside its top's corner.
-  assert.equal(beside.side,'right')
-  assert.equal(beside.at(out),true)
-  assert.equal(out[0],2.5)
-  const loss=more.find(([m])=>m===targets.values[0])[1].last
-  assert.ok(loss.slice(0,2).every(p=>p.at(out)===false),'a loss never steps up onto the plane')
-  // A crowded loss tries the left of its well's floor, never above the plane.
-  assert.equal(loss[2].side,'left')
-  assert.equal(loss[2].at(out),true)
-  assert.ok(out[1]<0&&out[0]<-.5)
-  // The layer tries that place after the second one.
-  const layer2=labelLayer(),p=node(50,18),q=node(50,18)
-  layer2.add(p,{side:'above',gap:6,at:at(100,100)})
-  layer2.add(q,{side:'above',gap:6,at:at(110,100),alt:{side:'right',gap:6,at:at(380,100)},last:{side:'above',gap:30,at:at(110,100)}})
-  layer2.measure()
-  layer2.place((x,y,z,o)=>{o[0]=x;o[1]=y;return o},400,400)
-  assert.equal(q.style.visibility,'visible')
-  assert.ok(layer2.box(q).y+18<=layer2.box(p).y)
 })
 
 test('a value under its well has room for its own line above the bucket names',async()=>{
@@ -299,22 +304,60 @@ test('the stage sheet leaves the shell its layout and gives phones a landscape l
   // Between phone and desk the centred bar ran under Explore: there both move apart.
   const tablet=css.slice(css.indexOf('(min-width:700px) and (max-width:1000px)')).split('@media')[0]
   assert.match(tablet,/\.dna-bar \{ left:var\(--gutter\); translate:none/)
-  assert.doesNotMatch(css,/--stage-explore-(bottom|right)/,'the 3D button lives in the bar, not over the stage')
+  assert.match(tablet,/\.stage-explore \{ width:44px/)
   assert.doesNotMatch(css,/cursor:grab/)
   // The empty content keeps the first screen, so the footer does not paint at the top and jump.
   assert.match(css,/#content:empty \{ min-height:100svh \}/)
 })
 
-test('break-even is named where its line meets the wall, in the levels\' column, never over a bar',async()=>{
-  const {zeroMark,levelMarks}=await import('../app/journal-flat.js')
-  const {side,BACK}=await import('../app/journal-layout.js')
-  const data={values:[-8.66,-78.94,216,219,180,80],level:{up:219,down:79}}
-  const desk=zeroMark(data,wide,false),levels=levelMarks(data,measure(data.level,wide,6),wide,false)
-  assert.deepEqual(desk.at,[side(wide)+.1,0,BACK])
-  assert.ok(levels.every(m=>m.at[0]===desk.at[0]&&m.side===desk.side),'the same column as the levels')
-  // In the hand the column is the wall's left end: a first bucket that gains stands over it.
-  assert.equal(zeroMark({...data,values:[40,-1]},slim,true),null)
-  assert.deepEqual(zeroMark(data,slim,true).at,[-side(slim)+.06,0,BACK])
+test('break-even is named on the plinth face where no well cuts it, beside the deepest loss',async()=>{
+  const {zeroAt,side}=await import('../app/journal-layout.js')
+  const size=measure({up:220,down:80},wide,6,.3,.12,.05)
+  // The example: the name starts just past the deepest well, so it sits by the loss it explains.
+  const ex=[-8.66,-78.94,216,219,180,80],deepest=pockets(ex,wide,size).find(p=>p.i===1)
+  const at=zeroAt(ex,wide,size,1)
+  close(at.x,deepest.x1+.12)
+  assert.equal(at.side,'right')
+  // No room to its right: it ends just before the well instead.
+  const left=zeroAt([1,1,1,1,1,-80],wide,size,1),last=pockets([1,1,1,1,1,-80],wide,size)[0]
+  close(left.x,last.x0-.12)
+  assert.equal(left.side,'left')
+  assert.ok(side(wide)>0)
+  // Every free run is the face between the wells: the name never crosses one.
+  const values=[200,-80,30,-5,-40,-60],narrow=measure({up:200,down:80},slim,6,.3,.12,.05)
+  const spot=zeroAt(values,slim,narrow,1.1)
+  const wells=pockets(values,slim,narrow)
+  assert.ok(spot,'a run wide enough exists')
+  const [from,to]=spot.side==='right'?[spot.x,spot.x+1.1]:[spot.x-1.1,spot.x]
+  assert.ok(wells.every(p=>to<=p.x0-.04||from>=p.x1+.04),'clear of every well')
+  // No run on the face but nothing stands at the right end: the name sits on
+  // the plinth's top edge there, above the face, never over a well.
+  const top=zeroAt([-1,-1,-1,-1,-1,-1],slim,narrow,1.1)
+  assert.equal(top.above,true)
+  close(top.x,side(slim)-.12)
+  // A gain at the right end and no run on the face: no name rather than one over a well or a bar.
+  assert.equal(zeroAt([-1,-1,-1,-1,-1,1],slim,narrow,3),null)
+  assert.equal(zeroAt([-1,-1,-1,-1,-1,-1],slim,narrow,3).above,true)
+  assert.equal(at.above,undefined)
+})
+
+test('each tray row leaves room past its end for its own total',async()=>{
+  for(const form of [wide,slim])assert.ok(form.tray<=.8,'the longer row stops short of the tray end')
+  const {wire}=await import('../app/journal-flat.js')
+  const added=[],node=()=>({})
+  const targets={pin:node(),tag:node(),names:[],captions:[],values:[],totals:[node(),node()],zero:node()}
+  const size=measure({up:1,down:1},wide,4)
+  const t=tray({up:[30,20],upAt:[0,1],down:[-60,-40],downAt:[2,3]},wide,size)
+  const s={bars:[],n:0,selected:0,tray:t,pinned:-1,hovered:null,grow:1,pit:size.pit,size,unit:90,data:{values:[-50]},known:()=>true}
+  wire({add:(n,spec)=>{added.push([n,spec]);return {...spec,w:80,h:16}}},targets,()=>s)
+  const out=[0,0,0],spec=n=>added.find(([m])=>m===n)[1]
+  assert.equal(spec(targets.totals[0]).at(out),true)
+  assert.ok(out[0]>t.ends.win&&Math.abs(out[1]-t.rows.win)<1e-9,'the won total starts past the won row')
+  assert.equal(spec(targets.totals[1]).at(out),true)
+  assert.ok(out[0]>t.ends.loss&&Math.abs(out[1]-t.rows.loss)<1e-9,'the lost total starts past the lost row')
+  // One row alone adds up to the bucket's own value, already on its bar: no total repeats it.
+  s.tray=tray({up:[],upAt:[],down:[-60,-40],downAt:[2,3]},wide,size)
+  assert.equal(spec(targets.totals[1]).at(out),false)
 })
 
 test('the headline reads the selected bucket, scoped, and the account total sits under it',async()=>{
@@ -330,22 +373,143 @@ test('the headline reads the selected bucket, scoped, and the account total sits
   assert.equal(overall(-.004),'Overall <b class="tone" data-tone="flat">0.00</b>')
 })
 
-test('the line under the headline carries the selected bucket\'s won and lost totals, so all three move together',async()=>{
+test('the line under the headline follows the selection: the finding on the finding, the bucket itself anywhere else',async()=>{
   const {lineFor}=await import('../app/trade-review.js')
   const t=tradeReview(analyze('journal',exampleWithCharges()).rows)
   const text=html=>html.replace(/<[^>]+>/g,'')
-  assert.equal(text(lineFor('timing',t.timing[1],true,true)),'04:00–08:00 UTC entries lose most+436.96 won · -515.90 lost Small sample')
-  // Another bucket: its own totals, never the finding's.
+  assert.equal(text(lineFor('timing',t.timing[1],true,true)),'04:00–08:00 UTC entries lose most Small sample')
+  // Another bucket: its own window and trade count, never the finding's verdict.
   const other=text(lineFor('timing',t.timing[3],false,true))
-  assert.match(other,new RegExp(money(t.timing[3].positive).replace('+','\\+')+' won · '+money(t.timing[3].negative)+' lost'))
-  assert.doesNotMatch(other,/436\.96|515\.90|lose most/)
-  assert.match(text(lineFor('size',t.size[2],true,true)),/ saved · .* given up/)
-  // A row that adds up to nothing is not printed: commission credits nobody.
-  const costs=text(lineFor('costs',t.costs[0],true,true))
-  assert.match(costs,/-112\.70 charged/)
-  assert.doesNotMatch(costs,/credited/)
-  // A bucket with no trades has no totals to give.
-  assert.doesNotMatch(text(lineFor('timing',{...t.timing[1],value:null,indices:[]},false,true)),/won/)
+  assert.equal(other,'12:00–16:00 UTC entries · '+t.timing[3].indices.length+' trades Small sample')
+  assert.doesNotMatch(other,/lose most|04:00/)
+  assert.doesNotMatch(text(lineFor('costs',t.costs[1],false,true)),/cost most/)
+  // A bucket with no trades says so plainly.
+  assert.match(text(lineFor('timing',{...t.timing[1],value:null,indices:[]},false,true)),/^No trades opened/)
+})
+
+test('a held finger or pointer shows the bucket under it with its trade count',async()=>{
+  const {valueLabel}=await import('../app/trade-review.js')
+  const g={value:219.38,indices:Array.from({length:21},(_,i)=>i)}
+  assert.equal(valueLabel(g,false).replace(/<[^>]+>/g,''),'+219.38')
+  assert.equal(valueLabel(g,true).replace(/<[^>]+>/g,''),'+219.38 · 21 trades')
+  assert.equal(valueLabel({value:null,indices:[]},true),'')
+})
+
+test('the merged tile of small trades is never drawn picked: it is not one trade',async()=>{
+  const {litTile}=await import('../app/journal-layout.js')
+  assert.equal(litTile({at:-1},-1,-1),false)
+  assert.equal(litTile({at:-1},-1,undefined),false)
+  assert.equal(litTile({at:2},2,-1),true)
+  assert.equal(litTile({at:2},-1,2),true)
+  assert.equal(litTile({at:3},-1,-1),false)
+  for(const file of ['journal-scene.js','journal-flat.js']){
+    const src=readFileSync(new URL('../app/'+file,import.meta.url),'utf8')
+    assert.match(src,/litTile\(/,file+' asks litTile')
+    assert.doesNotMatch(src,/tile\.at===state\.pinned|t\.at===state\.pinned/,file+' never compares a tile with the pin itself')
+  }
+})
+
+test('gains and losses meet break-even on one front edge: both faces sit on the same plane',async()=>{
+  const {FOOT,FRONT}=await import('../app/journal-layout.js')
+  assert.ok(FOOT<FRONT&&FRONT-FOOT<=.06)
+  const scene=readFileSync(new URL('../app/journal-scene.js',import.meta.url),'utf8')
+  assert.equal((scene.match(/z:FOOT\b/g)||[]).length,2,'the gain and the loss blocks both put their face on FOOT')
+})
+
+test('in the hand the largest trades are still named, even when the chip is wider than its tile',async()=>{
+  const {wire}=await import('../app/journal-flat.js')
+  const added=[],node=()=>({})
+  const targets={pin:node(),tag:node(),names:[],values:[],totals:[],worst:[node(),node()],zero:node()}
+  const size=measure({up:1,down:1},slim,4)
+  const t=tray({up:[10],upAt:[0],down:[-60,-40,-30,-20,-10],downAt:[1,2,3,4,5]},slim,size)
+  const s={bars:[],n:0,selected:0,tray:t,pinned:-1,hovered:null,grow:1,pit:size.pit,size,unit:20,px:20,data:{values:[-150]},known:()=>true}
+  wire({add:(n,spec)=>{added.push([n,spec]);return {...spec,w:44,h:17}}},targets,()=>s)
+  const first=t.tiles.filter(x=>x.row===-1)[0]
+  assert.ok((first.x1-first.x0)*20<44+10,'the tile is narrower than its chip')
+  const out=[0,0,0]
+  assert.equal(added.find(([m])=>m===targets.worst[0])[1].at(out),true)
+  close(out[0],(first.x0+first.x1)/2)
+})
+
+test('opened in 3D every window stands its own trades on a wall behind it, one bar per trade at the resting scale, largest at the back',async()=>{
+  const {field,MOST,wallBox,BACK,level:levelOf}=await import('../app/journal-layout.js')
+  const {splitOf}=await import('../app/trade-review.js')
+  const data=exampleWithCharges(),r=analyze('journal',data),t=tradeReview(r.rows)
+  for(const lens of ['timing','size','costs']){
+    const groups=t[lens],{splits,sorted,level:lv}=splitOf(lens,groups,r.rows)
+    assert.deepEqual(lv,levelOf(groups.map(g=>g.value),splits))
+    for(const form of [wide,slim]){
+      const size=measure(lv,form,6,.3,.05,.05),rest=measure({up:lv.up,down:lv.down},form,6,.3,.05,.05)
+      // The wall never changes the resting scale: opening only moves the camera.
+      close(size.scale,rest.scale)
+      const f=field(splits,form,size),lanes=slots(groups.length,form)
+      groups.forEach((g,i)=>{
+        assert.equal(sorted[i].length,g.indices.length)
+        const won=f.bars.filter(b=>b.i===i&&b.row===1),lost=f.bars.filter(b=>b.i===i&&b.row===-1)
+        assert.equal(won.length+lost.length,Math.min(MOST,splits[i].up.length)+Math.min(MOST,splits[i].down.length))
+        for(const b of [...won,...lost]){
+          close(b.h,Math.abs(b.v)>=.005?Math.max(Math.abs(b.v)*size.scale,size.least):0)
+          assert.ok(b.z-b.d/2>=f.back-1e-9&&b.z+b.d/2<=BACK+1e-9,'on the wall top')
+        }
+        for(const row of [won,lost])for(let k=1;k<row.length;k++){
+          assert.ok(row[k].z>row[k-1].z)
+          assert.ok(Math.abs(row[k].v)<=Math.abs(row[k-1].v)+1e-12)
+        }
+        for(const b of won)assert.ok(b.x+b.w/2<lanes[i].x&&b.x-b.w/2>lanes[i].x0)
+        for(const b of lost)assert.ok(b.x-b.w/2>lanes[i].x&&b.x+b.w/2<lanes[i].x1)
+      })
+      // The wall's top clears the tallest gain by its label room, and the
+      // opened camera box holds the whole wall and its tallest trade.
+      close(size.shelf,size.high+size.room)
+      const box=wallBox(form,size,f)
+      assert.ok(box[0][2]<=f.back&&box[1][1]>=size.shelf+Math.max(...f.bars.map(b=>b.h)))
+    }
+  }
+})
+
+test('the depth is named at the wall\'s left end, apart from the value scale: largest at the back, smallest in front',async()=>{
+  const {ends}=await import('../app/journal-layout.js')
+  assert.deepEqual(ends(22),[{k:0,text:'largest'},{k:21,text:'smallest'}])
+  assert.deepEqual(ends(1),[{k:0,text:'largest'}])
+  const {wire}=await import('../app/journal-flat.js')
+  const {side,field}=await import('../app/journal-layout.js')
+  const added=[],node=()=>({}),targets={pin:node(),tag:node(),names:[],values:[],totals:[],worst:[],ranks:[node(),node()],levels:[]}
+  const size=measure({up:50,down:30,most:50},wide,6),f=field([{up:[50,20],upAt:[0,2],down:[-30],downAt:[1]}],wide,size)
+  const s={bars:[],n:0,selected:0,field:f,ends:ends(f.deep),form:wide,size,open:1,data:{values:[40]},known:()=>true}
+  wire({add:(n,spec)=>{added.push([n,spec]);return spec}},targets,()=>s)
+  const spec=added.find(([m])=>m===targets.ranks[0])[1],out=[0,0,0]
+  assert.equal(spec.at(out),true)
+  assert.ok(out[0]<=-side(wide)+.1,'at the left end')
+  assert.equal(spec.side,'left')
+  close(out[2],f.zOf(0))
+  // At rest the wall is down: no depth name.
+  s.open=0
+  assert.equal(spec.at(out),false)
+})
+
+test('opened in 3D break-even is not named on the face, where a turned bar would stand over it',async()=>{
+  const {wire}=await import('../app/journal-flat.js')
+  const added=[],node=()=>({}),targets={pin:node(),tag:node(),names:[],values:[],totals:[],worst:[],zero:node()}
+  const size=measure({up:220,down:80},wide,6,.3,.12,.05)
+  const s={bars:[],n:0,selected:1,form:wide,size,unit:90,px:90,open:0,data:{values:[-8.66,-78.94,216,219,180,80]},known:()=>true}
+  wire({add:(n,spec)=>{const item={...spec,w:80,h:20};added.push([n,item]);return item}},targets,()=>s)
+  const spec=added.find(([m])=>m===targets.zero)[1],out=[0,0,0]
+  assert.equal(spec.at(out),true)
+  close(out[1],-10/90)
+  s.open=1
+  assert.equal(spec.at(out),false)
+})
+
+test('opened in 3D the model fits under the headline on a desk as in the hand, and no label goes behind it',async()=>{
+  const {claims}=await import('../app/journal-flat.js')
+  const rect=(x,y,w,h)=>({getBoundingClientRect:()=>({left:x,top:y,width:w,height:h})})
+  const host=rect(0,0,1440,930),readout={getBoundingClientRect:()=>({left:40,top:150,width:420,height:150})}
+  for(const narrow of [false,true]){
+    const c=claims(host,{readout,bar:null,head:null},narrow,true)
+    assert.ok(c.inset.top>=300+10,'top '+c.inset.top)
+    assert.ok(c.inset.left<=40,'the model is centred, not pushed right')
+    assert.ok(c.keep.some(b=>b&&b.y===150&&b.h===150),'the headline is claimed')
+  }
 })
 
 test('the charges finding names the costliest charge and its trades; the amount is the headline\'s and the bar\'s, not said a third time',async()=>{
@@ -400,28 +564,32 @@ test('the value scale names round levels only, in the same label layer as the va
     assert.deepEqual(marks.filter(m=>m.v>0).map(m=>m.text),['+100','+200'])
     for(const m of marks)close(m.at[1],m.v*size.scale)
   }
-  // On a desk the levels and break-even stand just past the wall's right
-  // end, on their lines, where no bar can stand over them.
-  const {zeroMark}=await import('../app/journal-flat.js')
+  // On a desk the levels end at the plinth's right end, inside it, on their lines.
   const desk=levelMarks(data,size,wide,false)
-  assert.ok(desk.every(m=>m.side==='right'&&m.at[0]>=side(wide)))
-  const zero=zeroMark(data,wide,false)
-  assert.ok(zero.side==='right'&&zero.at[0]>=side(wide)&&zero.at[1]===0)
-  // In the hand a level the first bar would stand in front of is left unnamed.
+  assert.ok(desk.every(m=>m.side==='left'&&m.at[0]<side(wide)))
+  // In the hand a level the first bar would stand in front of is named over
+  // the first slot that stands lower than it, at that slot's left side.
+  const {slots:slotsOf}=await import('../app/journal-layout.js')
   const tall=levelMarks({values:[210,-79,216,219,180,80],level:{up:219,down:79}},measure({up:219,down:79},slim,6),slim,true)
-  assert.equal(tall.length,0)
+  assert.deepEqual(tall.map(m=>m.text),['+100','+200'])
+  const open=slotsOf(6,slim)[1]
+  for(const m of tall){assert.equal(m.side,'right');assert.ok(m.at[0]>=open.x0&&m.at[0]<open.x,'over the open slot, from its left side')}
+  // Every slot stands taller than the level: it is left unnamed.
+  assert.equal(levelMarks({values:[210,215,216,219,212,214],level:{up:219,down:0}},measure({up:219,down:0},slim,6),slim,true).length,0)
   // No level is named above the tallest gain's own height.
   assert.ok(desk.every(m=>m.v*size.scale<=size.high+1e-9))
 })
 
-test('every level line runs across the whole wall, so losing buckets read against the same scale',async()=>{
+test('on a desk a level line starts at the first bar that reaches it, so no line runs behind the headline',async()=>{
   const {ruleSpans}=await import('../app/journal-flat.js')
   const {side}=await import('../app/journal-layout.js')
   const data={values:[-8,-79,216,219,180,80],level:{up:219,down:79}},size=measure(data.level,wide,6),list=slots(6,wide)
   const desk=ruleSpans(data,size,wide)
   assert.deepEqual(desk.map(r=>Math.round(r.y/size.scale)),[100,200])
-  for(const form of [wide,slim])for(const r of ruleSpans(data,measure(data.level,form,6),form)){close(r.x0,-side(form));close(r.x1,side(form))}
-  assert.equal(list.length,6)
+  // Both levels are first reached by 08-12, the third slot: the lines start just before it.
+  for(const r of desk){assert.ok(r.x0<list[2].x-list[2].w/2&&r.x0>list[1].x+list[1].w/2);close(r.x1,side(wide))}
+  // In the hand the levels are named at the left end, so their lines run the full width.
+  for(const r of ruleSpans(data,measure(data.level,slim,6),slim))close(r.x0,-side(slim))
 })
 
 test('small fixes: one position is singular, a zero drawdown is not red, the example says it is an example',()=>{
@@ -466,109 +634,4 @@ test('the selected bucket keeps its value on the model',async()=>{
   const out=[0,0,0]
   const value=added.find(([n])=>n===targets.values[0])[1]
   assert.equal(value.at(out),true,'the selected bar shows its own number')
-})
-
-test('every window stands its own trades on the wall top, one bar per trade at its true size, largest at the back',async()=>{
-  const {splitOf}=await import('../app/trade-review.js')
-  const data=exampleWithCharges(),r=analyze('journal',data),t=tradeReview(r.rows)
-  for(const lens of ['timing','size','costs']){
-    const groups=t[lens],{splits,sorted}=splitOf(lens,groups,r.rows)
-    const values=groups.map(g=>g.value),lv=level(values,splits)
-    for(const form of [wide,slim]){
-      const size=measure(lv,form,6,.3,.05,.05),f=field(splits,form,size)
-      const lanes=slots(groups.length,form)
-      groups.forEach((g,i)=>{
-        assert.equal(sorted[i].length,g.indices.length)
-        const won=f.bars.filter(b=>b.i===i&&b.row===1),lost=f.bars.filter(b=>b.i===i&&b.row===-1)
-        // Every trade of the window is drawn, on the side its sign puts it.
-        assert.equal(won.length+lost.length,Math.min(MOST,splits[i].up.length)+Math.min(MOST,splits[i].down.length))
-        if(splits[i].up.length<=MOST)close(won.reduce((a,b)=>a+b.v,0),g.positive,1e-6)
-        if(splits[i].down.length<=MOST)close(lost.reduce((a,b)=>a+b.v,0),g.negative,1e-6)
-        for(const b of [...won,...lost]){
-          // Height is the trade's own amount on the front's scale.
-          close(b.h,Math.abs(b.v)>=.005?Math.max(Math.abs(b.v)*size.scale,size.least):0)
-          assert.ok(b.z-b.d/2>=f.back-1e-9&&b.z+b.d/2<=BACK+1e-9,'on the wall top')
-        }
-        for(const row of [won,lost])for(let k=1;k<row.length;k++){
-          // Largest at the back: the next trade forward is never larger.
-          assert.ok(row[k].z>row[k-1].z)
-          assert.ok(Math.abs(row[k].v)<=Math.abs(row[k-1].v)+1e-12)
-        }
-        // Won stands left of the window's centre, lost right of it, both inside its slot.
-        for(const b of won)assert.ok(b.x+b.w/2<lanes[i].x&&b.x-b.w/2>lanes[i].x0)
-        for(const b of lost)assert.ok(b.x-b.w/2>lanes[i].x&&b.x+b.w/2<lanes[i].x1)
-      })
-      // The wall is as deep as the longest row, no more.
-      const deep=Math.max(...splits.map(s=>Math.min(MOST,Math.max(s.up.length,s.down.length))))
-      assert.equal(f.deep,deep)
-      // The tallest trade on the wall is the largest of the lens, on the same scale.
-      close(Math.max(...f.bars.map(b=>b.h)),Math.max(lv.most*size.scale,size.least))
-    }
-  }
-})
-
-test('a row longer than the wall shows its largest trades and says how many it holds',()=>{
-  const up=Array.from({length:40},(_,i)=>40-i),split={up,upAt:up.map((_,i)=>i),down:[-3],downAt:[40]}
-  const size=measure({up:1,down:1,most:40},wide,6),f=field([split],wide,size)
-  assert.equal(f.bars.filter(b=>b.row===1).length,MOST)
-  assert.deepEqual(f.counts[0],{up:40,down:1})
-  assert.equal(Math.min(...f.bars.filter(b=>b.row===1).map(b=>b.v)),40-MOST+1)
-})
-
-test('a ray picks the trade it meets first, and nothing between the bars',()=>{
-  const split={up:[50,20],upAt:[0,2],down:[-30],downAt:[1]}
-  const size=measure({up:50,down:30,most:50},wide,6),f=field([split,split],wide,size)
-  const b=f.bars.find(x=>x.i===1&&x.row===-1)
-  // Straight down onto its top.
-  assert.equal(f.bars[fieldAt(f,size,{x:b.x,y:50,z:b.z},{x:0,y:-1,z:0})],b)
-  // From the front, level with the bars: the front one wins over the one behind it.
-  const won=f.bars.filter(x=>x.i===0&&x.row===1),front=won.reduce((a,c)=>c.z>a.z?c:a)
-  const y=size.shelf+front.h/2
-  assert.equal(f.bars[fieldAt(f,size,{x:front.x,y,z:20},{x:0,y:0,z:-1})],front)
-  // Between the two rows of a window: nothing.
-  const lane=slots(2,wide)[0]
-  assert.equal(fieldAt(f,size,{x:lane.x,y:50,z:front.z},{x:0,y:-1,z:0}),-1)
-})
-
-test('at rest every front bar keeps its order on screen: perspective never makes a smaller value look larger',async()=>{
-  const {REST,side}=await import('../app/journal-layout.js')
-  const values=[-8.66,-78.94,216.66,219.38,180.87,80.13]
-  for(const form of [wide,slim]){
-    const size=measure({up:219.38,down:78.94,most:144},form,6),lanes=slots(6,form),e=REST(form)
-    // A pinhole on the model's axis at the rest elevation, with the stage's 17 degree
-    // lens, no farther than it must be to fit the plinth's width on a wide screen.
-    const dist=side(form)/(Math.tan(8.5*Math.PI/180)*(form.narrow?.6:1.6)),cy=Math.sin(e)*dist,cz=Math.cos(e)*dist
-    const screen=(x,y,z)=>{const dy=y-cy,dz=z-cz,depth=-(dy*Math.sin(e)+dz*Math.cos(e)),up=dy*Math.cos(e)-dz*Math.sin(e);return [x/depth,up/depth]}
-    // A gain's face is at FACE, a loss's at the well's front.
-    const span=(v,x)=>{const h=tall(v,size),z=v>0?.39:.5,[,a]=screen(x,0,z),[,b]=screen(x,h,z);return Math.abs(b-a)}
-    const spans=values.map((v,i)=>span(v,lanes[i].x))
-    for(let i=0;i<6;i++)for(let j=0;j<6;j++)if(Math.abs(values[i])>Math.abs(values[j]))assert.ok(spans[i]>spans[j],form.length+': '+values[i]+' vs '+values[j])
-    // The lens magnifies what stands above break-even a little against what hangs below it:
-    // any two buckets whose amounts differ by 8% or more keep their order, gain against loss included.
-    for(const a of [20,60,140,219])for(const sign of [1,-1]){const b=-sign*a*1.08;assert.ok(span(b,lanes[0].x)>span(sign*a,lanes[5].x),form.length+': '+b+' vs '+sign*a)}
-    assert.ok(e>=.2&&e<=.5,'the rest pose looks down onto the wall top')
-  }
-})
-
-test('the depth ticks name trade ranks from the back of the wall',async()=>{
-  const {ranks}=await import('../app/journal-layout.js')
-  assert.deepEqual(ranks(22).map(r=>[r.k,r.text]),[[0,'largest'],[4,'5th'],[9,'10th'],[14,'15th'],[19,'20th']])
-  assert.deepEqual(ranks(3).map(r=>r.text),['largest'])
-  assert.deepEqual(ranks(7).map(r=>r.text),['largest','5th'])
-})
-
-test('opened in 3D the model still fits under the headline, and no label goes behind it',async()=>{
-  const {claims}=await import('../app/journal-flat.js')
-  const rect=(x,y,w,h)=>({getBoundingClientRect:()=>({left:x,top:y,width:w,height:h})})
-  const host=rect(0,0,1440,930),readout={getBoundingClientRect:()=>({left:40,top:150,width:420,height:150})}
-  for(const narrow of [false,true]){
-    const c=claims(host,{readout,bar:null,head:null},narrow,true)
-    // In the hand under the headline; on a desk beside it.
-    if(narrow)assert.ok(c.inset.top>=300+10,'top '+c.inset.top)
-    else assert.ok(c.inset.left>=460+10,'left '+c.inset.left)
-    assert.ok(c.keep.some(b=>b&&b.y===150&&b.h===150),'the headline is claimed')
-  }
-  // Without a headline on screen the opened model keeps its own margin.
-  assert.equal(claims(host,{readout:rect(0,0,0,0)},true,true).inset.top,118)
-  assert.equal(claims(host,{readout:rect(0,0,0,0)},false,true).inset.left,40)
 })

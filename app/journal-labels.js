@@ -4,7 +4,7 @@
 // before it, leave the stage or cross a claimed box (the headline, the bar) is
 // hidden instead: earlier labels win.
 //
-// add(node,{at(out)->bool, side:'above'|'below'|'right'|'left'|'centre', gap, space, alt:{at, side, gap}, last:{at, side, gap} or a list of them, lead()->bool})
+// add(node,{at(out)->bool, side:'above'|'below'|'right'|'left'|'centre', gap, space, alt:{at, side}, lead()->bool})
 // space is the clear px a label keeps from any placed before it (3 by default).
 // at writes a model point into out ([x,y,z]) or returns false to hide; a
 // label whose lead() is true is placed before every other.
@@ -41,9 +41,8 @@ export function labelLayer(){
         return out||kept.some(b=>x<b.x+b.w+s&&x+w+s>b.x&&y<b.y+b.h+2&&y+h+2>b.y)?null:{x,y,w,h}
       }
       const put=item=>{
-        // A label with other places (alt, then last) tries them in order before it gives up.
-        let box=fit(item,item.at,item.side)
-        for(const alt of [item.alt??[],item.last??[]].flat()){if(box)break;box=fit(item,alt.at,alt.side,alt.gap??item.gap)}
+        // A label with a second place (alt) tries it before it gives up.
+        const box=fit(item,item.at,item.side)||(item.alt?fit(item,item.alt.at,item.alt.side,item.alt.gap??item.gap):null)
         if(!box){hide(item);return}
         kept.push(box)
         const {x,y}=box,rx=Math.round(x),ry=Math.round(y)
