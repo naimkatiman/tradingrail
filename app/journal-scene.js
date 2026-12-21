@@ -333,7 +333,7 @@ function model(host,targets,handlers){
       // Opened, the camera climbs and turns a little: it looks down the rows, so
       // every trade's top stands clear of the one in front and the ranks read.
       explore:{frame:host.parentElement,dock:bar,text:'3D trades',label:'Turn the trades behind every window in 3D',
-        pose:({width})=>width<700?{azimuth:.22,elevation:.42,zoom:.9}:{azimuth:.3,elevation:.36,zoom:.94}},
+        pose:({width})=>width<700?{azimuth:.22,elevation:.5,zoom:.9}:{azimuth:.3,elevation:.5,zoom:.94}},
       drawn(){if(state.data){scaled();layer.place(stage.project,stage.width,stage.height)}},
       lost(){fallback()},
       restored(){if(flat)revive()}
