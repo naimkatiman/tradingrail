@@ -138,6 +138,9 @@ test('a far row recedes toward the ground without losing what its hue says',()=>
     // At most 40% of the way by default, and t beyond 1 holds there.
     assert.deepEqual(recede(rgb,2,ground),recede(rgb,1,ground))
   }
+  // Only those inks: a near-grey one turns toward the blue-leaning ground.
+  assert.equal(top(colour('#969896')),1)
+  assert.equal(top(recede(colour('#969896'),1,ground)),2)
   // most sets the share.
   const g=recede([0,0,0],1,[255,255,255],.5)
   assert.ok(g.every(v=>v>120&&v<200))
