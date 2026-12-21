@@ -53,6 +53,77 @@ test('the spread track is green while the history still makes money and red past
   assert.equal(evenZone({axis:'spread',band:null,columns:[0,20]},0,20),null)
 })
 
+// The ridges that stand one behind another in depth: one per sampled spread,
+// each the running result after costs that lib/ replays at that spread.
+test('every ridge in depth is the running result lib/ computes at its sampled spread',async()=>{
+  const {depthRows}=await import('../app/signals-even.js')
+  const even=breakEven(data.market,data.signals,defaults)
+  const rows=depthRows(even)
+  assert.equal(rows.axis,'spread')
+  assert.deepEqual(rows.rows.map(r=>r.cost),even.columns)
+  for(const row of rows.rows){
+    const s=summary(verifySignals(data.signals,data.market,{...defaults,spread:row.cost}))
+    // Every drawn point is lib/'s running net at that exit, and the last is its total.
+    assert.equal(row.y.length,s.n+1)
+    assert.equal(row.y[0],0)
+    s.series.forEach((p,k)=>{assert.equal(row.y[k+1],p.net);assert.equal(row.x[k+1],(k+1)/s.n)})
+    assert.equal(row.final,s.net)
+    // A ridge that ends below zero wears the loss colour; one above it the gain colour.
+    assert.equal(row.tone,s.net>0?'gain':s.net<0?'loss':'flat')
+  }
+  // The colour changes where the words say the history stops making money.
+  const [a,b]=even.band.split(/[–\s]/).map(Number)
+  assert.equal(rows.rows.find(r=>r.cost===a).tone,'gain')
+  assert.equal(rows.rows.find(r=>r.cost===b).tone,'loss')
+  // The band the depth axis marks is the band the words state, its ends sampled steps.
+  assert.deepEqual(rows.band,[a,b])
+  assert.equal(rows.words,even.band)
+  // The scale covers every ridge.
+  assert.equal(rows.lo,Math.min(0,...rows.rows.flatMap(r=>Array.from(r.y))))
+  assert.equal(rows.hi,Math.max(0,...rows.rows.flatMap(r=>Array.from(r.y))))
+})
+
+test('the value scale holds every ridge in depth as well as the chosen one',async()=>{
+  const {depthRows}=await import('../app/signals-even.js')
+  const {signalModel}=await import('../app/signals-shape.js')
+  const {chartData}=await import('../app/charts.js')
+  const ctx={data,view:'signals',chart:'result',controls:{costs:defaults,rule:'import',fraction:.3,riskPct:1}}
+  const r=analyze('signals',data,ctx.controls)
+  const points=chartData(ctx,r).points
+  const rows=depthRows(breakEven(data.market,r.inputs,defaults))
+  const alone=signalModel(points),both=signalModel(points,false,rows)
+  assert.equal(alone.depth,null)
+  assert.equal(both.depth,rows)
+  assert.ok(both.bottom<=rows.lo&&both.top>=rows.hi)
+  assert.ok(both.bottom<alone.bottom)
+  // The levels stay round and include zero.
+  assert.equal(Math.round(both.bottom/both.step)*both.step,both.bottom)
+  // The drawdown chart has no ridges in depth.
+  assert.equal(signalModel(points,true,rows).depth,null)
+})
+
+test('a long history thins each ridge without moving its ends, its peak, its trough or a zero crossing',async()=>{
+  const {thinRidge}=await import('../app/signals-even.js')
+  const n=5000,y=new Float64Array(n+1)
+  for(let k=1;k<=n;k++)y[k]=Math.sin(k/97)*40+Math.cos(k/13)*7-k/400
+  const {x,y:kept}=thinRidge(y,600)
+  assert.ok(kept.length<=1202)
+  assert.equal(kept[0],y[0]);assert.equal(kept.at(-1),y[n]);assert.equal(x.at(-1),1)
+  assert.equal(Math.max(...kept),Math.max(...y))
+  assert.equal(Math.min(...kept),Math.min(...y))
+  for(let k=1;k<x.length;k++)assert.ok(x[k]>x[k-1])
+  // Every kept point is a real exit at its own place.
+  for(let k=0;k<x.length;k++)assert.equal(kept[k],y[Math.round(x[k]*n)])
+  // Each sign the full ridge takes between two kept points shows at one of them or between them in the run.
+  const sign=v=>Math.sign(v)
+  const full=new Set(Array.from(y,sign)),thin=new Set(Array.from(kept,sign))
+  for(const s of full)assert.ok(thin.has(s))
+  // A short history is drawn point for point.
+  const short=thinRidge(Float64Array.from([0,1,-2,3]),600)
+  assert.deepEqual(Array.from(short.y),[0,1,-2,3])
+  assert.deepEqual(Array.from(short.x),[0,1/3,2/3,1])
+})
+
 // Evidence: the notch sat at 11.5 bps beside 'Breaks even at 11–12 bps', and at 20 bps beside 'Still profitable at 20 bps'.
 test('the notch on the spread track marks the band the words state, and nothing when no sample breaks even',async()=>{
   const {evenZone}=await import('../app/signals-even.js')

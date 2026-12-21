@@ -1,6 +1,7 @@
 import { signalScene } from './signals-scene.js'
 import { signalModel, exitAt, exitMoney, heldReading } from './signals-shape.js'
 import { states } from './proof-view.js'
+import { breakEven, depthRows } from './signals-even.js'
 import { multiple, day, time } from './ui.js'
 
 // SignalProof stage controller. The model, its labels and its selection
@@ -269,7 +270,11 @@ const handlers={
     dock()
   },
   // Another view took the renderer: forget this stand so a return builds a new one.
-  gone:()=>gone()
+  gone:()=>gone(),
+  // The bar the 3D button docks in, and the button itself once the kit made it
+  // (null when the stand went flat): a render brings a new bar, and the button moves into it.
+  bar:()=>live?.now.board.querySelector('.sp-bar')||null,
+  explored(button){if(live)live.explore=button}
 }
 
 // What the headline covers, for the tag: its words, and the comparison when
@@ -302,7 +307,9 @@ function escape(event){
   open.querySelector('summary').focus({preventScroll:true})
 }
 
-export function signalStage(node,data,openRow,lite,selection){
+// costs: {market, signals, costs}, the replay behind the ridges in depth: the
+// same sweep the handle's break-even words come from (signals-even.js).
+export function signalStage(node,data,openRow,lite,selection,costs=null){
   const board=node.closest('.sp-stage')
   if(!board)return
   let world=node.parentElement
@@ -311,7 +318,10 @@ export function signalStage(node,data,openRow,lite,selection){
     else gone()
   }
   const points=data.points,draw=data.lines.length===1
-  const model=signalModel(points,draw)
+  const sweep=!draw&&costs&&points.length>1?breakEven(costs.market,costs.signals,costs.costs):null
+  const model=signalModel(points,draw,depthRows(sweep))
+  // Where the chosen cost stands among the sampled steps.
+  if(model.depth)model.chosen=costs.costs[model.depth.axis]
   if(!live){
     const targets=labels(world)
     live={world,lite,targets,now:{points,model,board,openRow,selection,selected:0,band:null},scene:null}
@@ -342,6 +352,9 @@ export function signalStage(node,data,openRow,lite,selection){
     live.narrow.onchange=()=>{if(live)dock()}
   }
   dock()
+  // The 3D button is the bar's last control; a render replaced the bar it sat in.
+  const bar=board.querySelector('.sp-bar')
+  if(live.explore&&bar&&live.explore.parentElement!==bar)carry(live.explore,bar)
   // A new run (another file, the other chart) starts without a group lit.
   if(fresh)live.focus=null
   marks()

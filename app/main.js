@@ -147,7 +147,7 @@ function refreshChart(r=current) {
     const i=r.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,r,i)
   }
-  if(ctx.view==='signals')return signalStage(node,chartData(ctx,r),openRow,ctx.lite,exitSelection)
+  if(ctx.view==='signals')return signalStage(node,chartData(ctx,r),openRow,ctx.lite,exitSelection,{market:ctx.data.market,signals:r.inputs,costs:ctx.controls.costs})
   plot(node,chartData(shown(),r),['lab','signals'].includes(ctx.view)?openRow:null,!shown().lite&&ctx.chart==='3d',exitSelection)
 }
 // The lab owns the one 3D stage of its screen, so its result panel and dial use their flat forms.

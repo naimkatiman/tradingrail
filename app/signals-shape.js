@@ -30,7 +30,10 @@ export function dateTicks(t,n,most=4){
 //
 // points: chartData().points, index 0 the origin, then one per scored exit.
 // draw: the drawdown chart, where the ridge is the decline below the peak.
-export function signalModel(points,draw=false){
+// depth: the ridges at every sampled spread (signals-even.js depthRows), or
+// null. The value scale then holds them too; the drawdown chart has none.
+export function signalModel(points,draw=false,depth=null){
+  if(draw)depth=null
   const n=Math.max(0,points.length-1)
   const net=new Float64Array(n+1),gross=new Float64Array(n+1),fees=new Float64Array(n+1),trade=new Float64Array(n),tradeGross=new Float64Array(n)
   const stop=new Float64Array(n),target=new Float64Array(n),kind=new Array(n),t=new Float64Array(n+1)
@@ -65,14 +68,16 @@ export function signalModel(points,draw=false){
     run=v<0?run+1:0
     streak[i]=Math.max(streak[k],run)
   }
-  const marks=n?levels(lo,hi,5):[0]
+  if(depth&&n){lo=Math.min(lo,depth.lo);hi=Math.max(hi,depth.hi)}
+  // Ridges either side of zero: finer levels, so the scale ends close to the data on both sides.
+  const marks=n?levels(lo,hi,depth?7:5):[0]
   const step=marks.length>1?marks[1]-marks[0]:1
   // The scale runs to the next round level past the data, so the top label
   // sits on the model and the highest point can be read against it.
   const top=hi>0?Math.ceil(hi/step-1e-9)*step:0,bottom=lo<0?Math.floor(lo/step+1e-9)*step:0
   laneLo=Math.min(laneLo,-1);laneHi=Math.max(laneHi,1)
   const kinds=exitKinds(trade,kind,tradeGross)
-  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,lo,hi,top,bottom,step,laneLo,laneHi,wins,losses,spread,charges,spreadAt,chargesAt,streak}
+  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,depth:n?depth:null,lo,hi,top,bottom,step,laneLo,laneHi,wins,losses,spread,charges,spreadAt,chargesAt,streak}
 }
 
 // Where the run stood at exit i, split the way the cost layer is drawn: the
