@@ -4,7 +4,7 @@ import { example } from '../lib/examples.js'
 import { begin,advance } from '../lib/practice.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults,settings,verifySignals,result,halfSpread } from '../lib/proof.js'
-import { deskModel,opening,outcomes,resultAxis,stripAt,stripBars,stripTicks,stripNames,floorSummary } from '../app/replay-model.js'
+import { deskModel,opening,outcomes,resultAxis,stripAt,stripBars,stripNames,floorSummary } from '../app/replay-model.js'
 import { multiple } from '../app/ui.js'
 import { stripHeight } from '../app/replay-flat.js'
 
@@ -89,7 +89,6 @@ test('the strip under the chart draws each row as a bar from zero to its own res
     const row=rows[bar.i]
     assert.ok(Math.abs(Math.min(bar.a,bar.b)-Math.min(y(0),y(row.net)))<1e-9&&Math.abs(Math.max(bar.a,bar.b)-Math.max(y(0),y(row.net)))<1e-9,'bar '+bar.i)
     assert.equal(bar.tone,row.net<0?'loss':'gain')
-    assert.equal(bar.open,Boolean(row.open))
   }
   // Screen y grows downward: a gain ends above the zero line, a loss below it.
   assert.ok(bars.some(bar=>rows[bar.i].net>0)&&bars.some(bar=>rows[bar.i].net<0),'the example has both')
@@ -98,9 +97,8 @@ test('the strip under the chart draws each row as a bar from zero to its own res
     if(net>0)assert.ok(Math.max(bar.a,bar.b)<=y(0)+1e-9&&Math.min(bar.a,bar.b)<y(0),'gain '+bar.i+' rises')
     if(net<0)assert.ok(Math.min(bar.a,bar.b)>=y(0)-1e-9&&Math.max(bar.a,bar.b)>y(0),'loss '+bar.i+' hangs')
   }
-  const ticks=stripTicks(axis,top,height)
-  assert.deepEqual(ticks.map(t=>[t.r,t.y]),axis.ticks.map(t=>[t.r,y(t.r)]))
-  assert.ok(ticks[2].y<ticks[1].y&&ticks[1].y<ticks[0].y,'the target is the top tick, the stop the bottom one')
+  const ticks=axis.ticks.map(t=>y(t.r))
+  assert.ok(ticks[2]<ticks[1]&&ticks[1]<ticks[0],'the target is the top tick, the stop the bottom one')
   // Named in words: the stop's -1R and the target; zero is the dark line between.
   assert.deepEqual(stripNames(axis).map(t=>multiple(t.r)),['-1.00R','+1.50R'])
 })

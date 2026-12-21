@@ -171,7 +171,7 @@ export const stripAt=(axis,v,H)=>(axis.hi-v)/(axis.hi-axis.lo)*H
 // candle. a and b are screen y.
 export function stripBars(rows,axis,top,height){
   const y=v=>top+stripAt(axis,v,height),zero=y(0)
-  return rows.filter(row=>Number.isFinite(row?.net)).map(row=>({i:row.i,a:zero,b:y(row.net),tone:row.net<0?'loss':'gain',open:Boolean(row.open)}))
+  return rows.filter(row=>Number.isFinite(row?.net)).map(row=>({i:row.i,a:zero,b:y(row.net),tone:row.net<0?'loss':'gain'}))
 }
 // The strip in words, for a screen reader, counted from the same rows.
 // Empty when nothing is scored. Each close is counted once: a row still open
@@ -186,7 +186,6 @@ export function floorSummary(rows,title){
   return title+', at '+scored.length+' revealed close'+(scored.length===1?'':'s')+': '+parts.join(', ')+
     (ended.length?', after costs. Best '+multiple(Math.max(...nets))+', worst '+multiple(Math.min(...nets))+'.':'.')
 }
-export const stripTicks=(axis,top,height)=>axis.ticks.map(t=>({r:t.r,y:top+stripAt(axis,t.r,height)}))
 // The ticks named in words: the stop's -1R and the target. Zero is the
 // strip's dark line between them.
 export const stripNames=axis=>axis.ticks.filter(t=>t.r!==0)
