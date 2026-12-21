@@ -75,7 +75,7 @@ export function replay(ctx,r,narrow=false) {
       ${pin('rp-level rp-now','<i></i><b></b><small></small>')}${pin('rp-level rp-entry','<i></i><span>Entry</span><b></b>')}
       ${wasLevels}${pin('rp-level rp-was rp-try rp-try-target')}${pin('rp-level rp-was rp-try rp-try-stop')}${pin('rp-hidden','<b>Hidden</b>')}${pin('rp-exit')}<span class="rp-ring"></span></div>
     ${handle('target','Target',REWARD)}${handle('stop','Stop',STOP)}
-    <p class="rp-say" aria-live="polite"></p>
+    <p class="rp-say" aria-live="polite"></p><p class="rp-say rp-floor-sum"></p>
     <div class="rp-bar" role="group" aria-label="Practice controls">
       <div class="rp-orders" data-rp="orders">${orders}</div>
       <div class="rp-transport">

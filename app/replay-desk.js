@@ -1,5 +1,5 @@
 import { replay, ending } from './desk.js'
-import { deskModel, fromStop, fromTarget, levelLines, levelR, trial, outcomes, depthAxis, STOP, REWARD } from './replay-model.js'
+import { deskModel, fromStop, fromTarget, levelLines, levelR, trial, outcomes, depthAxis, floorSummary, STOP, REWARD } from './replay-model.js'
 import { candleScene } from './candle-scene.js'
 import { readout } from './readout.js'
 import { states } from './proof-view.js'
@@ -33,7 +33,7 @@ export const outcome=t=>t.entry==null?states[t.state]:t.open?'Still open '+multi
 export function mountDesk(el,ctx,first){
   const board=el.querySelector('.rp-stage')
   const q=s=>board.querySelector(s)
-  const host=q('.rp-scene'),say=q('.rp-say')
+  const host=q('.rp-scene'),say=q('.rp-say'),summed=q('.rp-floor-sum')
   const targets={
     ticks:Array.from(board.querySelectorAll('.rp-tick')),times:Array.from(board.querySelectorAll('.rp-time')),
     now:q('.rp-now'),entry:q('.rp-entry'),exit:q('.rp-exit'),wasTarget:q('.rp-was-target'),wasStop:q('.rp-was-stop'),tryTarget:q('.rp-try-target'),tryStop:q('.rp-try-stop'),hidden:q('.rp-hidden'),
@@ -160,6 +160,8 @@ export function mountDesk(el,ctx,first){
     model.floor=outcomes(ctx,r,model)
     model.depth=depthAxis(ctx.practiceReward,model.floor)
     model.floorTitle=model.plan?.dir===-1?'If sold here':'If bought here'
+    const sum=floorSummary(model.floor,model.floorTitle)
+    if(summed.textContent!==sum)summed.textContent=sum
     label()
     const at=current()
     if(at<0)pinned=null

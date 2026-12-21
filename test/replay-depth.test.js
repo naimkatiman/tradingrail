@@ -4,7 +4,7 @@ import { example } from '../lib/examples.js'
 import { begin,advance } from '../lib/practice.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults,settings,verifySignals,result,halfSpread } from '../lib/proof.js'
-import { deskModel,opening,outcomes,depthAxis,depthAt,floorBars,floorTicks } from '../app/replay-model.js'
+import { deskModel,opening,outcomes,depthAxis,depthAt,floorBars,floorTicks,floorSummary } from '../app/replay-model.js'
 
 const data=example()
 const base={data,view:'replay',controls:{costs:defaults},speed:1,practiceStop:30,practiceReward:1.5,page:0}
@@ -91,6 +91,20 @@ test('the flat strip draws each row as a bar from zero to its own result, on the
   // Losses lie above the zero rail (toward the chart), gains below it, as on the 3D floor.
   for(const bar of bars)if(rows[bar.i].net<0)assert.ok(Math.max(bar.a,bar.b)<=y(0)+1e-9)
   assert.deepEqual(floorTicks(axis,top,height).map(t=>[t.r,t.y]),axis.ticks.map(t=>[t.r,y(t.r)]))
+})
+
+test('the floor is summed up in words for a screen reader, from the same rows',()=>{
+  const {practice,sample}=opening(data.market,defaults)
+  const ctx={...base,practice,practiceSample:sample}
+  const r=analyze('replay',data,ctx.controls,practice),m=deskModel(ctx,r,false)
+  const rows=outcomes(ctx,r,m),scored=rows.filter(row=>Number.isFinite(row?.net))
+  const text=floorSummary(rows,'If bought here')
+  const gains=scored.filter(row=>row.net>0).length,losses=scored.filter(row=>row.net<0).length
+  assert.match(text,new RegExp('^If bought here, at '+scored.length+' revealed closes: '))
+  assert.match(text,new RegExp(gains+' ahead'))
+  assert.match(text,new RegExp(losses+' behind'))
+  assert.match(text,/after costs/)
+  assert.equal(floorSummary(rows.map(()=>null),'If bought here'),'')
 })
 
 test('a finished session has no plan and no floor rows',()=>{

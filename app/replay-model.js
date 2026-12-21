@@ -1,7 +1,7 @@
 import { chartData } from './charts.js'
 import { halfSpread, result, settings, verifySignals } from '../lib/proof.js'
 import { begin, advance } from '../lib/practice.js'
-import { time, day } from './ui.js'
+import { time, day, multiple } from './ui.js'
 
 export const STOP={min:5,max:150,step:1},REWARD={min:.5,max:5,step:.1}
 // Candles on the desk unless the reader chooses a window. A phone shows
@@ -172,6 +172,15 @@ export const depthAt=(axis,v,D)=>(v-axis.lo)/(axis.hi-axis.lo)*D
 export function floorBars(rows,axis,top,height){
   const y=v=>top+depthAt(axis,v,height),zero=y(0)
   return rows.filter(row=>Number.isFinite(row?.net)).map(row=>({i:row.i,a:zero,b:y(row.net),tone:row.net<0?'loss':'gain',open:Boolean(row.open)}))
+}
+// The floor in words, for a screen reader: what the 3D floor and the flat
+// strip show, counted from the same rows. Empty when nothing is scored.
+export function floorSummary(rows,title){
+  const scored=rows.filter(row=>Number.isFinite(row?.net))
+  if(!scored.length)return ''
+  const count=test=>scored.filter(test).length,nets=scored.map(row=>row.net)
+  const open=count(row=>row.open),even=count(row=>row.net===0)
+  return title+', at '+scored.length+' revealed closes: '+count(row=>row.net>0)+' ahead, '+count(row=>row.net<0)+' behind'+(even?', '+even+' even':'')+(open?', '+open+' still open':'')+', after costs. Best '+multiple(Math.max(...nets))+', worst '+multiple(Math.min(...nets))+'.'
 }
 export const floorTicks=(axis,top,height)=>axis.ticks.map(t=>({r:t.r,y:top+depthAt(axis,t.r,height)}))
 
