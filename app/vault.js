@@ -314,8 +314,7 @@ export function connectVault(ctx,r) {
     earlier.disabled=index===0
     later.disabled=index===last
     goto.value=String(index+1)
-    write('count',tally(index,points.length))
-    summary.setAttribute('aria-label','Snapshot '+counter(index,points.length)+', details')
+    step(index)
     const rows=sheetRows(points[index],series[index])
     for(const key of ['time','balance','equity','float','share','dd','flow'])write(key,rows[key])
     const e=shown?.e
@@ -332,7 +331,12 @@ export function connectVault(ctx,r) {
     root.classList.toggle('vault-preview',on)
     headline(on?i:index,on)
     // The stepper reads the snapshot the headline reads, so the two never disagree.
-    write('count',tally(on?i:index,points.length))
+    step(on?i:index)
+  }
+  // The stepper's count and its spoken name, always for the same snapshot.
+  function step(i){
+    write('count',tally(i,points.length))
+    summary.setAttribute('aria-label','Snapshot '+counter(i,points.length)+', details')
   }
   // The decline chooser lives in the sheet and is rebuilt in place, so the stage never reloads.
   function list(){
