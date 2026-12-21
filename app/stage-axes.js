@@ -79,7 +79,7 @@ export function axisLayer(host){
         ...order.map(({v})=>({kind:'value',v,top:v===marks.at(-1),node:label(value.format?value.format(v):String(v),v===0?'zero':'')})),
         ...titles,
         ...(along?.ticks||[]).map(t=>({kind:'along',tick:t,node:label(t.text,'')})),
-        ...(depth?.ticks||[]).map(t=>({kind:'depth',tick:t,node:label(t.text,'depth')}))
+        ...(depth?.ticks||[]).map(t=>({kind:'depth',tick:t,node:label(t.text,'')}))
       ]
       layer.replaceChildren(...items.map(item=>item.node))
       for(const item of items){item.w=item.node.offsetWidth;item.h=item.node.offsetHeight;item.shown=null}

@@ -1,4 +1,4 @@
-import { steer, pinch, room } from '../lib/gesture.js'
+import { steer, pinch, exploreRoom } from '../lib/gesture.js'
 import { scrubber } from './scrub.js'
 
 // Explore mode: one labelled button on a stage opens it over the whole page
@@ -105,7 +105,7 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
   const rect=node=>{if(!node?.isConnected)return null;const r=node.getBoundingClientRect();return r.width&&r.height?{x:r.left,y:r.top,w:r.width,h:r.height}:null}
   function clearance(){
     const h=host.getBoundingClientRect()
-    return room({x:h.left,y:h.top,w:h.width,h:h.height},rect(close),rect(row),8)
+    return exploreRoom({x:h.left,y:h.top,w:h.width,h:h.height},rect(close),rect(row),8)
   }
   // Everything outside the frame stops taking focus and pointer while open.
   function seal(on){

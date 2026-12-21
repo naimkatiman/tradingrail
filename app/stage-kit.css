@@ -79,7 +79,7 @@ html body .stage-exploring .stage-host:active { cursor:grabbing }
 .stage-axis { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden }
 .stage-axis span { position:absolute; left:0; top:0; padding:1px 5px; border-radius:6px; background:#ffffffc4; font-size:12px; line-height:16px; font-weight:620; color:#3a4763; white-space:nowrap; font-variant-numeric:tabular-nums; visibility:hidden }
 .stage-axis span.zero { color:var(--ink,#131f38); font-weight:700 }
-/* An axis title names what runs along it; depth ticks label rows going back. */
+/* An axis title names what runs along it. */
 .stage-axis span.title { color:var(--ink,#131f38); font-weight:650 }
 
 /* Quiet labels: text that names data on the object and is not a control. No

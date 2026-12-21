@@ -1,9 +1,39 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 import {thin,beside,titleAt,clearOf} from '../lib/levels.js'
-import {opened,room} from '../lib/gesture.js'
+import {opened,exploreRoom} from '../lib/gesture.js'
 import {luminance,contrast,colour,backing,recede} from '../lib/legible.js'
+import {axisLayer} from '../app/stage-axes.js'
+
+test('every class an axis label carries is styled by the kit sheet',()=>{
+  const css=readFileSync(new URL('../app/stage-kit.css',import.meta.url),'utf8')
+  const made=[]
+  const node=()=>({className:'',textContent:'',style:{},offsetWidth:30,offsetHeight:16,classList:{toggle(){}},setAttribute(){},append(){},replaceChildren(){},remove(){}})
+  globalThis.document={createElement:()=>{const n=node();made.push(n);return n}}
+  try{
+    axisLayer(node()).set({
+      value:{min:-1,max:2,at:v=>[0,v,0],title:'Return'},
+      along:{ticks:[{at:[0,0,0],text:'W1'}],title:'Entry week'},
+      depth:{ticks:[{at:[0,0,1],text:'3 months'}],title:'Holding period'}})
+  }finally{delete globalThis.document}
+  // The first element made is the layer itself; the rest are its labels.
+  const classes=new Set(made.slice(1).map(n=>n.className).filter(Boolean))
+  assert.ok(classes.has('title')&&classes.has('zero'))
+  for(const name of classes)assert.ok(new RegExp('\\.stage-axis span\\.'+name+'\\b').test(css),'span.'+name+' has no rule')
+})
+
+test('the gesture helpers can be imported into any app file without meeting a function of the same name',()=>{
+  const gesture=readFileSync(new URL('../lib/gesture.js',import.meta.url),'utf8')
+  const exported=new Set([...gesture.matchAll(/export function (\w+)/g)].map(m=>m[1]))
+  const dir=new URL('../app/',import.meta.url)
+  const met=[]
+  for(const file of readdirSync(dir).filter(f=>f.endsWith('.js'))){
+    const source=readFileSync(new URL(file,dir),'utf8')
+    for(const m of source.matchAll(/function (\w+)\s*\(/g))if(exported.has(m[1]))met.push(file+': '+m[1])
+  }
+  assert.deepEqual(met,[])
+})
 
 const box=(x,y,w=40,h=16)=>({x,y,w,h})
 
@@ -69,11 +99,11 @@ test('the opened pose is held inside the explore limits, and no pose is the rest
 test('the explore room clears Close at the top and the bottom row',()=>{
   const host={x:0,y:0,w:390,h:844}
   // Close 44 tall at 12, the row 58 tall ending 12 above the bottom.
-  assert.deepEqual(room(host,{x:274,y:12,w:104,h:44},{x:12,y:774,w:366,h:58},8),{top:64,right:8,bottom:78,left:8})
+  assert.deepEqual(exploreRoom(host,{x:274,y:12,w:104,h:44},{x:12,y:774,w:366,h:58},8),{top:64,right:8,bottom:78,left:8})
   // Without Close or a row there is only the gap.
-  assert.deepEqual(room(host,null,null,8),{top:8,right:8,bottom:8,left:8})
+  assert.deepEqual(exploreRoom(host,null,null,8),{top:8,right:8,bottom:8,left:8})
   // A host that does not start at the viewport's corner.
-  assert.deepEqual(room({x:10,y:20,w:300,h:400},{x:200,y:30,w:90,h:44},{x:20,y:340,w:280,h:60},8),{top:62,right:8,bottom:88,left:8})
+  assert.deepEqual(exploreRoom({x:10,y:20,w:300,h:400},{x:200,y:30,w:90,h:44},{x:20,y:340,w:280,h:60},8),{top:62,right:8,bottom:88,left:8})
 })
 
 test('contrast follows WCAG relative luminance',()=>{
