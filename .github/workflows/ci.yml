@@ -31,3 +31,34 @@ jobs:
           else
             echo "No community receipts yet in data/spread-index/"
           fi
+      - name: Spread index leaderboard is current
+        run: node scripts/spread-index.js --check
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cost gate passes on the gold demo
+        id: pass
+        uses: ./
+        with:
+          demo: XAUUSD
+          fail-if-net-lte: '40'
+      - name: Cost gate fails when the bar is too high
+        id: fail
+        continue-on-error: true
+        uses: ./
+        with:
+          demo: BTCUSDT
+          fail-if-net-lte: '45'
+      - name: Check outputs
+        env:
+          PASS_OK: ${{ steps.pass.outputs.passed }}
+          FAIL_OK: ${{ steps.fail.outputs.passed }}
+          FAIL_OUTCOME: ${{ steps.fail.outcome }}
+          NET: ${{ steps.pass.outputs.net }}
+        run: |
+          test "$PASS_OK" = true
+          test "$FAIL_OK" = false
+          test "$FAIL_OUTCOME" = failure
+          node -e 'if (!(Number(process.env.NET) > 40)) process.exit(1)'
