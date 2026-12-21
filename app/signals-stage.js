@@ -1,6 +1,8 @@
 import { signalScene } from './signals-scene.js'
-import { signalModel, exitAt, exitMoney, heldReading } from './signals-shape.js'
+import { signalModel, exitAt, exitMoney } from './signals-shape.js'
+import { holding } from './signals-hold.js'
 import { states } from './proof-view.js'
+import { breakEven, depthRows } from './signals-even.js'
 import { multiple, day, time } from './ui.js'
 
 // SignalProof stage controller. The model, its labels and its selection
@@ -76,41 +78,21 @@ function write(i){
   tag.innerHTML='<span class="sp-tag-what">'+w.what+'</span><span class="sp-tag-value">'+signed(w.v)+(w.state?'<em>'+w.state.toLowerCase()+'</em>':'')+'</span>'+
     (w.money?'<span class="sp-tag-money">'+w.money+'</span>':'')
   tag.setAttribute('aria-label','Open exit '+i+': '+[w.what,w.value,w.money].filter(Boolean).join(', '))
-  if(live.following)follow(i)
+  live.hold.move(i)
 }
 
-// While a finger holds the run on a phone, the headline reads where the run
-// stood at that exit: the result after costs, which exit, how many trades
-// that covers, and the same terms as the whole history (the worst losing
-// streak so far on the drawdown chart). The comparison beside it is whole
-// history, so it steps aside (signals-stage.css .sp-following). All of it
-// returns to the whole history on release.
-function follow(i){
-  const {board,model}=live.now,result=board.querySelector('.sp-result')
-  if(!result||!model.n)return
-  if(!live.saved||live.saved.node!==result)live.saved={node:result,html:result.innerHTML,tone:result.className,scope:result.querySelector('.sp-scope')?.textContent||''}
-  const w=words(i)
-  followInto(result,heldReading(model,i,multiple,live.saved.scope),w?w.what:'')
-}
-// Writes a held reading (signals-shape.js heldReading) into the headline.
-export function followInto(result,held,what){
-  const put=(q,text)=>{const node=result.querySelector(q);if(node&&node.textContent!==text)node.textContent=text}
-  put('.sp-figure strong',held.figure)
-  put('.sp-scope',held.scope)
-  put('.sp-verdict',what)
-  put('.sp-gross b',held.gross)
-  put('.sp-spread b',held.spread)
-  put('.sp-fee b',held.charges)
-  put('.sp-streak b',held.streak)
-  result.classList.toggle('gain',held.net>0)
-  result.classList.toggle('loss',held.net<0)
-}
-function unfollow(){
-  const saved=live?.saved
-  live.following=false
-  live.now.board.classList.remove('sp-following')
-  if(saved&&saved.node.isConnected){saved.node.innerHTML=saved.html;saved.node.className=saved.tone}
-  live.saved=null
+// While a finger holds the run on a phone the headline and the exit groups
+// read the held exit (signals-hold.js); a moment after release they read the
+// whole history again and the flag is veiled, as on the first screen.
+function holder(){
+  return holding({board:()=>live?.now.board,model:()=>live.now.model,what:i=>words(i)?.what||'',format:multiple,
+    phone:()=>handlers.small(matchMedia(PHONE).matches),later:(fn,ms)=>setTimeout(fn,ms),cancel:id=>clearTimeout(id),
+    released(){
+      if(!live)return
+      live.touched=false
+      live.now.board.classList.remove('sp-touched')
+      live.scene.reveal()
+    }})
 }
 // The model or the flat chart says which way the tag leans (see leanFor).
 function lean({side,lift,shift=0}){
@@ -178,21 +160,13 @@ const handlers={
   },
   read(){const w=words(live?.now.selected);return w&&{what:w.what,value:w.value,money:w.money,sign:w.sign}},
   // A press on the run starts and ends a reading. On a phone the headline
-  // follows the held exit and returns to the whole history 1.2 s after release.
+  // follows the held exit and returns to the whole history 2 s after release,
+  // time enough to press the flag and open that exit.
   quiet(on){
     if(!live)return
-    clearTimeout(live.reading)
     // A phone shows the tag once the trader has picked an exit; the first screen leads with the totals.
     if(on&&!live.touched)touched()
-    if(on){
-      // A phone's headline reads the held exit; a wide screen's reading stands on the hairline.
-      if(handlers.small(matchMedia(PHONE).matches)&&!live.following){
-        live.following=true
-        live.now.board.classList.add('sp-following')
-        follow(live.now.selected)
-      }
-    }
-    else live.reading=setTimeout(()=>{if(live?.following)unfollow()},1200)
+    live.hold.quiet(on,live.now.selected)
   },
   // A mouse over the run selects what it points at, as a finger does when it slides.
   hover(p,event){
@@ -269,7 +243,11 @@ const handlers={
     dock()
   },
   // Another view took the renderer: forget this stand so a return builds a new one.
-  gone:()=>gone()
+  gone:()=>gone(),
+  // The bar the 3D button docks in, and the button itself once the kit made it
+  // (null when the stand went flat): a render brings a new bar, and the button moves into it.
+  bar:()=>live?.now.board.querySelector('.sp-bar')||null,
+  explored(button){if(live)live.explore=button}
 }
 
 // What the headline covers, for the tag: its words, and the comparison when
@@ -302,7 +280,9 @@ function escape(event){
   open.querySelector('summary').focus({preventScroll:true})
 }
 
-export function signalStage(node,data,openRow,lite,selection){
+// costs: {market, signals, costs}, the replay behind the ridges in depth: the
+// same sweep the handle's break-even words come from (signals-even.js).
+export function signalStage(node,data,openRow,lite,selection,costs=null){
   const board=node.closest('.sp-stage')
   if(!board)return
   let world=node.parentElement
@@ -311,10 +291,14 @@ export function signalStage(node,data,openRow,lite,selection){
     else gone()
   }
   const points=data.points,draw=data.lines.length===1
-  const model=signalModel(points,draw)
+  const sweep=!draw&&costs&&points.length>1?breakEven(costs.market,costs.signals,costs.costs):null
+  const model=signalModel(points,draw,depthRows(sweep))
+  // Where the chosen cost stands among the sampled steps.
+  if(model.depth)model.chosen=costs.costs[model.depth.axis]
   if(!live){
     const targets=labels(world)
     live={world,lite,targets,now:{points,model,board,openRow,selection,selected:0,band:null},scene:null}
+    live.hold=holder()
     live.scene=signalScene(world.querySelector('.plot'),lite,targets,handlers)
     targets.tag.onclick=()=>handlers.inspect()
     targets.group.onclick=event=>{const node=event.target.closest('.sp-kind');if(node?.dataset.kind)choose(node.dataset.kind)}
@@ -335,13 +319,16 @@ export function signalStage(node,data,openRow,lite,selection){
   board.classList.toggle('sp-flat',!host.classList.contains('sp-live'))
   board.classList.toggle('sp-touched',!!live.touched)
   // A render replaces the headline: a held reading starts again from the whole history.
-  clearTimeout(live.reading);live.following=false;live.saved=null
+  live.hold.forget()
   if(!live.narrow){
     // Crossing the phone width moves the cost control between the stand and the bar.
     live.narrow=rowList()
     live.narrow.onchange=()=>{if(live)dock()}
   }
   dock()
+  // The 3D button is the bar's last control; a render replaced the bar it sat in.
+  const bar=board.querySelector('.sp-bar')
+  if(live.explore&&bar&&live.explore.parentElement!==bar)carry(live.explore,bar)
   // A new run (another file, the other chart) starts without a group lit.
   if(fresh)live.focus=null
   marks()
@@ -389,7 +376,7 @@ export function carry(node,into){
 function gone(){
   const old=live
   live=null
-  if(old){clearTimeout(old.reading);if(old.narrow)old.narrow.onchange=null}
+  if(old){old.hold.forget();if(old.narrow)old.narrow.onchange=null}
   old?.scene.destroy()
   old?.world.querySelectorAll('.sp-pin,.sp-kinds').forEach(node=>node.remove())
 }

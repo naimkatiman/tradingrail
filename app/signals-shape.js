@@ -23,6 +23,27 @@ export function dateTicks(t,n,most=4){
   return out
 }
 
+// What the depth axis names, in priority order: the dearest step at the
+// front with the unit, the break-even band between its two sampled ends
+// (band: [last profitable, first losing]), then the cheapest at the back,
+// each with its unit, on any screen. Only the opened 3D draws the depth.
+// drawn(v): whether the ridge at step v stands; a step's name stands only at
+// its own ridge (the chosen one hides any it would cut).
+export function depthTicks(max,band,drawn=()=>true){
+  const out=[{v:max,text:max+' bps'}]
+  if(band)out.push({v:(band[0]+band[1])/2,text:band[0]+'–'+band[1]+' bps'})
+  out.push({v:0,text:'0 bps'})
+  return out.filter(t=>!Number.isInteger(t.v)||drawn(t.v))
+}
+
+// The 3D button's words: it names the cost the opened ridges vary (spread on
+// candles, slippage on recorded quotes), and promises no depth when there is
+// none to show (the drawdown chart, no market). depth: the model's depth.
+export function exploreWords(depth){
+  if(!depth)return {label:'Explore in 3D',text:'Explore'}
+  return depth.axis==='slip'?{label:'Explore every slippage in 3D',text:'All slippage'}:{label:'Explore every spread in 3D',text:'All spreads'}
+}
+
 // The numbers behind the SignalProof picture, shared by the 3D model, the
 // flat chart and the readouts so all of them show the same values. Nothing
 // here computes a result: every value is read from the summary series and the
@@ -30,7 +51,10 @@ export function dateTicks(t,n,most=4){
 //
 // points: chartData().points, index 0 the origin, then one per scored exit.
 // draw: the drawdown chart, where the ridge is the decline below the peak.
-export function signalModel(points,draw=false){
+// depth: the ridges at every sampled spread (signals-even.js depthRows), or
+// null. The value scale then holds them too; the drawdown chart has none.
+export function signalModel(points,draw=false,depth=null){
+  if(draw)depth=null
   const n=Math.max(0,points.length-1)
   const net=new Float64Array(n+1),gross=new Float64Array(n+1),fees=new Float64Array(n+1),trade=new Float64Array(n),tradeGross=new Float64Array(n)
   const stop=new Float64Array(n),target=new Float64Array(n),kind=new Array(n),t=new Float64Array(n+1)
@@ -65,14 +89,30 @@ export function signalModel(points,draw=false){
     run=v<0?run+1:0
     streak[i]=Math.max(streak[k],run)
   }
-  const marks=n?levels(lo,hi,5):[0]
-  const step=marks.length>1?marks[1]-marks[0]:1
-  // The scale runs to the next round level past the data, so the top label
-  // sits on the model and the highest point can be read against it.
-  const top=hi>0?Math.ceil(hi/step-1e-9)*step:0,bottom=lo<0?Math.floor(lo/step+1e-9)*step:0
+  // own: the chosen run's scale alone, the one the stand reads at rest (shownDepth).
+  const own=scaleOf(n,lo,hi,5)
+  if(depth&&n){lo=Math.min(lo,depth.lo);hi=Math.max(hi,depth.hi)}
+  // Ridges either side of zero: finer levels, so the scale ends close to the data on both sides.
+  const {top,bottom,step}=depth&&n?scaleOf(n,lo,hi,7):own
   laneLo=Math.min(laneLo,-1);laneHi=Math.max(laneHi,1)
   const kinds=exitKinds(trade,kind,tradeGross)
-  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,lo,hi,top,bottom,step,laneLo,laneHi,wins,losses,spread,charges,spreadAt,chargesAt,streak}
+  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,depth:n?depth:null,lo,hi,top,bottom,step,own,laneLo,laneHi,wins,losses,spread,charges,spreadAt,chargesAt,streak}
+}
+
+// The scale runs to the next round level past the data, so the top label
+// sits on the model and the highest point can be read against it.
+function scaleOf(n,lo,hi,most){
+  const marks=n?levels(lo,hi,most):[0]
+  const step=marks.length>1?marks[1]-marks[0]:1
+  return {top:hi>0?Math.ceil(hi/step-1e-9)*step:0,bottom:lo<0?Math.floor(lo/step+1e-9)*step:0,step}
+}
+
+// What the 3D stand draws: at rest the chosen run alone on its own scale;
+// opened, every sampled spread in depth on the scale that holds them all.
+export function shownDepth(model,open){
+  const depth=open?model.depth:null
+  const {top,bottom,step}=depth?model:model.own||model
+  return {depth,top,bottom,step}
 }
 
 // Where the run stood at exit i, split the way the cost layer is drawn: the
@@ -114,8 +154,17 @@ export function costTerms(gross,spread,charges,net,format){
 // printed (costTerms).
 export function heldReading(model,i,format,rest){
   const at=runAt(model,i)
-  return {i:at.i,net:at.net,...costTerms(at.gross,at.spread,at.charges,at.net,format),
+  return {i:at.i,net:at.net,...costTerms(at.gross,at.spread,at.charges,at.net,format),kinds:kindsAt(model,at.i),
     streak:String(model.streak[at.i]),scope:at.i<model.n?String(rest).replace(/\d+ trades$/,at.i+' of '+model.n+' trades'):String(rest)}
+}
+
+// The exit groups over the first i exits: the same buttons in the same order
+// as the whole history (model.kinds), each with its count and its sum after
+// costs so far. They add up to the run's result at exit i.
+export function kindsAt(model,i){
+  const k=Math.max(0,Math.min(model.n,Math.round(i)||0)),sums=new Map(model.kinds.map(g=>[g.key,{key:g.key,n:0,net:0}]))
+  for(let j=0;j<k;j++){const g=sums.get(model.kind[j]);if(g){g.n++;g.net+=model.trade[j]}}
+  return [...sums.values()]
 }
 
 // The two cost strata over the whole history, summed from the verified rows
@@ -268,6 +317,19 @@ export function leanFor(p,foot,knob,small,width,roof=0,left=4){
   // A card that only misses the screen or the levels stays at its point.
   if(clear(fallback))return {side:fallback,lift:0,top:low(fallback),shift}
   return {side:fallback,lift:Math.max(0,Math.min(y(fallback)-handle[2]+4,y(fallback)-low(fallback))),top:low(fallback),shift}
+}
+
+// How far the tag rises over its stem so it never covers the run it reads:
+// its bottom (the foot less the 10 px stem, signals-stage.css) stands 6 px
+// over the highest point of the run under the card's whole width, and the
+// foot rises no higher than place.top (leanFor's roof). place: leanFor's
+// answer; foot: the screen point in CSS px; w: the tag's width (TAG);
+// high(a,b): the run's highest screen y between screen x a and b.
+export function liftOver(place,foot,w,high){
+  const s=place.shift||0
+  const [a,b]=place.side==='sp-left'?[foot[0]-w+24,foot[0]+24]:place.side==='sp-right'?[foot[0]-24+s,foot[0]+w-24+s]:[foot[0]-w/2,foot[0]+w/2]
+  const y=Math.max(foot[1],place.top),need=y-10-(high(a,b)-6)
+  return Math.max(place.lift,Math.min(Math.max(0,y-place.top),Math.max(0,need)))
 }
 
 // The money line of one exit's readout: that trade's own cost, then where

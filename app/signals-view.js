@@ -8,7 +8,7 @@ import { icon, multiple, percent, note } from './ui.js'
 // row in the thumb zone and one Costs sheet. At rest the headline is the whole
 // history and the selected exit speaks through its tag and the chip. While a
 // finger holds the run on a phone the headline reads the held exit instead,
-// every scoped word with it (signals-stage.js follow), so no two numbers on
+// every scoped word with it (signals-hold.js), so no two numbers on
 // screen describe different scopes under one name.
 export function signalPanel(ctx,r,parts) {
   const s=r.summary,draw=ctx.chart==='drawdown'
@@ -70,14 +70,14 @@ export function signalPanel(ctx,r,parts) {
           <p class="sp-sheet-title">Trading costs used for every exit</p>${share?`<p class="sp-share">${share.trim()}</p>`:""}
           ${even?`<p class="sp-share sp-even-note">${evenWords(sweep,true)}.${ticks?'':' A wider spread also moves where stops and targets fill, so the result before costs shifts a little.'}</p>`:''}
           ${rest}${trial}
-          <p class="helper">1 bp = 0.01%. Prices use the first observation at or after the delay. An explicit signal expiry overrides the holding limit.</p>
+          <p class="helper">Research only, not advice. 1 bp = 0.01%. Prices use the first observation at or after the delay. An explicit signal expiry overrides the holding limit.</p>
           <button type="button" class="sp-reset" data-action="reset-costs">${icon('reset',16)}Reset assumptions</button>
         </div>
       </details>
       <div class="sp-dock-slot">${handle}</div>
       <div class="sp-switch" role="group" aria-label="Chart">${modes}</div>
     </div>
-    <p class="sp-honest"><span>Research only. Modeled fills.</span>
+    <p class="sp-honest"><span><span class="sp-research">Research only. </span>Modeled fills.</span>
       <button type="button" data-action="unscored">${unscored} unscored</button>${s.n&&s.n<30?'<b>Small sample</b>':''}</p>
   </section>
   <div class="sp-more">${parts.metrics}${s.n<30?note('Fewer than 30 scored signals. Treat these results as a small sample.'):''}</div>`

@@ -1,6 +1,6 @@
 import { scrubber } from './scrub.js'
 import { levels } from '../lib/levels.js'
-import { crossings, exitAt, placeOf, leanFor, dateTicks, rowButtons } from './signals-shape.js'
+import { crossings, exitAt, placeOf, leanFor, dateTicks, rowButtons, shownDepth } from './signals-shape.js'
 
 // What both the model and the flat chart hand to the kit's scrubber: p runs
 // from the first scored exit (0) to the last (1), one stop per exit. A press
@@ -47,11 +47,16 @@ export function signalChart(host,targets,handlers){
       host.parentElement.style.setProperty('--kinds-shift','0px')
     }
     const {w,h,inset}=room,compact=w<700,k=compact?TALL:SHARE,small=handlers.small(compact),row=handlers.row?.(compact)??small
-    const left=inset.left+(compact?34:48),right=w-inset.right-(row?0:214),top=inset.top,bottom=h-inset.bottom-22
+    // Where the group row stands under the lane, the dates take a line above it.
+    const left=inset.left+(compact?40:48),right=w-inset.right-(row?0:214),top=inset.top,bottom=h-inset.bottom-22-(row?16:0)
     if(right-left<20||bottom-top<40){svg.innerHTML='';return}
     const unit=(bottom-top)/(k.rise+k.gap+k.lane),n=data.n
     const ridgeLow=top+k.rise*unit,laneTop=ridgeLow+k.gap*unit,laneLow=laneTop+k.lane*unit
-    const span=(data.top-data.bottom)||1,s=(ridgeLow-top)/span,zero=ridgeLow+data.bottom*s
+    // The 3D stand's first screen: the chosen run alone on its own scale. The
+    // sampled spreads under zero read as "this loses money" beside a
+    // profitable headline, so they belong to the opened 3D only, and Lite has none.
+    const view=shownDepth(data,false)
+    const span=(view.top-view.bottom)||1,s=(ridgeLow-top)/span,zero=ridgeLow+view.bottom*s
     // One row per way a trade closed, all on one R scale (signals-shape.js laneRows).
     const sl=(laneLow-laneTop)/data.rows.span
     const rows=data.rows.rows.map(r=>({key:r.key,top:laneTop+r.top*sl,zero:laneTop+r.zero*sl,bottom:laneTop+r.bottom*sl})),index={}
@@ -60,7 +65,8 @@ export function signalChart(host,targets,handlers){
     const x=i=>left+(n?i/n:0)*(right-left),y=v=>zero-v*s,ly=(v,i)=>rowOf(i).zero-v*sl
     area={left,right,top,bottom,zero,laneZero:laneTop+(laneLow-laneTop)/2,x,y,n}
     let body=rect('sp-wall',left-6,top-4,right-left+12,ridgeLow-top+4,10)
-    for(const v of levels(data.bottom,data.top,5))body+='<path class="sp-level'+(v===0?' zero':'')+'" d="M'+f(left-6)+' '+f(y(v))+'H'+f(right+6)+'"/>'+text('sp-axis',left-12,y(v)+4,plain(v))
+    // Every level is named, as the 3D stand names them at rest.
+    for(const v of levels(view.bottom,view.top,compact?4:5))body+='<path class="sp-level'+(v===0?' zero':'')+'" d="M'+f(left-6)+' '+f(y(v))+'H'+f(right+6)+'"/>'+text('sp-axis',left-12,y(v)+4,plain(v))
     // Ridge: after costs, split at zero, then the two cost strata and the lip.
     if(n){
       let up='',down=''
@@ -92,9 +98,8 @@ export function signalChart(host,targets,handlers){
       body+=rect('sp-mark '+(v>=0?'gain':'loss')+(lit&&data.kind[i]!==lit?' dim':''),x(i+1)-full,Math.min(a,r.zero),full*2,Math.max(1,Math.abs(a-r.zero)),Math.min(full,1.5))
     }
     for(const r of rows)body+='<path class="sp-zero" d="M'+f(left-6)+' '+f(r.zero)+'H'+f(right+6)+'"/>'
-    // When the run began and ended, under the lane. A phone reads the date of
-    // a held exit in the headline, as on the model, so it prints none.
-    const ticks=small?[]:dateTicks(data.t,n,2),placed=[]
+    // When the run began and ended, under the lane, on every screen.
+    const ticks=dateTicks(data.t,n,2),placed=[]
     for(const tick of ticks){
       const cx=x(tick.i),half=tick.text.length*3.4+4
       if(cx-half<2||cx+half>w-2||placed.some(([a,b])=>cx+half>a-6&&cx-half<b+6))continue
@@ -139,7 +144,8 @@ export function signalChart(host,targets,handlers){
     targets.rows?.forEach((node,j)=>{const r=rows[j];put(node,left-24,r?(r.top+r.bottom)/2:0,n>0&&!!r)})
     targets.kinds.forEach((node,j)=>{
       const r=rows[j]
-      if(row)put(node,mid,laneLow+28,n>0&&!!r)
+      // The row stands under the dates.
+      if(row)put(node,mid,laneLow+(placed.length?44:28),n>0&&!!r)
       else put(node,right+12,r?stand[j]:0,n>0&&!!r)
     })
   }
