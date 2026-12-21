@@ -398,7 +398,8 @@ function model(host,targets,handlers){
       return next
     }
     // Arrival: the run draws itself left to right, done by 0.9 s.
-    if(grown<1){grown=snap?1:Math.min(1,(time-born)/900);moving=true;dirty.ridge=dirty.fins=dirty.lane=dirty.pick=true}
+    // A frame's time can stand a little before born (it was stamped when the frame began).
+    if(grown<1){grown=snap?1:Math.max(0,Math.min(1,(time-born)/900));moving=true;dirty.ridge=dirty.fins=dirty.lane=dirty.pick=true}
     const n=data.n
     // Only what moved is rebuilt: a selection touches the pick, a cost step the ridge and the lane.
     let was=moving
