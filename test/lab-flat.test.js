@@ -127,3 +127,16 @@ test('a finger on the strip moves the cost only; on the map it moves both',()=>{
   assert.ok(Math.abs(picks.at(-1)[1]-4.5)<.3,'on the map the delay follows the finger: '+picks.at(-1)[1])
   cleanup(chart)
 })
+
+// The defect: the strip's scale spanned the grid alone, so an exact reading
+// at a delay between rows that lost more than any measured cell drew the bold
+// line and its fill below the strip, over the bar.
+test('the bold line stays inside the strip when an exact reading between rows lies beyond every measured result',()=>{
+  const run=(i,m,o)=>({n:40,avg:o.delay===450?-3+o.spread/20:value(o.spread,o.delay)})
+  const {moving,svg,chart,cut}=board({mark:{cost:3,delay:450},run})
+  assert.ok(Math.min(...cut.map(p=>p.r))<-2.4,'the reading lies past the grid')
+  const [,strip]=rects(svg.innerHTML)
+  for(const name of ['lab-cut','lab-cut-gain'])for(const [x,y] of points(pathOf(moving.innerHTML,name)))
+    assert.ok(y>=strip[1]&&y<=strip[1]+strip[3],name+' inside the strip at '+x.toFixed(1)+': '+y.toFixed(1)+' not in '+strip[1].toFixed(1)+' to '+(strip[1]+strip[3]).toFixed(1))
+  cleanup(chart)
+})

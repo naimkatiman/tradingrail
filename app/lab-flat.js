@@ -77,10 +77,17 @@ export function flatBoard(host,targets,handlers){
     let w=roomW,h=w*ratio
     if(h>mapH){h=mapH;w=h/ratio}
     const left=inset.left+(roomW-w)/2,top=inset.top+(roomH-h-strip-GAP-RIM*2)/2
-    const bottom=top+Math.max(0,h),lo=Math.min(0,field.low),hi=Math.max(0,field.high),pad=(hi-lo||1)*.06
-    area={left,top,right:left+Math.max(0,w),bottom,width,height,cut:{top:bottom+RIM+GAP,bottom:bottom+RIM+GAP+strip,lo:lo-pad,hi:hi+pad}}
+    const bottom=top+Math.max(0,h),[lo,hi]=reach()
+    area={left,top,right:left+Math.max(0,w),bottom,width,height,cut:{top:bottom+RIM+GAP,bottom:bottom+RIM+GAP+strip,lo,hi}}
     labels.reset()
     draw()
+  }
+  // The strip's R range: zero, every measured result and every exact reading
+  // of the marked delay, which between rows may lie past them all, padded.
+  function reach(){
+    const r=(view.cut||[]).map(p=>p.r).filter(n=>n!=null)
+    const lo=Math.min(0,field.low,...r),hi=Math.max(0,field.high,...r),pad=(hi-lo||1)*.06
+    return [lo-pad,hi+pad]
   }
   const path=list=>list.map(s=>'M'+px(s[0]).toFixed(1)+' '+py(s[1]).toFixed(1)+'L'+px(s[2]).toFixed(1)+' '+py(s[3]).toFixed(1)).join('')
   function draw(){
@@ -243,7 +250,13 @@ export function flatBoard(host,targets,handlers){
       layout()
     },
     mark(at){mark.u=at.u;mark.v=at.v;later()},
-    show(next){Object.assign(view,next);later()},
+    // A marked delay whose readings change the strip's range redraws the strip on the new scale.
+    show(next){
+      Object.assign(view,next)
+      const [lo,hi]=area&&next.cut?reach():[]
+      if(area&&next.cut&&(lo!==area.cut.lo||hi!==area.cut.hi))layout()
+      else later()
+    },
     grip(on){held=on;later()},
     sync(){scrub.sync()},
     destroy(){
