@@ -1,5 +1,6 @@
 import { verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
+import { amount } from './ui.js'
 
 // Exact results anywhere on the cost map. Every reading is the replay that
 // lib/landscape.js runs for its cells (verifySignals, then summary), at one
@@ -51,15 +52,20 @@ export function costLimit(read,columns,delay){
   return up?{state:'cross',last:left,first:right,rising:false}:{state:'cross',last:right,first:left,rising:true}
 }
 
-// The first measured delay at which one cost stops making money, scanning
-// from no delay: {state:'cross', last, first} in seconds, or 'gain', 'loss', 'gap'.
-export function delayLimit(read,rows,cost){
-  const column=rows.map(delay=>read.at(cost,delay))
-  if(column.some(p=>p.avg==null))return {state:'gap'}
-  if(!(column[0].avg>0))return {state:'loss'}
-  const k=column.findIndex(p=>!(p.avg>0))
+// The first measured delay after the marked one at which one cost stops
+// making money, scanning on from the marker: {state:'cross', last, first} in
+// seconds, where last is the marked delay itself when no measured delay lies
+// between it and the loss. 'gain': every delay tested makes money. 'loss': the
+// marker itself does not. 'earlier': the marker makes money but a shorter
+// delay loses, so no limit reads from no delay. 'gap': a delay has no scored signal.
+export function delayLimit(read,rows,cost,from=rows[0]){
+  const column=rows.map(delay=>read.at(cost,delay)),here=read.at(cost,from)
+  if(here.avg==null||column.some(p=>p.avg==null))return {state:'gap'}
+  if(!(here.avg>0))return {state:'loss'}
+  if(rows.some((delay,k)=>delay<from&&!(column[k].avg>0)))return {state:'earlier'}
+  const k=rows.findIndex((delay,i)=>delay>from&&!(column[i].avg>0))
   if(k<0)return {state:'gain'}
-  return {state:'cross',last:rows[k-1],first:rows[k]}
+  return {state:'cross',last:Math.max(from,...rows.slice(0,k).filter(delay=>delay>=from)),first:rows[k]}
 }
 
 export const delayText=n=>n===0?'0 min':n%60===0?n/60+' min':n+' s'
@@ -67,17 +73,21 @@ export const costText=n=>(Math.round(n*10)/10).toFixed(1)+' bps'
 
 // One short plain sentence that answers: how much cost and delay can this
 // strategy absorb before it stops making money? It speaks of the marked
-// point: the cost limit at its delay and the delay limit at its cost. It is
-// a pure function of those two limits, so one point always reads the same,
-// held, dragged or released.
-export function answer(value,cost,delay,{noun='spread'}={}){
+// point: the cost limit at its delay and the delay limit at its cost. Each
+// limit is measured alone, so each is its own sentence that opens with the
+// cost held for it ('With no delay, ...', 'At 1.2 bps spread, ...'), and
+// neither reads as holding together with the other. It is a pure function of
+// those two limits and the point, so one point always reads the same, held,
+// dragged or released.
+export function answer(value,cost,delay,{noun='spread',at={cost:0,delay:0}}={}){
   if(value==null)return 'No scored signals at these costs.'
+  if(rounded(value)===0)return 'Break-even here: the result rounds to 0.00R.'
   if(value>0){
-    const c=cost.state==='cross'&&!cost.rising?'up to '+costText(cost.last)+' '+noun:cost.state==='gain'?'at any '+noun+' tested':null
-    const d=delay.state==='cross'?'up to '+delayText(delay.last)+' delay':delay.state==='gain'?'at any delay tested':null
-    if(cost.state==='gain'&&delay.state==='gain')return 'Profitable at every '+noun+' and delay tested.'
-    if(c&&d)return 'Profitable '+c+', or '+d+'.'
-    if(c||d)return 'Profitable '+(c||d)+'.'
+    const when=at.delay>0?'At '+delayText(at.delay)+' delay, profitable ':'With no delay, profitable '
+    const held='At '+costText(at.cost)+' '+noun+', profitable '
+    const c=cost.state==='cross'&&!cost.rising?when+'up to '+costText(cost.last)+' '+noun+'.':cost.state==='gain'?when+'at every '+noun+' tested.':null
+    const d=delay.state==='cross'?held+'up to '+delayText(delay.last)+' delay.':delay.state==='gain'?held+'at every delay tested.':null
+    if(c||d)return [c,d].filter(Boolean).join(' ')
     return cost.state==='many'?'Crosses break-even more than once at this delay.':'Some tested costs have no scored signals.'
   }
   if(cost.state==='cross'&&!cost.rising)return 'Loses money here. Needs under '+costText(cost.first)+' '+noun+'.'
@@ -108,10 +118,20 @@ export function spare(mark,cost,delay){
 // two ways. read is a reader(), use the costs in use {cost, delay}.
 export function verdict(read,grid,mark,use,{noun='spread'}={}){
   const p=read.at(mark.cost,mark.delay),base=read.at(use.cost,use.delay)
-  const cost=costLimit(read,grid.columns,mark.delay),delay=delayLimit(read,grid.rows,mark.cost)
+  const cost=costLimit(read,grid.columns,mark.delay),delay=delayLimit(read,grid.rows,mark.cost,mark.delay)
   const here=Math.abs(mark.cost-use.cost)<1e-9&&mark.delay===use.delay
-  const tone=p.avg==null?'flat':p.avg>0?'gain':'loss'
+  const tone=toneOf(p.avg)
   return {avg:p.avg,n:p.n,tone,here,cost,delay,
-    base:base.avg,diff:p.avg!=null&&base.avg!=null&&!here?p.avg-base.avg:null,
-    say:answer(p.avg,cost,delay,{noun}),spans:p.avg==null?{cost:null,delay:null}:spare(mark,cost,delay)}
+    base:base.avg,diff:p.avg!=null&&base.avg!=null&&!here?(printed(p.avg)-printed(base.avg))/100:null,
+    say:answer(p.avg,cost,delay,{noun,at:mark}),spans:p.avg==null?{cost:null,delay:null}:spare(mark,cost,delay)}
 }
+// A result as it is printed, to 0.01R, so a difference of two printed results
+// is the difference a reader gets from them. Scaled to whole hundredths first,
+// so -0.44-0.5 stays -0.94 and not -0.9400000000000001.
+// Read back from the page's own formatter, so 1.005 prints 1.01 here as in
+// the results below (Intl rounds the shortest decimal, not the binary value).
+const printed=n=>Math.round(Number(amount(n).replaceAll(',',''))*100)
+// A result as printed, as a number: never -0, so a printed zero has no sign.
+export const rounded=n=>printed(n)/100||0
+// The tone of a result as printed: one that rounds to 0.00R is neither gain nor loss.
+export const toneOf=n=>n==null?'flat':rounded(n)>0?'gain':rounded(n)<0?'loss':'zero'

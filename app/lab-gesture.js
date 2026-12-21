@@ -1,10 +1,9 @@
 import { chipAt } from '../lib/gesture.js'
 
 // What the model and the flat map both hand to the kit's scrubber. The marker
-// is the costs being tested. A sideways drag moves it along the cost axis and
-// never scrolls the page; a mouse drag also follows the pointer across the
-// delay rows (a finger keeps its delay, the bar's stepper changes it); a tap
-// sets both. Arrow keys, Page keys, Home and End step the cost in 0.5 bps.
+// is the costs being tested. A drag that starts sideways is the map's and
+// never scrolls the page; from then on the marker follows the finger or the
+// pointer across both costs, spread and delay rows; a tap sets both. Arrow keys, Page keys, Home and End step the cost in 0.5 bps.
 // locate(event) maps a pointer to grid units {u,v} on the map or null.
 export const KEY_STEP=.5
 
@@ -13,8 +12,10 @@ export const KEY_STEP=.5
 // of it instead of hiding under it; null when it is not on screen. Its size
 // and the safe box are read once each time it appears, then the kit's own
 // chipAt() gives the place on every frame, so no frame reads layout.
+const GROW=24
+
 export function heldChip(host){
-  const box={x:0,y:0,w:0,h:0,soft:true},doc=host.ownerDocument
+  const box={x:0,y:0,w:0,h:0,soft:false},doc=host.ownerDocument
   let seen=null,chip=null
   return {
     at(fx,fy){
@@ -27,7 +28,8 @@ export function heldChip(host){
         seen={w:chip.offsetWidth*1.08,h:chip.offsetHeight*1.08,safe:safe.getBoundingClientRect(),dx:r.left,dy:r.top}
       }
       const p=chipAt(fx+seen.dx,fy+seen.dy,seen.w,seen.h,seen.safe)
-      return Object.assign(box,{x:p.x-seen.dx-6,y:p.y-seen.dy-6,w:seen.w+12,h:seen.h+12})
+      // Sized once per press, by the kit too: a longer reading later widens it past that size.
+      return Object.assign(box,{x:p.x-seen.dx-6-GROW,y:p.y-seen.dy-6,w:seen.w+12+GROW*2,h:seen.h+12+GROW/2})
     }
   }
 }
@@ -42,8 +44,7 @@ export function markScrub(handlers,locate,anchor){
     if(event.type==='pointercancel')return
     const at=locate(event,how==='tap')
     if(!at)return
-    if(event.pointerType==='mouse'||how==='tap')handlers.pickGrid(at.u,at.v,how)
-    else handlers.pickGrid(at.u,null,how)
+    handlers.pickGrid(at.u,at.v,how)
   }
   return {
     label:handlers.label,
