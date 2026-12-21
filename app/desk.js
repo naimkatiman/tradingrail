@@ -35,7 +35,7 @@ export function replay(ctx,r,narrow=false) {
   const figure=open?`<p class="rp-figure"><strong class="tone" data-tone="${shape(open.net)}">${multiple(open.net)}</strong><span class="rp-side-tag">${signal.dir===1?'Buy':'Sell'} open</span></p>
       <p class="rp-line">Step to see how it ends.</p>`:
     closed?.sample?`${price}
-      <p class="rp-line">${closed.dir===1?'Sample buy':'Sample sell'}, ${escape(ending(closed).toLowerCase())}: <b class="tone" data-tone="${shape(closed.net)}">${multiple(closed.net)}</b> after costs.</p>`:
+      <p class="rp-line">${closed.dir===1?'Sample buy':'Sample sell'}: <b class="tone" data-tone="${shape(closed.net)}">${multiple(closed.net)}</b> after costs.</p>`:
     closed?`<p class="rp-figure"><strong class="tone" data-tone="${shape(closed.net)}">${multiple(closed.net)}</strong><span class="rp-side-tag">${escape(ending(closed))}</span></p>
       <p class="rp-line">${(closed.dir===1?'Buy ':'Sell ')+'<b>'+show(closed.entry)+'</b> → <b>'+show(closed.exit)+'</b>'}</p>`:
     `${price}

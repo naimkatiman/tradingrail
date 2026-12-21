@@ -78,7 +78,9 @@ function model(host,targets,handlers){
   const setPieces=new Mesh(board,porcelain),data3d=new Mesh(row,matte),bits=new Mesh(marks,matte),fins=new Mesh(field,matte)
   // The floor's plate spans exactly the revealed closes and the depth scale,
   // lo to hi: it takes the fins' shadows, and it ends where the scale ends.
-  const plate=new Mesh(tray,porcelain)
+  // Matte, not porcelain: a clearcoat seen at a low angle mirrors the dark
+  // lower half of the studio and the plate turns grey.
+  const plate=new Mesh(tray,matte)
   plate.receiveShadow=true;plate.frustumCulled=false
   for(const mesh of [setPieces,data3d,bits,fins]){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
   // The board casts nothing: a leaning card's shadow on the wall behind it
@@ -150,7 +152,7 @@ function model(host,targets,handlers){
     edge.position.set(n,TOP/2,SHELF+.05)
     set?.release()
     set=ground(stage,{boxes:[[-lay.wide/2-.1,-b,FRONT-.1,n+.1,-b+PLATE,FRONT+lay.floor+.1]],level:-b,depth:.5})
-    block(tray,fine,0,{x:(n-lay.wide/2)/2,y:-b+PLATE/2,z:FRONT+lay.floor/2,hx:(n+lay.wide/2)/2+.1,hy:PLATE/2,hz:lay.floor/2+.1,r:1,g:1,b:1},.04)
+    block(tray,fine,0,{x:(n-lay.wide/2)/2,y:-b+PLATE/2,z:FRONT+lay.floor/2,hx:(n+lay.wide/2)/2+.1,hy:PLATE/2,hz:lay.floor/2+.1,r:.953,g:.957,b:.969},.04)
     tray.getAttribute('position').needsUpdate=true
     if(data)aims()
   }
@@ -385,10 +387,10 @@ function model(host,targets,handlers){
         const a=W(now[0]?.x??-1,TOP/2,BODY),b=W(now.at(-1)?.x??1,TOP/2,BODY)
         return [a,b]
       },claim:event=>inWell(event)},
-      // Opened, the camera turns away from the key and rises, so the floor of
-      // results lies open beside the board.
+      // Opened, the camera turns a little and rises over the floor, so every
+      // fin's length reads against the rails. Offsets from the resting pose.
       explore:{dock:targets.dock,text:'Every entry',label:'Open 3D: the result of this plan from every revealed close',
-        pose:({width})=>width<700?{azimuth:.6,elevation:.62,zoom:.9}:{azimuth:.8,elevation:.62,zoom:.95}},
+        pose:({width})=>width<700?{azimuth:.25,elevation:.5,zoom:1}:{azimuth:.45,elevation:.55,zoom:.9}},
       drawn(){labels.place(geometry(),data,chosen(),held)},
       lost(){fallback()},
       restored(){if(flat)revive()}

@@ -166,6 +166,14 @@ export function depthAxis(reward,rows){
 }
 // Distance along a floor of depth D for a result of v R: lo at 0, hi at D.
 export const depthAt=(axis,v,D)=>(v-axis.lo)/(axis.hi-axis.lo)*D
+// The flat strip under the chart: the floor read from above. Each scored
+// close is a bar from the zero rail to its result; losses run up toward the
+// chart, gains down, as the 3D fins run back and forward. a and b are y.
+export function floorBars(rows,axis,top,height){
+  const y=v=>top+depthAt(axis,v,height),zero=y(0)
+  return rows.filter(row=>Number.isFinite(row?.net)).map(row=>({i:row.i,a:zero,b:y(row.net),tone:row.net<0?'loss':'gain',open:Boolean(row.open)}))
+}
+export const floorTicks=(axis,top,height)=>axis.ticks.map(t=>({r:t.r,y:top+depthAt(axis,t.r,height)}))
 
 // Everything the desk draws, from revealed observations only.
 export function deskModel(ctx,r,narrow=false) {

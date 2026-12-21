@@ -4,7 +4,7 @@ import { example } from '../lib/examples.js'
 import { begin,advance } from '../lib/practice.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults,settings,verifySignals,result,halfSpread } from '../lib/proof.js'
-import { deskModel,opening,outcomes,depthAxis,depthAt } from '../app/replay-model.js'
+import { deskModel,opening,outcomes,depthAxis,depthAt,floorBars,floorTicks } from '../app/replay-model.js'
 
 const data=example()
 const base={data,view:'replay',controls:{costs:defaults},speed:1,practiceStop:30,practiceReward:1.5,page:0}
@@ -71,6 +71,26 @@ test('the floor is drawn from revealed candles only',()=>{
     assert.deepEqual(outcomes(ctx2,r2,m2),outcomes(ctx,r,m))
     assert.deepEqual(depthAxis(1.5,outcomes(ctx2,r2,m2)),depthAxis(1.5,outcomes(ctx,r,m)))
   }
+})
+
+test('the flat strip draws each row as a bar from zero to its own result, on the same scale',()=>{
+  const {practice,sample}=opening(data.market,defaults)
+  const ctx={...base,practice,practiceSample:sample}
+  const r=analyze('replay',data,ctx.controls,practice),m=deskModel(ctx,r,false)
+  const rows=outcomes(ctx,r,m),axis=depthAxis(1.5,rows),top=200,height=80
+  const bars=floorBars(rows,axis,top,height)
+  const scored=rows.filter(row=>Number.isFinite(row?.net))
+  assert.equal(bars.length,scored.length,'one bar per scored close, none for the live order')
+  const y=v=>top+depthAt(axis,v,height)
+  for(const bar of bars){
+    const row=rows[bar.i]
+    assert.ok(Math.abs(Math.min(bar.a,bar.b)-Math.min(y(0),y(row.net)))<1e-9&&Math.abs(Math.max(bar.a,bar.b)-Math.max(y(0),y(row.net)))<1e-9,'bar '+bar.i)
+    assert.equal(bar.tone,row.net<0?'loss':'gain')
+    assert.equal(bar.open,Boolean(row.open))
+  }
+  // Losses lie above the zero rail (toward the chart), gains below it, as on the 3D floor.
+  for(const bar of bars)if(rows[bar.i].net<0)assert.ok(Math.max(bar.a,bar.b)<=y(0)+1e-9)
+  assert.deepEqual(floorTicks(axis,top,height).map(t=>[t.r,t.y]),axis.ticks.map(t=>[t.r,y(t.r)]))
 })
 
 test('a finished session has no plan and no floor rows',()=>{

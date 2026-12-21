@@ -38,6 +38,15 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:0; right:0; b
 .rp-cord { stroke:#1b2947; stroke-width:1.5; stroke-dasharray:5 3; fill:none }
 .rp-now { stroke:#1a45cc; stroke-width:1.5; fill:none }
 .rp-stud { fill:#1a45cc; stroke:#fff; stroke-width:1 }
+/* The flat floor: the 3D floor read from above, on the same scale in R. */
+.rp-strip { fill:#f6f7fa }
+.rp-groove.zero { stroke:#1b2947; stroke-width:1 }
+.rp-fin.gain { fill:#3f8f74 }
+.rp-fin.loss { fill:#c47c5d }
+.rp-fin.open { fill-opacity:.55 }
+.rp-fin.on { stroke:#131f38; stroke-width:1.5 }
+.rp-floor-tick,.rp-floor-title { font-size:12px; font-weight:560; fill:var(--text-2) }
+.rp-floor-title { font-weight:680; fill:var(--text) }
 .rp-path { stroke:#3f8f74; stroke-opacity:.55; stroke-width:1.25; stroke-dasharray:4 3; fill:none }
 .rp-path.loss { stroke:#c47c5d }
 .rp-stud.gain { fill:#1c7559 }
@@ -269,6 +278,8 @@ body:has(.rp-stage[data-scrub]) .stage-chip { visibility:hidden }
   .rp-transport #desk-step { flex:1; justify-content:flex-start; padding:0 14px }
   .rp-transport .stage-explore { min-height:48px; padding:0 14px }
   .rp-transport .stage-explore svg,.rp-transport #desk-step>svg { display:none }
+  /* The bar under Step shows how far in; the count stays its accessible name. */
+  .rp-transport #desk-step small { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   .rp-step { flex:1 }
   .rp-transport .rp-chip { flex:none; padding:0 }
   .rp-corner { left:auto; right:12px; top:calc(var(--top-h) + 52px); bottom:auto }
