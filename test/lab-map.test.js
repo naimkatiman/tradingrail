@@ -212,6 +212,41 @@ test('the break-even line is named where it leaves the back edge, with the gain 
   assert.equal(exit.gain,'before')
 })
 
+// The defect: with the reading chip over its place, the break-even tag fell
+// onto the ground across the line it names and the bead on it.
+test('the break-even tag keeps off every drawn line, and steps sideways before it steps onto the ground',()=>{
+  const spec=mapSpec({...specText,exit:{u:3,v:6,edge:'back',gain:'before'},everywhere:null},flatAt,{width:1440,height:960})
+  const tag=spec.labels.find(l=>l.key==='line')
+  assert.equal(tag.clear,true)
+  const side=tag.tries.findIndex(t=>t[0]!==0),down=tag.tries.findIndex(t=>t[1]>0)
+  assert.ok(side>=0&&side<down,JSON.stringify(tag.tries))
+  assert.equal(tag.off,true,'it names the line from off the ground')
+  // Placed: a set place over the ground is passed over for one beside it.
+  const host=labelDom(),labels=mapLabels(host)
+  labels.place({width:400,height:320,outline:[[0,100],[200,100],[200,300],[0,300]],labels:[{key:'line',kind:'line',text:'break-even',at:[150,150],off:true,tries:[[0,-60],[120,0]]}]})
+  const node=host.children[0].children.find(n=>n.tag==='span')
+  const [x,y]=/translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(node.style.transform).slice(1).map(Number)
+  assert.ok(y+24<=100||x>=200,'off the ground: '+x+','+y)
+  delete globalThis.getComputedStyle
+})
+
+test('a tag named from beyond the back edge never runs its lead under another label or the reading chip',()=>{
+  const host=labelDom(),labels=mapLabels(host)
+  const shore=[[200,100,200,300]]
+  // The chip sits right over the sliver, between the nearest place above and the ground.
+  const chip={x:150,y:50,w:140,h:44}
+  labels.place({width:400,height:320,outline:[[20,100],[240,100],[240,300],[20,300]],lines:shore,shore,avoid:[chip],
+    labels:[{key:'l',kind:'side',text:'loses money',at:[220,160],clear:true,ground:true,out:[220,94],outLead:[220,108]}]})
+  const node=host.children[0].children.find(n=>n.tag==='span')
+  if(node.style.visibility!=='hidden'){
+    const [x,y]=/translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(node.style.transform).slice(1).map(Number)
+    const w=Number(node.style.width.replace('px',''))
+    const cx=Math.max(x+6,Math.min(x+w-6,220))
+    assert.ok(!(cx>chip.x-3&&cx<chip.x+chip.w+3&&y+24<chip.y+chip.h+3),'its lead clears the chip: '+x+','+y)
+  }
+  delete globalThis.getComputedStyle
+})
+
 // The defect: a curve through the results dipped below zero between two
 // gains next to a steep drop, so the map drew break-even and a losing side
 // where every computed result made money.

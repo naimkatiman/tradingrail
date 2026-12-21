@@ -110,10 +110,13 @@ export function mapLabels(host){
         if(l.clear&&lines.some(s=>crosses(b,s)))return null
         if(l.ground&&edge.length>1&&(y+h>edgeAt(x)-2||y+h>edgeAt(x+w)-2))return null
         // It stays on the side of break-even it names: the way from its set place to it crosses no break-even.
-        if(beyond)return shore.some(s=>cut(beyond[0],beyond[1],x+w/2,y+h,s))?null:b
+        // A lead from beyond the edge runs where it will be drawn and passes under no other label.
+        if(beyond){const lx=Math.max(x+6,Math.min(x+w-6,beyond[0]));return shore.some(s=>cut(beyond[0],beyond[1],lx,y+h,s))||placed.some(p=>crosses(p,[lx,y+h,beyond[0],beyond[1]]))?null:b}
         if(l.ground&&shore.some(s=>cut(l.at[0],l.at[1],x+w/2,y+h/2,s)))return null
         // A number on the wall stays under the ground's front edge, on the wall's face.
         if(l.wall&&edge.length>1&&(y<edgeAt(x)+2||y<edgeAt(x+w)+2))return null
+        // A tag that names a line on the ground stands off the ground.
+        if(l.off&&outline.length>2&&[[x,y],[x+w,y],[x,y+h],[x+w,y+h],[x+w/2,y+h]].some(([px,py])=>inside(px,py)))return null
         if(l.ground&&outline.length>2&&!(inside(x+w/2,y+h/2)&&inside(x+w*.25,y+h)&&inside(x+w*.75,y+h)&&inside(x+w*.25,y)&&inside(x+w*.75,y)))return null
         return b
       }
@@ -326,7 +329,7 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
     const e=d.exit,p=at(e.u,e.v,e.edge)
     if(e.edge==='back'||e.edge==='front'){
       const out=e.edge==='back'?-1:1,base=nudge(p,0,out*8),valign=out<0?'bottom':'top'
-      labels.push({key:'line',kind:'line',text:'break-even',at:base,valign,lead:p,tries:[[0,out*24],[0,-out*44]]})
+      labels.push({key:'line',kind:'line',text:'break-even',at:base,valign,lead:p,clear:true,off:true,tries:[[0,out*24],[-72,0],[72,0],[-72,out*24],[72,out*24],[0,-out*44]]})
       const before=e.gain==='before'?gainTag:lossTag,after=e.gain==='before'?lossTag:gainTag
       const v=e.edge==='back'?(d.rows-1)*.84:(d.rows-1)*.16,flip=out<0?1:-1
       labels.push({...before,at:at(e.u*.48,v,'top'),tries:inside.map(([x,y])=>[x,y*flip]),...beyond(e.u*.5)})

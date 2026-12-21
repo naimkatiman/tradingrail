@@ -200,6 +200,13 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
   .lab-bar .stage-explore svg { width:18px; height:18px }
   .lab-bar .lab-wide { display:none }
 }
+/* With the 3D button docked beside them, each stepper sets its value over
+   its unit on a phone, so 12.0 bps fits between its buttons. */
+@media screen and (max-width:449px) {
+  .lab-step button { width:40px }
+  .lab-wait b { display:grid; justify-items:center; font-size:14px; line-height:1.05 }
+  .lab-wait small { font-size:12px; font-weight:600; color:#3a4763 }
+}
 @media screen and (max-width:379px) {
   .lab-say { min-height:4.14em }
   /* The what-if line stays one line beside Use down to 320 px. */
@@ -207,14 +214,10 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
   .lab-what .lab-if { padding:3px 8px; font-size:12px }
   .lab-what>b { font-size:14px }
   .lab-apply { padding:0 10px 0 12px; font-size:13px }
-  .lab-step button { width:40px }
 }
 @media screen and (max-width:359px) {
   .lab-bar { gap:3px; padding:5px }
   .lab-step button { width:36px }
-  /* The value over its unit, so 12.0 bps fits between the buttons. */
-  .lab-wait b { display:grid; justify-items:center; font-size:14px; line-height:1.05 }
-  .lab-wait small { font-size:12px; font-weight:600; color:#3a4763 }
 }
 /* A landscape phone: the reading and the bar in a column on the left, the map on the right. */
 @media screen and (max-height:610px) and (orientation:landscape) {
