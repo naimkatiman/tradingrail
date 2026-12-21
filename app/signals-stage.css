@@ -400,7 +400,7 @@ body[data-view=signals] .stage-chip { display:none!important }
   .sp-docked .sp-honest { bottom:calc(var(--rest) + 116px) }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .sp-tag,.sp-kind,.sp-grip,.sp-switch button { transition:background-color .16s,box-shadow .16s,color .16s }
+  .sp-tag,.sp-kind,.sp-switch button { transition:background-color .16s,box-shadow .16s,color .16s }
 }
 @media print {
   .sp-stage { height:auto; min-height:0; overflow:visible; background:none }

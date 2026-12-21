@@ -177,15 +177,14 @@ const handlers={
     live.scene.point(at)
   },
   read(){const w=words(live?.now.selected);return w&&{what:w.what,value:w.value,money:w.money,sign:w.sign}},
-  // While a finger reads the run the kit's chip states the exit, so the tag
-  // steps aside until the chip has gone (it lingers 1.6 s after release).
+  // A press on the run starts and ends a reading. On a phone the headline
+  // follows the held exit and returns to the whole history 1.2 s after release.
   quiet(on){
     if(!live)return
     clearTimeout(live.reading)
     // A phone shows the tag once the trader has picked an exit; the first screen leads with the totals.
     if(on&&!live.touched)touched()
     if(on){
-      live.world.classList.add('sp-reading')
       // A phone's headline reads the held exit; a wide screen's reading stands on the hairline.
       if(handlers.small(matchMedia(PHONE).matches)&&!live.following){
         live.following=true
@@ -193,7 +192,7 @@ const handlers={
         follow(live.now.selected)
       }
     }
-    else live.reading=setTimeout(()=>{if(!live)return;live.world.classList.remove('sp-reading');if(live.following)unfollow()},1200)
+    else live.reading=setTimeout(()=>{if(live?.following)unfollow()},1200)
   },
   // A mouse over the run selects what it points at, as a finger does when it slides.
   hover(p,event){
@@ -237,7 +236,7 @@ const handlers={
     // to the screen's edges. A phone's cost control sits in the bar.
     const inset=compact?{top,bottom,left:8,right:10}:{top,bottom,left:Math.max(40,size.width*.03),right:Math.max(40,size.width*.03)}
     live.now.band=[top-40,size.height-bottom+40]
-    // A phone's group row centres on the screen, not on the stand (whose right margin holds the grip).
+    // A phone's group row centres on the screen, not on the stand (its left and right insets differ).
     live.world.style.setProperty('--kinds-shift',row?Math.round((inset.right-inset.left)/2)+'px':'0px')
     return inset
   },

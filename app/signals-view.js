@@ -5,9 +5,11 @@ import { doubleCosts } from '../lib/experiment.js'
 import { icon, multiple, percent, note } from './ui.js'
 
 // SignalProof's first screen: one stage, the answer above it, one control
-// row in the thumb zone and one Costs sheet. The headline is always the whole
-// history; the selected exit speaks only through its tag and the chip, so no
-// two numbers on screen describe different scopes under one name.
+// row in the thumb zone and one Costs sheet. At rest the headline is the whole
+// history and the selected exit speaks through its tag and the chip. While a
+// finger holds the run on a phone the headline reads the held exit instead,
+// every scoped word with it (signals-stage.js follow), so no two numbers on
+// screen describe different scopes under one name.
 export function signalPanel(ctx,r,parts) {
   const s=r.summary,draw=ctx.chart==='drawdown'
   const { spread, slip, delay, fee, minutes, gap }=ctx.controls.costs

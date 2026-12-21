@@ -30,6 +30,20 @@ function draw({width=1440,height=930,small=false}={}){
   }finally{globalThis.ResizeObserver=saved}
 }
 
+// Evidence: .sp-grip survived only in the reduced-motion rule, and sp-reading was toggled with no rule to read it.
+test('every SignalProof class the stylesheet names is written by the view, and every class the stage toggles has a rule',async()=>{
+  const {readFileSync,readdirSync}=await import('node:fs')
+  const dir=new URL('../app/',import.meta.url)
+  const js=readdirSync(dir).filter(f=>/^signals-.*\.js$/.test(f)).map(f=>readFileSync(new URL(f,dir),'utf8')).join('\n')
+  const css=readFileSync(new URL('signals-stage.css',dir),'utf8')
+  const styled=new Set(Array.from(css.matchAll(/\.(sp-[\w-]+)/g),m=>m[1]))
+  const toggled=new Set(Array.from(js.matchAll(/classList\.(?:add|remove|toggle)\('(sp-[\w-]+)'/g),m=>m[1]))
+  // Known, left for their own pass: .sp-sum is also read by main.js, sp-open by nothing yet.
+  const later=new Set(['sp-sum','sp-open'])
+  assert.deepEqual([...styled].filter(c=>!later.has(c)&&!new RegExp('[\'" ]'+c+'\\b').test(js)),[])
+  assert.deepEqual([...toggled].filter(c=>!later.has(c)&&!styled.has(c)),[])
+})
+
 // A phone reads a held exit's date in the headline, as the 3D stand does, so Lite prints no dates under its lane there.
 test('Lite prints the run dates under the lane on a wide screen and none on a phone',()=>{
   const dates=svg=>Array.from(svg.matchAll(/<text class="sp-axis"[^>]*>(\d{2} [A-Z][a-z]{2})<\/text>/g),m=>m[1])
