@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reader, costLimit, delayLimit, answer, quantize, verdict, rounded } from '../app/lab-reading.js'
 import { relief, shore, exitOf } from '../app/lab-relief.js'
-import { tickEvery, mapSpec, mapLabels, join } from '../app/lab-labels.js'
+import { tickEvery, mapSpec, mapLabels, join, floorLevel } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
 import { heldChip, markScrub } from '../app/lab-gesture.js'
 import { multiple, amount } from '../app/ui.js'
@@ -304,9 +304,11 @@ test('the marker is a caret on the cost axis and a highlighted delay tick, so no
   const phoneSpec=mapSpec(specText,flatAt,{width:390,height:844}),phone=textsOf(phoneSpec)
   assert.ok(phone.includes('spread')&&phone.includes('delay'))
   assert.ok(!phone.includes('1.2')&&!phone.includes('1.2 bps')&&!phone.includes('0 min'))
-  assert.equal(phone.filter(t=>t.endsWith('R')).length,0,'no result levels on a phone')
-  assert.deepEqual(['0','4','8','12'].filter(t=>phone.includes(t)),['0','4','8','12'])
-  assert.deepEqual(['0','30','60','90'].filter(t=>phoneSpec.labels.some(l=>/^r\d/.test(l.key)&&String(l.text)===t)),['0','30','60','90'])
+  // A phone numbers the ends and the middle of the cost axis and the ends of
+  // the delay axis; every rib between them still has its own tick mark.
+  assert.deepEqual(['0','4','6','8','12'].filter(t=>phoneSpec.labels.some(l=>/^c\d/.test(l.key)&&String(l.text)===t)),['0','6','12'])
+  assert.deepEqual(['0','30','45','60','90'].filter(t=>phoneSpec.labels.some(l=>/^r\d/.test(l.key)&&String(l.text)===t)),['0','90'])
+  assert.equal((phoneSpec.marks.match(/M/g)||[]).length,14,'a mark for every column and every row')
   const caret=phoneSpec.labels.find(l=>l.key==='mark-cost')
   assert.equal(caret.kind,'caret')
   assert.equal(caret.text,'')
@@ -316,10 +318,59 @@ test('the marker is a caret on the cost axis and a highlighted delay tick, so no
   assert.ok(wide.includes('spread (bps)')&&wide.includes('delay (min)')&&!wide.includes('1.2 bps')&&!wide.includes('0 min'))
   assert.equal(wideSpec.labels.filter(l=>l.key.startsWith('c')).length,7)
   assert.equal(wideSpec.labels.filter(l=>/^r\d/.test(l.key)).length,7)
-  // The result levels are a scale beside the front wall, never printed on it.
-  const levels=wideSpec.labels.filter(l=>l.kind==='level')
-  assert.equal(levels.length,3)
-  for(const l of levels)assert.ok(l.align==='right'&&l.at[0]<flatAt(l.value??0,0,'level')[0],l.text)
+})
+
+// Critics: the R levels floated in empty space left of the slab, and a phone had no R scale at all.
+test('the result levels are numbered on the face of the wall they measure, on a phone too',()=>{
+  for(const width of [390,1440]){
+    const spec=mapSpec(specText,flatAt,{width,height:900})
+    const levels=spec.labels.filter(l=>l.kind==='level')
+    // A phone numbers zero and the highest level: two numbers make the scale.
+    assert.deepEqual(levels.map(l=>l.text),width<700?['0.00R','+0.20R']:['0.00R','+0.20R','-0.20R'],'zero first, then the outer levels: '+width)
+    for(const l of levels){
+      const line=flatAt(l.value,0,'level')
+      assert.ok(l.align==='left'&&l.at[0]>line[0],'inside the wall: '+l.text)
+      assert.ok(l.valign==='bottom'&&l.at[1]<=line[1],'standing on its engraved line: '+l.text)
+    }
+  }
+})
+
+// Critics: a straight bracket between two surface points cut through the relief
+// it measures; the sentence's limits must be paths on the ground itself.
+test('the room left is drawn as a path on the surface, through every sample along the axis',()=>{
+  const spans={cost:{a:.6,b:5,text:'8.8 bps to spare',tone:'gain'},delay:{a:0,b:6,text:'',tone:'gain'}}
+  const curved=(u,v,where)=>where==='top'?[40+u*50,400-v*60-Math.sin(u)*30]:flatAt(u,v,where)
+  const spec=mapSpec({...specText,spans},curved,{width:1440,height:960})
+  assert.equal(spec.spans.length,2)
+  const [cost,delay]=spec.spans
+  assert.ok(cost.pts.length>=9)
+  for(const [k,p] of cost.pts.entries()){
+    const u=.6+(5-.6)*k/(cost.pts.length-1),q=curved(u,0,'top')
+    assert.ok(Math.abs(p[0]-q[0])<1e-9&&Math.abs(p[1]-q[1])<=4,'on the surface at '+u.toFixed(2))
+  }
+  assert.ok(Math.abs(delay.pts.at(-1)[1]-curved(.6,6,'top')[1])<=4,'the delay path reaches the last tested delay')
+  assert.ok(!spec.labels.some(l=>l.key==='span-delay'&&!l.text),'a path with no words has no empty tag')
+})
+
+// Critics: the block stood a whole level step under its lowest result, a
+// blank band of wall that carried no data.
+test('the block stands on a round result level just below the lowest result',()=>{
+  const lv=[{value:-.25},{value:0},{value:.25}]
+  assert.equal(floorLevel(lv,-.22),-.3,'the next round tenth, not the next level step')
+  assert.equal(floorLevel(lv,-.3),-.4,'never flush with the lowest result')
+  assert.equal(floorLevel(lv,-.25),-.3)
+  assert.equal(floorLevel(lv,.2),-.1,'a map of gains still shows zero above its floor')
+  assert.equal(floorLevel([{value:-.2},{value:0},{value:.2}],-.19),-.3)
+  assert.equal(floorLevel([{value:0}],0),-.05)
+})
+
+test('every tested delay making money is drawn as a path to the last delay',()=>{
+  const use={cost:0,delay:0},gains={...grid,cells:grid.cells.map(c=>({...c,avg:1-c.cost/20}))}
+  const r=reader({market:{},inputs:[],settings:{spread:0,delay:0},grid:gains,run:(inputs,market,o)=>({n:40,avg:1-o.spread/20})})
+  const v=verdict(r,gains,{cost:1,delay:900},use)
+  assert.equal(v.delay.state,'gain')
+  assert.deepEqual(v.spans.delay,{from:900,to:1800,text:'',tone:'gain'})
+  assert.equal(verdict(r,gains,{cost:1,delay:1800},use).spans.delay,null,'no path from the last delay')
 })
 
 test('the cost axis name sits below the tick numbers, and the caret above them leaves the 0 tick showing',()=>{
@@ -400,6 +451,21 @@ test('a label that keeps clear of the data never crosses a drawn line, and steps
   const node=host.children[0].children.find(n=>n.tag==='span')
   const x=Number(/translate\((-?[\d.]+)px/.exec(node.style.transform)[1])
   assert.ok(x>100,'placed at '+x)
+  delete globalThis.getComputedStyle
+})
+
+// The defect: on a phone 'makes money' sat on the front wall across its zero line.
+test('a tag that names the ground stays above the ground\'s front edge',()=>{
+  const host=labelDom(),labels=mapLabels(host)
+  const edge=[[0,200],[400,120]]
+  labels.place({width:400,height:300,edge,labels:[{key:'g',kind:'side',text:'makes money',at:[200,170],ground:true,tries:[[0,40],[0,-40]]}]})
+  const node=host.children[0].children.find(n=>n.tag==='span')
+  const [x,y]=/translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(node.style.transform).slice(1).map(Number)
+  assert.ok(y+24<=200-x*.2-(x>0?0:0),'placed at '+x+','+y)
+  assert.ok(y+24<=200-(x+node.style.width.replace('px','')*1)*.2,'its right foot too')
+  const spec=mapSpec({...specText,exit:{u:3,v:6,edge:'back',gain:'before'},everywhere:null},flatAt,{width:1440,height:960})
+  assert.ok(spec.edge.length>=2,'the spec carries the front edge')
+  for(const key of ['gain','loss'])assert.equal(spec.labels.find(l=>l.key===key).ground,true,key)
   delete globalThis.getComputedStyle
 })
 

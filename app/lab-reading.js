@@ -102,8 +102,10 @@ export function answer(value,cost,delay,{noun='spread',at={cost:0,delay:0}}={}){
 // it the marker is. Spans are in the axes' own units (bps, seconds) and are
 // drawn on the map as dimension lines, so their texts match the sentence.
 //   cost:  {from, to, text, tone:'gain'|'loss'} or null
-//   delay: {from, to, text, tone:'gain'} or null (only room is drawn)
-export function spare(mark,cost,delay){
+//   delay: {from, to, text, tone:'gain'} or null (only room is drawn). When
+//          every tested delay makes money it runs to the last one with no
+//          words: the sentence says 'every tested delay' and the path shows it.
+export function spare(mark,cost,delay,rows=[]){
   let c=null,d=null
   if(cost.state==='cross'&&!cost.rising){
     const room=quantize(cost.last-mark.cost),over=quantize(mark.cost-cost.first)
@@ -111,6 +113,7 @@ export function spare(mark,cost,delay){
     else if(mark.cost>=cost.first&&over>0)c={from:mark.cost,to:cost.first,text:costText(over)+' past break-even',tone:'loss'}
   }
   if(delay.state==='cross'&&delay.last>mark.delay)d={from:mark.delay,to:delay.last,text:delayText(delay.last-mark.delay)+' to spare',tone:'gain'}
+  else if(delay.state==='gain'&&rows.length&&rows.at(-1)>mark.delay)d={from:mark.delay,to:rows.at(-1),text:'',tone:'gain'}
   return {cost:c,delay:d}
 }
 
@@ -124,7 +127,7 @@ export function verdict(read,grid,mark,use,{noun='spread'}={}){
   const tone=toneOf(p.avg)
   return {avg:p.avg,n:p.n,tone,here,cost,delay,
     base:base.avg,diff:p.avg!=null&&base.avg!=null&&!here?(printed(p.avg)-printed(base.avg))/100:null,
-    say:answer(p.avg,cost,delay,{noun,at:mark}),spans:p.avg==null?{cost:null,delay:null}:spare(mark,cost,delay)}
+    say:answer(p.avg,cost,delay,{noun,at:mark}),spans:p.avg==null?{cost:null,delay:null}:spare(mark,cost,delay,grid.rows)}
 }
 // A result as it is printed, to 0.01R, so a difference of two printed results
 // is the difference a reader gets from them. Scaled to whole hundredths first,

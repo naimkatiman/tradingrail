@@ -35,7 +35,10 @@ export function mapLabels(host){
     if(it&&it.kind===kind)return it
     if(it)it.node.remove()
     const node=doc.createElement('span')
-    node.className='lab-l lab-l-'+kind
+    // Text that names data on the map is a quiet label: no pill, and the kit
+    // backs it only where the picture behind it would make it hard to read.
+    // The caret is a mark and the hover reading a chip, so both keep their own look.
+    node.className='lab-l lab-l-'+kind+(kind==='caret'||kind==='hover'?'':' stage-quiet')
     node.style.visibility='hidden'
     layer.append(node)
     it={node,kind,text:null,html:null,w:0,h:kinds[kind][3],shown:false,x:NaN,y:NaN,used:false}
@@ -63,12 +66,14 @@ export function mapLabels(host){
   const hits=(a,b)=>a.x<b.x+b.w+GAP&&a.x+a.w+GAP>b.x&&a.y<b.y+b.h+GAP&&a.y+a.h+GAP>b.y
   // spec.labels: [{key, kind, text, tone, at:[x,y], align:'center'|'left'|'right', valign:'top'|'middle'|'bottom',
   //   tries:[[dx,dy,align?,valign?],...], keep:true (clamp inside instead of dropping), lead:[x,y],
-  //   clear:true (never across a line of spec.lines)}] in priority order.
+  //   clear:true (never across a line of spec.lines), ground:true (above spec.edge)}] in priority order.
   // spec.avoid: [{x,y,w,h,soft}] boxes no label may cover (the headline, the bar, the explore button);
   //   a soft one (the pin) only keeps off the labels that may move or drop.
   // spec.lines: [[x0,y0,x1,y1],...] drawn data (break-even, the marker's lines) a clear label keeps off.
   function place(spec){
-    const width=spec.width,height=spec.height,placed=[...(spec.avoid||[])],lines=spec.lines||[]
+    const width=spec.width,height=spec.height,placed=[...(spec.avoid||[])],lines=spec.lines||[],edge=spec.edge||[]
+    // The front edge of the ground in host px, left to right: a ground tag keeps both feet above it.
+    const edgeAt=x=>{for(let k=1;k<edge.length;k++)if(x<=edge[k][0]||k===edge.length-1){const [a,b]=[edge[k-1],edge[k]],t=(x-a[0])/((b[0]-a[0])||1);return a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,t))}return Infinity}
     const want=width>=700&&height>=500?large:small
     if(want!==kinds){
       kinds=want
@@ -96,6 +101,7 @@ export function mapLabels(host){
         // A soft box (the pin) gives way to the labels that must stay: the caret and the axis names.
         if(placed.some(p=>hits(b,p)&&!(p.soft&&l.keep)))continue
         if(l.clear&&lines.some(s=>crosses(b,s)))continue
+        if(l.ground&&edge.length>1&&(y+h>edgeAt(x)-2||y+h>edgeAt(x+w)-2))continue
         box=b
         break
       }
@@ -112,13 +118,14 @@ export function mapLabels(host){
     if(path!==lastPath){lastPath=path;lead.setAttribute('d',path)}
     const m=spec.marks||''
     if(m!==lastMarks){lastMarks=m;marks.setAttribute('d',m)}
-    // A dimension line with an end stop at each end, from the marker to break-even.
+    // A dimension path along the ground with an end stop across each end,
+    // from the marker to break-even (or to the last tested delay).
     let gain='',loss=''
     for(const s of spec.spans||[]){
-      const [ax,ay]=s.a,[bx,by]=s.b,len=Math.hypot(bx-ax,by-ay)
-      if(!(len>6))continue
-      const nx=-(by-ay)/len*5,ny=(bx-ax)/len*5
-      const d='M'+f(ax)+' '+f(ay)+'L'+f(bx)+' '+f(by)+'M'+f(bx+nx)+' '+f(by+ny)+'L'+f(bx-nx)+' '+f(by-ny)+'M'+f(ax+nx)+' '+f(ay+ny)+'L'+f(ax-nx)+' '+f(ay-ny)
+      const pts=s.pts,a=pts[0],b=pts.at(-1)
+      if(!(Math.hypot(b[0]-a[0],b[1]-a[1])>16))continue
+      const stop=(p,q)=>{const len=Math.hypot(q[0]-p[0],q[1]-p[1])||1,nx=-(q[1]-p[1])/len*5,ny=(q[0]-p[0])/len*5;return 'M'+f(p[0]+nx)+' '+f(p[1]+ny)+'L'+f(p[0]-nx)+' '+f(p[1]-ny)}
+      const d='M'+pts.map(p=>f(p[0])+' '+f(p[1])).join('L')+stop(a,pts[1])+stop(b,pts.at(-2))
       if(s.tone==='loss')loss+=d;else gain+=d
     }
     if(gain!==lastRoom){lastRoom=gain;room.setAttribute('d',gain)}
@@ -192,6 +199,8 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   const foot=at(d.mark.u,0,'foot'),axis=at(d.mark.u,0,'front')
   labels.push({key:'mark-cost',kind:'caret',text:'',at:nudge(axis,0,1),valign:'top',keep:true})
   seg(foot,axis)
+  // The marker's column runs down the front wall too: a level number steps off it.
+  seg(at(d.mark.u,0,'top'),foot)
   const path=(p,q)=>p&&q?'M'+p[0].toFixed(1)+' '+p[1].toFixed(1)+'L'+q[0].toFixed(1)+' '+q[1].toFixed(1):''
   // The row runs off the surface's right edge down the side to its delay tick.
   const end=at(d.cols-1,d.mark.v,'top'),side=at(0,d.mark.v,'right')
@@ -205,7 +214,9 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   const mark=(p,dx,dy)=>{if(p)marks+='M'+p[0].toFixed(1)+' '+p[1].toFixed(1)+'l'+dx+' '+dy}
   const left=at(0,0,'front'),last=at(d.cols-1,0,'front')
   const room=left&&last?Math.abs(last[0]-left[0]):width
-  const every=tickEvery(d.cols,room+30,compact?56:34)
+  // A phone numbers the ends and the middle of the cost axis (its word budget
+  // also pays for the R scale); every column keeps its tick mark.
+  const every=compact?tickEvery(d.cols,3*56,56):tickEvery(d.cols,room+30,34)
   for(let i=0;i<d.cols;i++)mark(at(i,0,'front'),0,i%every?3:6)
   for(const i of order(d.cols,every,-1))tick('c'+i,d.columns[i],nudge(at(i,0,'front'),0,compact?15:16),'center','top')
   // The delay axis runs up the base's right edge. The delay in use is its
@@ -215,7 +226,8 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   // would touch give way.
   const low=at(0,0,'right'),high=at(0,d.rows-1,'right')
   const tall=low&&high?Math.abs(low[1]-high[1]):200
-  const step=tickEvery(d.rows,tall+20,compact?Math.max(36,(tall+20)/4.5):22)
+  // A phone numbers the delay axis at its ends; each rib between them keeps its mark.
+  const step=compact?d.rows-1:tickEvery(d.rows,tall+20,22)
   const row=d.mark.row??-1
   for(let j=0;j<d.rows;j++)mark(at(0,j,'right'),j%step?3:6,0)
   if(row<0){mark(side,6,0);tick('mark-delay',d.mark.delay,nudge(side,10,0),'left','middle','mark')}
@@ -223,26 +235,35 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   // Axis names: the cost name under its numbers, the delay name over its top tick.
   labels.push({key:'name-cost',kind:'name',text:names[0],at:nudge(at((d.cols-1)/2,0,'front'),0,compact?36:40),valign:'top',keep:true,tries:[[-70,0],[70,0]]})
   labels.push({key:'name-delay',kind:'name',text:names[1],at:nudge(high,8,compact?-14:-16),align:'left',valign:'bottom',keep:true,tries:[[0,-10],[0,-40],[-90,0],[-90,-30]]})
-  // Result levels in R: a scale beside the front wall's left edge, where the
-  // cut shows the height. A phone leaves the height to the readings.
-  if(!compact)for(const l of d.levels||[]){
+  // Result levels in R, numbered on the face of the no-delay cut where it is
+  // tallest, each standing on its engraved line: zero first, then the outer
+  // levels, so a narrow wall keeps the ones that frame the scale.
+  const lv=d.levels||[],ranked=[...lv].sort((a,b)=>(a.value!==0)-(b.value!==0)||Math.abs(b.value)-Math.abs(a.value)||b.value-a.value)
+  let numbered=0
+  for(const l of ranked){
     const p=at(l.value,0,'level')
-    if(!p)continue
-    mark(p,-6,0)
-    labels.push({key:'level'+l.value,kind:'level',text:l.text,value:l.value,at:nudge(p,-10,0),align:'right',valign:'middle'})
+    if(!p||compact&&numbered>=2)continue
+    numbered++
+    labels.push({key:'level'+l.value,kind:'level',text:l.text,value:l.value,at:nudge(p,compact?4:6,-1),align:'left',valign:'bottom',clear:true,tries:[20,40,64,90].map(dx=>[dx,0])})
   }
-  // The room left before break-even, on the line drawn from the marker to it.
+  // The room left before break-even: a path on the ground itself, from the
+  // marker along its row or column to the limit, so it rises and falls with
+  // the relief it measures. It rides 2 px over the marker's own line.
   const spans=[]
   for(const [key,s] of [['span-cost',d.spans?.cost],['span-delay',d.spans?.delay]]){
     if(!s)continue
-    const cost=key==='span-cost'
-    const a=cost?at(s.a,d.mark.v,'top'):at(d.mark.u,s.a,'top'),b=cost?at(s.b,d.mark.v,'top'):at(d.mark.u,s.b,'top')
-    if(!a||!b)continue
-    // The line rides a little off the surface, clear of the marker's own row or column line.
-    const lift=cost?[0,-12]:[12,0],p=nudge(a,...lift),q=nudge(b,...lift)
-    spans.push({a:p,b:q,tone:s.tone})
-    lines.push([p[0],p[1],q[0],q[1]])
-    const mid=[(p[0]+q[0])/2,(p[1]+q[1])/2],off=t=>[p[0]+(q[0]-p[0])*t-mid[0],p[1]+(q[1]-p[1])*t-mid[1]]
+    const cost=key==='span-cost',n=Math.max(8,Math.ceil(Math.abs(s.b-s.a)*4))
+    const pts=[]
+    for(let k=0;k<=n;k++){
+      const t=s.a+(s.b-s.a)*k/n,p=cost?at(t,d.mark.v,'top'):at(d.mark.u,t,'top')
+      if(p)pts.push([p[0],p[1]-2])
+    }
+    if(pts.length<2)continue
+    const p=pts[0],q=pts.at(-1)
+    spans.push({pts,tone:s.tone,open:!s.text})
+    for(let k=1;k<pts.length;k++)lines.push([pts[k-1][0],pts[k-1][1],pts[k][0],pts[k][1]])
+    if(!s.text)continue
+    const mid=pts[pts.length>>1],off=t=>{const r=pts[Math.round(t*(pts.length-1))];return [r[0]-mid[0],r[1]-mid[1]]}
     const ts=[.5,.32,.68,.18,.82]
     // Beside its own line, sliding along it to stay clear, then on the other side.
     // A line seen in perspective slopes, so the tag may stand a little higher
@@ -257,8 +278,8 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
     tries:[[0,48,null,'top'],[16,0,'left','middle'],[-16,0,'right','middle'],[0,-30],[16,-24,'left'],[-16,-24,'right'],[16,24,'left','top'],[-16,24,'right','top'],[0,-50],[0,70,null,'top']]})
   // The break-even line is named where it leaves the map; each side of it is
   // named on its own ground.
-  const gainTag={key:'gain',kind:'side',text:'makes money',tone:'gain',clear:true},lossTag={key:'loss',kind:'side',text:'loses money',tone:'loss',clear:true}
-  const inside=[[0,0],[0,26],[-30,0],[30,0],[0,52],[-30,26],[30,26],[-60,0],[60,0],[0,-26],[-60,26],[60,26],[0,78],[-30,52],[30,52],[40,78],[40,104],[0,104],[40,130],[0,130],[40,156],[-40,104],[0,156]]
+  const gainTag={key:'gain',kind:'side',text:'makes money',tone:'gain',clear:true,ground:true},lossTag={key:'loss',kind:'side',text:'loses money',tone:'loss',clear:true,ground:true}
+  const inside=[[0,0],[0,26],[-30,0],[30,0],[0,52],[-30,26],[30,26],[-60,0],[60,0],[0,-26],[-60,26],[60,26],[0,78],[-30,52],[30,52],[40,78],[40,104],[0,104],[40,130],[0,130],[40,156],[-40,104],[0,156],[80,52],[80,104],[80,156],[80,182],[40,182],[0,182],[120,130],[120,182],[80,208],[40,208]]
   if(d.exit){
     const e=d.exit,p=at(e.u,e.v,e.edge)
     if(e.edge==='back'||e.edge==='front'){
@@ -280,8 +301,12 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
     const tag=d.everywhere==='gain'?gainTag:lossTag
     labels.push({...tag,text:tag.text+' everywhere',at:nudge(at((d.cols-1)/2,d.rows-1,'back'),0,-8),valign:'bottom'})
   }
-  if(d.ghost)labels.push({key:'ghost',kind:'ghost',text:'in use',at:nudge(at(d.ghost.u,d.ghost.v,'top'),12,-8),align:'left',clear:true,tries:[[-24,-8],[0,22],[-24,22],[12,-34],[-24,-34]]})
-  return {labels,width,height,avoid,marks,spans,lines,pin}
+  if(d.ghost)labels.push({key:'ghost',kind:'ghost',text:'in use',at:nudge(at(d.ghost.u,d.ghost.v,'top'),12,-8),align:'left',clear:true,ground:true,tries:[[-24,-8],[0,22],[-24,22],[12,-34],[-24,-34]]})
+  // The ground's front edge, for the tags that name the ground to stay on it.
+  const edge=[]
+  for(let k=0;k<=12;k++){const p=at(k/12*(d.cols-1),0,'top');if(p)edge.push(p)}
+  edge.sort((a,b)=>a[0]-b[0])
+  return {labels,width,height,avoid,marks,spans,lines,pin,edge}
 }
 
 // Up to four round result levels in R inside [low, high], zero always among
@@ -293,6 +318,19 @@ export function levelsOf(low,high,format){
   const out=[]
   for(let k=Math.ceil(Math.min(0,low)/base-1e-9);k*base<=Math.max(0,high)+1e-9;k++)out.push({value:+(k*base).toFixed(6),text:format(+(k*base).toFixed(6))})
   return out
+}
+
+// The round result level the relief stands on: the first round number below
+// the lowest result (and below zero), on a step no coarser than half the
+// levels' step, never flush with it, so the lowest ground still shows a wall
+// under it, zero is always on the wall, and no blank band runs under the data.
+export function floorLevel(levels,low){
+  const step=levels.length>1?levels[1].value-levels[0].value:.1
+  const q=[100,50,20,10,5,2,1,.5,.25,.2,.1,.05,.025,.02,.01,.005,.002,.001].find(n=>n<=step/2+1e-12)||step/2
+  const least=Math.min(0,low)
+  let k=Math.floor(least/q+1e-9)
+  if(least-k*q<q*.3)k--
+  return +(k*q).toFixed(6)
 }
 
 // Which numbered ticks a narrow map keeps: both ends and evenly spaced ones
