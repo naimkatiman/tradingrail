@@ -242,16 +242,20 @@ test('the break-even tag keeps off every drawn line, and steps sideways before i
 test('a tag named from beyond the back edge never runs its lead under another label or the reading chip',()=>{
   const host=labelDom(),labels=mapLabels(host)
   const shore=[[200,100,200,300]]
-  // The chip sits right over the sliver, between the nearest place above and the ground.
-  const chip={x:150,y:50,w:140,h:44}
+  // The chip lies across the way up from the sliver: the nearest clear place is
+  // above it, and a lead from there would run straight under it.
+  const chip={x:100,y:50,w:140,h:20}
   labels.place({width:400,height:320,outline:[[20,100],[240,100],[240,300],[20,300]],lines:shore,shore,avoid:[chip],
     labels:[{key:'l',kind:'side',text:'loses money',at:[220,160],clear:true,ground:true,out:[220,94],outLead:[220,108]}]})
   const node=host.children[0].children.find(n=>n.tag==='span')
-  if(node.style.visibility!=='hidden'){
-    const [x,y]=/translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(node.style.transform).slice(1).map(Number)
-    const w=Number(node.style.width.replace('px',''))
-    const cx=Math.max(x+6,Math.min(x+w-6,220))
-    assert.ok(!(cx>chip.x-3&&cx<chip.x+chip.w+3&&y+24<chip.y+chip.h+3),'its lead clears the chip: '+x+','+y)
+  assert.equal(node.style.visibility,'visible','named, from a place whose lead is clear')
+  const [x,y]=/translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(node.style.transform).slice(1).map(Number)
+  const w=Number(node.style.width.replace('px',''))
+  const cx=Math.max(x+6,Math.min(x+w-6,220)),cy=y+24
+  // Every point along the lead, from its own ground to the tag, stays out of the chip.
+  for(let t=0;t<=1;t+=.02){
+    const px=220+(cx-220)*t,py=108+(cy-108)*t
+    assert.ok(!(px>chip.x-3&&px<chip.x+chip.w+3&&py>chip.y-3&&py<chip.y+chip.h+3),'its lead runs under the chip at '+px.toFixed(1)+','+py.toFixed(1))
   }
   delete globalThis.getComputedStyle
 })
