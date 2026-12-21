@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reader, costLimit, delayLimit, answer, quantize, verdict, rounded } from '../app/lab-reading.js'
+import { reader, costLimit, delayLimit, answer, quantize, verdict, rounded, cutLine } from '../app/lab-reading.js'
 import { relief, shore, exitOf } from '../app/lab-relief.js'
 import { tickEvery, mapSpec, mapLabels, join, floorLevel } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
@@ -28,6 +28,21 @@ test('a reading between cells is its own replay at 0.1 bps, cached once',()=>{
   assert.ok(Math.abs(p.avg-value(3,900))<1e-9)
   read.at(3.01,900)
   assert.equal(runs.length,1,'3.04 and 3.01 are the same 0.1 bps step')
+})
+
+test('the flat strip draws the marked delay through exact readings, the headline and both sides of break-even',()=>{
+  const {read}=fakeReader()
+  // A delay between measured rows: every point is its own replay, never a blend of rows.
+  const mark={cost:3.04,delay:450},limit=costLimit(read,columns,450)
+  const line=cutLine(read,columns,mark,limit)
+  assert.deepEqual(line.map(p=>p.cost),[...new Set([0,2,4,quantize(mark.cost),limit.last,limit.first,6,8,10,12])].sort((a,b)=>a-b))
+  for(const p of line)assert.ok(Math.abs(p.avg-value(p.cost,450))<1e-9,'exact at '+p.cost)
+  assert.equal(line.find(p=>p.cost===quantize(mark.cost)).avg,read.at(mark.cost,mark.delay).avg,'it passes through the headline')
+  const k=line.findIndex(p=>p.avg<=0)
+  assert.deepEqual([line[k-1].cost,line[k].cost],[limit.last,limit.first],'it crosses zero where the sentence says')
+  // A cost with no scored signal stays in the line as a gap.
+  const gap=reader({market:{},inputs:[],settings:{spread:0,delay:0},grid:{...grid,cells:grid.cells.map(c=>c.cost===4?{...c,n:0,avg:null}:c)},run:()=>({n:0})})
+  assert.equal(cutLine(gap,columns,{cost:0,delay:0},{state:'gap'}).find(p=>p.cost===4).avg,null)
 })
 
 test('the cost limit is narrowed to 0.1 bps by exact readings',()=>{

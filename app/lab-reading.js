@@ -129,6 +129,20 @@ export function verdict(read,grid,mark,use,{noun='spread'}={}){
     base:base.avg,diff:p.avg!=null&&base.avg!=null&&!here?(printed(p.avg)-printed(base.avg))/100:null,
     say:answer(p.avg,cost,delay,{noun,at:mark}),spans:p.avg==null?{cost:null,delay:null}:spare(mark,cost,delay,grid.rows)}
 }
+// The marked delay across the costs, as the flat map's strip draws it: the
+// exact reading at every measured column, at the marker and either side of
+// break-even (limit from costLimit), so the line passes through the headline
+// and crosses zero where the sentence says. Sorted by cost; a cost with no
+// scored signal keeps its place with avg null, a gap in the line.
+export function cutLine(read,columns,mark,limit){
+  const costs=[...columns,mark.cost,...(limit?.state==='cross'?[limit.last,limit.first]:[])]
+  const seen=new Set(),line=[]
+  for(const cost of costs){
+    const p=read.at(cost,mark.delay)
+    if(!seen.has(p.cost)){seen.add(p.cost);line.push({cost:p.cost,avg:p.avg})}
+  }
+  return line.sort((a,b)=>a.cost-b.cost)
+}
 // A result as it is printed, to 0.01R, so a difference of two printed results
 // is the difference a reader gets from them. Scaled to whole hundredths first,
 // so -0.44-0.5 stays -0.94 and not -0.9400000000000001.

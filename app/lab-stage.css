@@ -26,6 +26,15 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-ghost { fill:#fff; stroke:#1b2947; stroke-width:2 }
 .lab-bead { fill:#fff; stroke:#1b2947; stroke-width:2 }
 .lab-dot { fill:#fff; fill-opacity:.9; stroke:#1b2947; stroke-opacity:.6; stroke-width:1.5 }
+/* The strip under the flat map: the heights the model stands up, numbered in R. */
+.lab-rows { fill:none; stroke:#1b2947; stroke-opacity:.24; stroke-width:1; stroke-linejoin:round }
+.lab-level { fill:none; stroke:#1b2947; stroke-opacity:.12; stroke-width:1 }
+.lab-zero { fill:none; stroke:#1b2947; stroke-opacity:.7; stroke-width:1.25 }
+.lab-cut { fill:none; stroke:#1a45cc; stroke-width:2.25; stroke-linejoin:round; stroke-linecap:round }
+.lab-cut-gain { fill:#2e8a68; fill-opacity:.32 }
+.lab-cut-loss { fill:#c85a3c; fill-opacity:.32 }
+.lab-cut-dot { fill:#1a45cc; stroke:#fff; stroke-width:2 }
+.lab-cut-num { fill:#3a4763; font:600 12px/1 var(--font,inherit); font-variant-numeric:tabular-nums; paint-order:stroke; stroke:#fbfbfd; stroke-width:4px; stroke-linejoin:round }
 
 /* Labels on the map: placed by lab-labels.js, never under a finger's press. */
 .lab-labels { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden }

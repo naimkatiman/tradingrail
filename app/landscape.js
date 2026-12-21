@@ -1,7 +1,7 @@
 import { landscape } from '../lib/landscape.js'
 import { terrainScene } from './terrain.js'
 import { relief, shore, exitOf, bandStep, delayUnit } from './lab-relief.js'
-import { reader, verdict, costText, delayText, quantize, rounded, toneOf } from './lab-reading.js'
+import { reader, verdict, costText, delayText, quantize, rounded, toneOf, cutLine } from './lab-reading.js'
 import { levelsOf, floorLevel } from './lab-labels.js'
 import { KEY_STEP } from './lab-gesture.js'
 import { readout } from './readout.js'
@@ -97,7 +97,7 @@ export function mountLandscape(ctx,r,apply){
       </div>
       <p class="lab-facts">${r.inputs.length} signals, ${r.rows.length} candidates on ${feed}<span>${date(bars[0].t)} to ${date(bars.at(-1).t)} · UTC</span></p>
       <details><summary>How this map works</summary>
-        <p>Each point replays every signal at one ${noun} and one entry delay. Height and colour are the average result per signal in R, where 1R is the planned risk of one trade. Green ground made money, terracotta ground lost it, and the white line between them is break-even. The front wall is the cut at no delay, numbered in R. Each dark line across the ground is one tested delay.</p>
+        <p>Each point replays every signal at one ${noun} and one entry delay. Height and colour are the average result per signal in R, where 1R is the planned risk of one trade. Green ground made money, terracotta ground lost it, and the white line between them is break-even. In 3D the front wall is the cut at no delay, numbered in R, and each dark line across the ground is one tested delay. The flat map draws the same heights in the strip under it: every tested delay across the costs, numbered in R, with the marked delay bold.</p>
         <p>The marker is the costs being tested. Its result is an exact replay, not a blend of the points around it. Each limit in the sentence is measured along one axis through the marker, with the other cost held. Use copies its ${noun} and delay into the results below. Fills are modeled from quotes; broker fills are unverified. Tuning costs or rules after seeing a result makes it exploratory.</p>
       </details>
     </div>
@@ -159,9 +159,11 @@ export function mountLandscape(ctx,r,apply){
     const c=s.spans.cost,d=s.spans.delay
     const spans={cost:c&&{a:u(c.from),b:u(c.to),text:c.text,tone:c.tone},delay:d&&{a:v(d.from),b:v(d.to),text:d.text,tone:d.tone}}
     scene?.mark({u:u(mark.cost),v:v(mark.delay)})
-    scene?.show({bead,spans,ghost:s.here?null:{u:u(use.cost),v:v(use.delay)},text:words()})
+    scene?.show({bead,spans,cut:cutOf(),ghost:s.here?null:{u:u(use.cost),v:v(use.delay)},text:words()})
     if(full&&!scrubbing)scene?.sync?.()
   }
+  // The marked delay across the costs, for the flat map's strip.
+  const cutOf=()=>cutLine(read,grid.columns,mark,limit).map(p=>({u:u(p.cost),r:p.avg}))
   // The marked delay's measured row, or null between rows with its exact value for its own tick.
   function words(){
     const k=grid.rows.indexOf(mark.delay)
