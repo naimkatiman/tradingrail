@@ -89,7 +89,10 @@ function slopes(ys,x,n,out){
 // One ridge as a thin slab between zb and zf: its front and back faces from
 // zero to the profile, and its rounded top (or, under zero, its underside).
 // ys: heights from the plate; col(sign) its colour on each side of zero.
-function ridge(into,ys,x,n,p0,zf,zb,col,sink=0){
+// strap: under zero, how deep the slab is under its edge. A sampled ridge
+// hangs only a strap there, so the losing ridges behind the front one still
+// show their edges at rest instead of hiding behind one solid fin.
+function ridge(into,ys,x,n,p0,zf,zb,col,sink=0,strap=Infinity){
   const dn=new Float64Array(n+1)
   slopes(ys,x,n,dn)
   const up=(k,sign)=>{const l=Math.hypot(k,1);return [-k/l*sign,1/l*sign,0]}
@@ -102,8 +105,11 @@ function ridge(into,ys,x,n,p0,zf,zb,col,sink=0){
     // Above zero the upper surface falls away toward the back, so from the
     // resting camera it never shows over the front edge as a second line.
     const ra=sign>0?Math.max(0,ya-sink):ya,rb=sign>0?Math.max(0,yb-sink):yb
-    const face=[[xa,p0,zf,0,0,1],[xb,p0,zf,0,0,1],[xb,p0+yb,zf,0,0,1],[xa,p0+ya,zf,0,0,1]]
-    const rear=[[xb,p0,zb,0,0,-1],[xa,p0,zb,0,0,-1],[xa,p0+ra,zb,0,0,-1],[xb,p0+rb,zb,0,0,-1]]
+    // The slab's upper side under zero: zero itself, or the strap's top.
+    const ta=sign>0?0:Math.min(0,ya+strap),tb=sign>0?0:Math.min(0,yb+strap)
+    const face=[[xa,p0+ta,zf,0,0,1],[xb,p0+tb,zf,0,0,1],[xb,p0+yb,zf,0,0,1],[xa,p0+ya,zf,0,0,1]]
+    const rear=[[xb,p0+tb,zb,0,0,-1],[xa,p0+ta,zb,0,0,-1],[xa,p0+ra,zb,0,0,-1],[xb,p0+rb,zb,0,0,-1]]
+    if(ta<0||tb<0)into.quad([xa,p0+ta,zf,0,1,0],[xb,p0+tb,zf,0,1,0],[xb,p0+tb,zb,0,1,0],[xa,p0+ta,zb,0,1,0],tint(c,.97))
     // The face darkens toward the zero it stands on, so the ridge reads as a
     // lit form rising off it. Every column has one tone at its edge, so no value is shaded.
     const base=tint(c,.8),peak=tint(c,1.04)
@@ -115,7 +121,7 @@ function ridge(into,ys,x,n,p0,zf,zb,col,sink=0){
   }
   const xe=x(n),ye=ys[n]
   if(Math.abs(ye)>1e-4){
-    const c=col(ye>0?1:-1),lo=Math.min(p0,p0+ye),hi=Math.max(p0,p0+ye),back=ye>0?p0+Math.max(0,ye-sink):hi
+    const c=col(ye>0?1:-1),lo=Math.min(p0,p0+ye),hi=ye>0?p0+ye:p0+Math.min(0,ye+strap),back=ye>0?p0+Math.max(0,ye-sink):hi
     into.quad([xe,lo,zf,1,0,0],[xe,lo,zb,1,0,0],[xe,back,zb,1,0,0],[xe,hi,zf,1,0,0],tint(c,.9))
   }
 }
@@ -244,6 +250,8 @@ function model(host,targets,handlers){
     const depth=data.depth
     if(!depth){fins.done();finKey='';return}
     const h=finHalf(),p0=scale.plate,count=grown
+    // Under zero a sampled ridge is a strap about 7 px deep: the losing ridges read edge behind edge.
+    const strap=Math.max(stage.pixels(0,p0,0)*7,d.rise*.025)
     for(const row of depth.rows){
       if(hidden(row.cost))continue
       const z=zOf(row.cost),n=row.y.length-1
@@ -256,7 +264,7 @@ function model(host,targets,handlers){
       const last=Math.max(1,Math.ceil(count*n))
       const ys=new Float64Array(n+1)
       for(let i=0;i<=n;i++)ys[i]=row.y[i]*scale.s
-      ridge(fins,ys,i=>-d.L/2+row.x[i]*d.L,Math.min(n,last),p0,z+h,z-h,()=>c,0)
+      ridge(fins,ys,i=>-d.L/2+row.x[i]*d.L,Math.min(n,last),p0,z+h,z-h,()=>c,0,strap)
     }
     fins.done()
   }
@@ -454,6 +462,8 @@ function model(host,targets,handlers){
     if(next!==d){d=next;spanFor(data);cz=czGoal;if(stage&&data){scale=measure(data);build();label(true)}}
     // A new resting camera changes how many pixels a world unit covers.
     redraw()
+    // Opening or closing the 3D changes which levels are named.
+    if(stage&&data)label()
     // Square to the range and a little above it: the ridges step back and up,
     // and a level read on the chosen ridge stays a horizontal line.
     return {azimuth:0,elevation:compact?.3:.27,box:[[-d.L/2-d.gut,base(),deepest()],[d.L/2+d.col,d.rise+.3,front()+.05]],inset}
@@ -478,7 +488,7 @@ function model(host,targets,handlers){
       // the ridges part and their right ends step down toward the front, the
       // result at each spread side by side.
       explore:{label:'Explore every spread in 3D',text:'All spreads',dock:handlers.bar?.()||null,lift:true,fill:true,
-        pose:({width})=>width<700?{azimuth:.85,elevation:.55,zoom:1}:{azimuth:.95,elevation:.6,zoom:.95}},
+        pose:({width})=>width<700?{azimuth:.5,elevation:.12,zoom:1}:{azimuth:.6,elevation:.14,zoom:.97}},
       lost(){fallback()},
       restored(){if(flat)revive()}
     })
@@ -556,7 +566,8 @@ function model(host,targets,handlers){
   function label(force){
     if(!data||!axes)return
     // The levels move only when the round scale or the dates do, not on every cost step.
-    const key=[data.n,data.draw,data.bottom,data.top,data.step,data.t[1],data.t[data.n],d.compact,data.depth?data.depth.rows.map(r=>r.final.toFixed(2)).join('/'):''].join()
+    const open=!!stage?.exploring
+    const key=[data.n,data.draw,data.bottom,data.top,data.step,data.t[1],data.t[data.n],d.compact,open,data.depth?data.depth.rows.map(r=>r.final.toFixed(2)).join('/'):''].join()
     if(!force&&key===labelled)return
     labelled=key
     const R=v=>(v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
@@ -564,10 +575,15 @@ function model(host,targets,handlers){
     // Depth: the sampled spreads, beside the zero sheet's right edge, each at its ridge.
     // Whole spreads stand at their ridge's final height; the break-even span sits on the sheet.
     const end=v=>{const row=data.depth.rows.find(r=>r.cost===v);return row?yOf(row.final):scale.plate}
-    const steps=data.depth?depthTicks(span.max,data.depth.band,d.compact).map(t=>({at:[d.L/2+.15,Number.isInteger(t.v)?end(t.v):scale.plate,zOf(t.v)],text:t.text})):[]
+    // Opened, seen from the right, the level lines' far ends reach past the
+    // sheet's edge at zero: the band's name steps out beyond them.
+    const out=v=>d.L/2+(open&&!Number.isInteger(v)?1.4:.15)
+    const steps=data.depth?depthTicks(span.max,data.depth.band,d.compact).map(t=>({at:[out(t.v),Number.isInteger(t.v)?end(t.v):scale.plate,zOf(t.v)],text:t.text})):[]
     // Every level has its line; with the depth drawn only zero and the two ends
     // are named, and a phone names zero and the top: the lines below step the same.
-    const named=v=>!data.depth||Math.abs(v)<1e-9||Math.abs(v-data.top)<1e-9||!d.compact&&Math.abs(v-data.bottom)<1e-9
+    // Opened, the camera looks from the front right: under zero the left margin
+    // lies over the hanging straps, so only zero and the top are named there.
+    const named=v=>!data.depth||Math.abs(v)<1e-9||Math.abs(v-data.top)<1e-9||!d.compact&&!open&&Math.abs(v-data.bottom)<1e-9
     const most=data.depth?Math.round((data.top-data.bottom)/data.step)+1:d.compact?4:5
     // No name stands under the cost card or the selected exit's flag.
     const avoid=()=>[handlers.docked()?null:targets.knob,selected&&!handlers.veiled?.()?targets.tag:null]
