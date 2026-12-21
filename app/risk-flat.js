@@ -136,8 +136,9 @@ export function tagItems(t,data,spot,cursor){
     {node:t.worst,at:data.worst!=null?spot.low(data.worst):null,sides:['left','right','below']},
     // Named halfway up the climb, on its open side, else lower or higher up it.
     {node:t.recover,ats:data.episode?[.5,.3,.7].map(spot.climb):[],sides:['right','below','left','above']},
-    // The cash step is named at its top, else at its foot, where a narrow plot has room beside the riser.
-    {node:t.flow,ats:data.flow!=null?[spot.high(data.flow),...(data.flow>0?[spot.high(data.flow-1)]:[])]:[],sides:['above','left','right','below'],gap:14,dot:true},
+    // The cash step is named at its top, else on equity at the same snapshot (where the cursor's bead sits when it is
+    // pressed), so the dot always marks the deposit's own date, never the snapshot before it.
+    {node:t.flow,ats:data.flow!=null?[spot.high(data.flow),spot.low(data.flow)]:[],sides:['above','left','right','below'],gap:14,dot:true},
     // The two lines are named in their own ink beside them, never on them.
     // Balance is named above its line, early on where the room is, or later on when
     // a narrow plot gives the early room to the recovery chip.

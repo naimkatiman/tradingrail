@@ -131,8 +131,9 @@ test('chips claim space in a fixed order: the cursor date first, the equity name
  assert.deepEqual(items[3].ats,[])
  // The climb offers three places along its middle, so a narrow plot still finds one.
  assert.equal(items[2].ats.length,3)
- // A cash flow is named at the top of its step, else at its foot.
- assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[4].ats,[[4,1],[3,1]])
+ // A cash flow is named at the top of its step, else on equity at the same snapshot: never on the snapshot before it.
+ assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[4].ats,[[4,1],[4,0]])
+ assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:0,named:2,n:9},spot,6)[4].ats,[[0,1],[0,0]])
  assert.deepEqual(items[5].sides[0],'left')
  // The balance name tries places along the balance cord, early in the file first.
  assert.deepEqual(items[4].ats,[[0,1],[1,1],[2,1],[2,1],[5,1],[6,1]])
