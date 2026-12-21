@@ -48,3 +48,8 @@ test('colour steps keep small days visible and treat zero as flat', () => {
   assert.equal(intensity(40, 100), 3)
   assert.equal(intensity(-100, 100), 4)
 })
+
+test('day cells print whole units and thousands as k', async () => {
+  const { compact } = await import('../app/calendar-view.js')
+  assert.deepEqual([102.4, -115.29, 0.3, -0.4, 999.4, 1234, -15499, 0].map(compact), ['+102', '-115', '0', '0', '+999', '+1.2k', '-15k', '0'])
+})

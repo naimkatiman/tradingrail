@@ -26,16 +26,18 @@ body[data-view=journal] .journal-modes:not(.dna-stage>*) button[aria-pressed=tru
 }
 
 /* Daily P&L calendar under the Checkup */
-.calendar .cal-months { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:18px }
+.calendar .cal-months { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,560px)); gap:22px }
+.cal-scroll { overflow-x:auto; border-radius:8px }
+.cal-scroll:focus-visible { outline:2px solid var(--jade); outline-offset:2px }
 .cal-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:0 0 6px }
 .cal-head h3 { margin:0; font-size:15px }
 .cal-head span { font-weight:700 }
 .cal-head small { color:var(--muted); margin-left:auto }
 .cal-table { width:100%; border-collapse:separate; border-spacing:3px; table-layout:fixed }
 .cal-table th { font-size:11px; font-weight:600; color:var(--muted); padding:0 0 2px }
-.cal-day { height:46px; border-radius:7px; background:#eef2f1; vertical-align:top; padding:3px 4px; font-size:11px; color:var(--muted) }
+.cal-day { height:52px; border-radius:7px; background:#eef2f1; vertical-align:top; padding:3px 4px; font-size:11px; color:var(--muted) }
 .cal-day span { display:block; line-height:1.1 }
-.cal-day b { display:block; margin-top:4px; font-size:11px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink) }
+.cal-day b { display:block; margin-top:6px; font-size:12px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink) }
 .cal-empty { background:none }
 .cal-up.cal-1 { background:#e1f3ea } .cal-up.cal-2 { background:#bfe6d2 } .cal-up.cal-3 { background:#8fd2b1 } .cal-up.cal-4 { background:#4fb488 }
 .cal-down.cal-1 { background:#fbe7e3 } .cal-down.cal-2 { background:#f5c9c0 } .cal-down.cal-3 { background:#eda194 } .cal-down.cal-4 { background:#de7563 }
