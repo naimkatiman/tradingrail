@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { extremes, settled, reading, timeAxis, nameAt, detent, moment, recoverChip, sheetRows, counter, cursorTag } from '../app/vault.js'
+import { extremes, settled, reading, timeAxis, nameAt, detent, moment, recoverChip, sheetRows, counter, tally, cursorTag } from '../app/vault.js'
 import { risk } from '../app/portfolio-view.js'
 import { analyze } from '../lib/workspace.js'
 import { bandRuns, edgeRuns, anchored, tagItems, scrubbing } from '../app/risk-flat.js'
@@ -364,4 +364,6 @@ test('the cursor tag reads its own value, signed like the headline, so a hover i
 test('the stepper names the snapshot it is on, so its arrows plainly step snapshots',()=>{
  assert.equal(counter(0,129),'1 of 129')
  assert.equal(counter(52,129),'53 of 129')
+ // Between the arrows it prints as one token; the spoken label keeps the words.
+ assert.equal(tally(52,129),'53/129')
 })

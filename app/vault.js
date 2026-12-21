@@ -65,6 +65,8 @@ const signed=signedAt(amount),share=signedAt(percent)
 const printed=text=>/[1-9]/.test(text)
 // The stepper's own words: the snapshot it is on, so its arrows plainly step snapshots.
 export const counter=(i,n)=>(i+1)+' of '+n
+// The same place as printed between the arrows: one short token, so the first phone screen keeps to its word budget.
+export const tally=(i,n)=>(i+1)+'/'+n
 // The sheet's rows for one snapshot, in the headline's format and sign.
 export function sheetRows(p,row){
   const gap=p.equity-p.balance,dd=settled(row.dd)
@@ -307,7 +309,7 @@ export function connectVault(ctx,r) {
     earlier.disabled=index===0
     later.disabled=index===last
     goto.value=String(index+1)
-    write('count',counter(index,points.length))
+    write('count',tally(index,points.length))
     summary.setAttribute('aria-label','Snapshot '+counter(index,points.length)+', details')
     const rows=sheetRows(points[index],series[index])
     for(const key of ['time','balance','equity','float','share','dd','flow'])write(key,rows[key])
