@@ -187,8 +187,6 @@ From the same author: each one starts with one command, with no API key or accou
 - [Mini Bloomberg](https://github.com/naimkatiman/mini-bloomberg): a 3D market terminal you run in one command, no keys
 - [TradeClaw](https://github.com/naimkatiman/tradeclaw): audit a Telegram signal channel before you pay for it
 - [Holy Grail](https://github.com/naimkatiman/holygrail): replay published signals in your browser at the price you could act on
-<!-- Uncomment once mini-hedge-fund is public:
 - [Mini Hedge Fund](https://github.com/naimkatiman/mini-hedge-fund): paper-trade simple strategies against buy-and-hold on live prices
--->
 
 All five on one page: [naimkatiman.github.io/trading](https://naimkatiman.github.io/trading/)
