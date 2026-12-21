@@ -114,8 +114,9 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
 .vault-base { fill:#fdfdfe; stroke:#d8dde7; filter:drop-shadow(0 10px 18px #1b2a4a1f) }
 .vault-grid { stroke:#dde2ea; stroke-width:1; fill:none }
 .vault-notch { stroke:#7d889f; stroke-width:1.25; fill:none }
-/* Adjacent quads share a hairline stroke of the same fill, so no seam shows. */
-.vault-mass { fill:url(#vault-fired); stroke:url(#vault-fired); stroke-width:.6; stroke-linejoin:round }
+/* Adjacent quads share a hairline stroke of the same fill, so no seam shows.
+   Each loss quad carries its own fired gradient (risk-flat.js), so the sheet sets no fill here. */
+.vault-mass { stroke-width:.6; stroke-linejoin:round }
 .vault-mass.gain { fill:#4d9c82; stroke:#4d9c82 }
 .vault-span { fill:#e2f1ea }
 .vault-span.open { fill:#e9ecf2 }

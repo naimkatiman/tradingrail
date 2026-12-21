@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { extremes, settled, reading, timeAxis, nameAt, detent, moment, recoverChip, sheetRows, counter, tally, cursorTag } from '../app/vault.js'
 import { risk } from '../app/portfolio-view.js'
 import { analyze } from '../lib/workspace.js'
-import { bandRuns, edgeRuns, anchored, tagItems, scrubbing } from '../app/risk-flat.js'
+import { bandRuns, edgeRuns, anchored, tagItems, scrubbing, firedQuads } from '../app/risk-flat.js'
 import { levels } from '../lib/levels.js'
 import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
 import { tagLayer } from '../app/risk-labels.js'
@@ -258,6 +258,20 @@ test('the band is fired by how far equity is below balance there: never a white 
  // Deeper (more of the widest gap) is never paler, at every place across the band.
  for(const s of [0,.5,1])for(let t=0;t<1;t+=.1)assert.ok(firing(t+.1,s)>=firing(t,s))
  assert.equal(firing(1,1),1)
+})
+
+test('Lite fires each part of the loss band by its own gap, as the model does, never by where it sits on screen',()=>{
+ // Balance 10,000 over equity 8,000 is the worst; later a 100 sliver lies wholly below the worst gap's equity.
+ const hi=[10000,10000,7000,7000],lo=[8000,8000,6900,6900]
+ const quads=firedQuads(bandRuns(hi,lo,i=>i*50,v=>(10000-v)/10))
+ assert.equal(quads.length,3)
+ const worst=quads[0],sliver=quads[2]
+ // The worst gap: already in the red under the balance, deepest at equity, as firing() gives the model.
+ assert.ok(Math.abs(worst.top-firing(1,0))<1e-9&&Math.abs(worst.low-firing(1,1))<1e-9,'worst '+worst.top+' to '+worst.low)
+ // The sliver is a pale wash at both edges, paler than the worst gap's lip.
+ assert.ok(sliver.low<.1&&sliver.low<worst.top,'sliver '+sliver.top+' to '+sliver.low)
+ // Gains are not part of the fired band.
+ assert.equal(firedQuads(bandRuns([10,10],[12,12],i=>i,v=>-v)).length,0)
 })
 
 test('every snapshot of a file whose snapshots stand apart on screen can be picked with a pointer',()=>{
