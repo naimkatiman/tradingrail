@@ -15,6 +15,10 @@ const PHONE='(max-width:699px)'
 // Under this width the stand has no right column: the cost control sits in the bar and the exit groups in a row under the lane.
 const STACKED='(max-width:999px)'
 
+// The stacked and landscape-phone layouts, as one query list made once.
+let rowQuery=null
+export const rowList=(media=q=>globalThis.matchMedia(q))=>rowQuery||(rowQuery=media(STACKED+','+SIDEWAYS))
+
 // Up to four exit groups (target, stop, time and one other), one button each.
 const GROUPS=4
 function labels(world){
@@ -251,7 +255,8 @@ const handlers={
   // A short landscape screen uses the phone's two-line tag and ring handle.
   small:phone=>phone||!!live?.now.sideways,
   // Under 1000 px (and on a landscape phone) the exit groups share one row under the lane.
-  row:phone=>phone||matchMedia(STACKED+','+SIDEWAYS).matches,
+  // Asked on every drawn frame, so it reads one kept query list, never a new one.
+  row:phone=>phone||rowList().matches,
   // A phone's first screen leads with the totals: the selected exit is drawn once one is picked.
   veiled:()=>!!live&&!live.touched,
   // Half the width of the exit-group row, to keep it inside the screen.
@@ -334,7 +339,7 @@ export function signalStage(node,data,openRow,lite,selection){
   clearTimeout(live.reading);live.following=false;live.saved=null
   if(!live.narrow){
     // Crossing the phone width moves the cost control between the stand and the bar.
-    live.narrow=matchMedia(STACKED+','+SIDEWAYS)
+    live.narrow=rowList()
     live.narrow.onchange=()=>{if(live)dock()}
   }
   dock()

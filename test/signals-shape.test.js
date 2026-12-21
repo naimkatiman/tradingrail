@@ -311,6 +311,20 @@ test('moving the cost handle between the stand and the bar keeps a focused contr
   assert.equal(moved,true)
 })
 
+// Evidence: a desktop scrub made about 6.5 new MediaQueryList objects per frame through the exit groups' row check.
+test('the exit groups row check reads one query list made once, not a new one per drawn frame',async()=>{
+  const {rowList}=await import('../app/signals-stage.js')
+  let made=0
+  const media=q=>{made++;return {media:q,matches:false}}
+  const first=rowList(media)
+  for(let k=0;k<8;k++)assert.equal(rowList(media),first)
+  assert.equal(made,1)
+  assert.match(first.media,/max-width:999px/)
+  const {readFileSync}=await import('node:fs')
+  const source=readFileSync(new URL('../app/signals-stage.js',import.meta.url),'utf8')
+  assert.match(source,/row:phone=>phone\|\|rowList\(\)\.matches/)
+})
+
 test('holding the run rewrites every scoped word of the headline, and the whole-history comparison steps aside',async()=>{
   const {followInto}=await import('../app/signals-stage.js')
   const {heldReading}=await import('../app/signals-shape.js')
