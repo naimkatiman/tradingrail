@@ -289,6 +289,29 @@ test('the boxes the 3D names keep clear of are read from layout only when a pinn
   assert.equal(boxes([null,tag,kind,gone])[1],null)
 })
 
+// Evidence (Round 05 repair): the 3D button always said "All spreads", also on the drawdown chart (no sweep),
+// without a market (no curves) and on recorded quotes, where the ridges in depth are slippage. Opened, it
+// showed the same single run, or another cost than the one it named.
+test('the 3D button names the cost the opened ridges vary, and only promises depth when there is depth to show',async()=>{
+  const {exploreWords}=await import('../app/signals-shape.js')
+  const {depthRows,breakEven}=await import('../app/signals-even.js')
+  const {named}=await import('../app/explore.js')
+  const {defaults}=await import('../lib/proof.js')
+  const points=chartData(ctx,r).points,rows=depthRows(breakEven(data.market,data.signals,defaults))
+  assert.equal(rows.axis,'spread')
+  assert.deepEqual(exploreWords(signalModel(points,false,rows).depth),{label:'Explore every spread in 3D',text:'All spreads'})
+  assert.deepEqual(exploreWords({...rows,axis:'slip'}),{label:'Explore every slippage in 3D',text:'All slippage'})
+  // The drawdown chart and a run without a market have no ridges in depth.
+  assert.deepEqual(exploreWords(signalModel(points,true,rows).depth),{label:'Explore in 3D',text:'Explore'})
+  assert.deepEqual(exploreWords(signalModel(points,false,depthRows(breakEven(null,data.signals,defaults))).depth),{label:'Explore in 3D',text:'Explore'})
+  // The words land on the button the kit made: its name, its hint and its visible text.
+  const button={attrs:{},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},lastChild:{textContent:'All spreads'},title:''}
+  named(button,'Explore in 3D','Explore')
+  assert.equal(button.attrs['aria-label'],'Explore in 3D')
+  assert.equal(button.lastChild.textContent,'Explore')
+  assert.match(button.title,/^Explore in 3D: /)
+})
+
 test('the cost layer splits into spread and fee plus slippage that add up to the costs at every exit',async()=>{
   const {runAt,costSplit}=await import('../app/signals-shape.js')
   const points=chartData(ctx,r).points

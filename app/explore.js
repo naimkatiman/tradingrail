@@ -44,6 +44,14 @@ export function untrap(style){
   return out
 }
 
+// The explore button's name, its hint and its visible words. A view whose
+// opened picture changes with its data names it again.
+export function named(button,label,text){
+  button.setAttribute('aria-label',label)
+  button.title=label+': drag to turn, pinch or wheel to zoom'
+  button.lastChild.textContent=text
+}
+
 // text: the button's visible words. dock: an element of the view's own bar
 // the button is mounted in (last child), instead of floating over the stage.
 // lift: true when an ancestor of the frame would hold it under the shell or
@@ -55,10 +63,8 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
   const button=doc.createElement('button')
   button.type='button'
   button.className='stage-explore'
-  button.setAttribute('aria-label',label)
-  button.title=label+': drag to turn, pinch or wheel to zoom'
   button.innerHTML=icons.open+'<span></span>'
-  button.lastChild.textContent=text
+  named(button,label,text)
   if(dock){dock.append(button);button.classList.add('stage-explore-docked')}
   else if(before&&before.parentNode===frame)frame.insertBefore(button,before)
   else host.after(button)
@@ -140,7 +146,7 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
     frame.classList.add('stage-exploring')
     frame.setAttribute('role','dialog')
     frame.setAttribute('aria-modal','true')
-    frame.setAttribute('aria-label',label)
+    frame.setAttribute('aria-label',button.getAttribute('aria-label'))
     frame.prepend(close)
     frame.append(ui)
     strips=scrubber(strip,{...scrub,label:scrub.label||'Choose',relay:null,

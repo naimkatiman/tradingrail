@@ -1,7 +1,8 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, phone, daylight, materials, corners, blocks, block, ground, SheetMaterial } from './clay-world.js'
 import { signalChart, scrubbing } from './signals-flat.js'
-import { crossings, laneSlots, leanFor, liftOver, dateTicks, depthTicks, rowButtons, shownDepth, LOSS, GAIN, CARD, TAG } from './signals-shape.js'
+import { crossings, laneSlots, leanFor, liftOver, dateTicks, depthTicks, rowButtons, shownDepth, exploreWords, LOSS, GAIN, CARD, TAG } from './signals-shape.js'
+import { named } from './explore.js'
 import { recede, colour } from '../lib/legible.js'
 import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BufferGeometry, BufferAttribute, DynamicDrawUsage, Color, DoubleSide } from '../lib/three.js'
 
@@ -572,7 +573,7 @@ function model(host,targets,handlers){
       // Opened, the camera stands higher and to the right, away from the key:
       // the ridges part and their right ends step down toward the front, the
       // result at each spread side by side.
-      explore:{label:'Explore every spread in 3D',text:'All spreads',dock:handlers.bar?.()||null,lift:true,fill:true,
+      explore:{...exploreWords(data?.depth),dock:handlers.bar?.()||null,lift:true,fill:true,
         pose:({width})=>width<700?{azimuth:.5,elevation:.12,zoom:1}:{azimuth:.6,elevation:.14,zoom:.97}},
       lost(){fallback()},
       restored(){if(flat)revive()}
@@ -582,13 +583,16 @@ function model(host,targets,handlers){
     // Another view that borrows the shared renderer disposes this stage first.
     stage.dispose=()=>{leave();if(!closing)handlers.gone?.()}
     labelled=''
-    handlers.explored?.(handlers.bar?.()?.querySelector('.stage-explore')||null)
+    button=handlers.bar?.()?.querySelector('.stage-explore')||null
+    handlers.explored?.(button)
     stage.add(...meshes)
     anchors()
     host.classList.add('sp-live')
     handlers.flat?.(false)
     return true
   }
+  // The 3D button the kit made in the bar, named for what opening it shows.
+  let button=null
   let axes=null,lanes=null
   function anchors(){
     const {tag,kinds,knob,rows}=targets
@@ -707,6 +711,7 @@ function model(host,targets,handlers){
   function fallback(){
     flat=true
     handlers.explored?.(null)
+    button=null
     host.classList.remove('sp-live')
     // The flat drawing prints its own levels, depth names and dates: the 3D ones go.
     axes?.release();lanes?.release()
@@ -738,6 +743,7 @@ function model(host,targets,handlers){
       const first=!data,fresh=first||next.n!==data.n||next.draw!==data.draw
       const was=view.depth
       data=next
+      if(button){const words=exploreWords(next.depth);if(button.getAttribute('aria-label')!==words.label)named(button,words.label,words.text)}
       open=!!stage.exploring&&!!next.depth
       view=shownDepth(next,open)
       const deeper=first||view.depth!==was

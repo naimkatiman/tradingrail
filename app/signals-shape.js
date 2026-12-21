@@ -34,6 +34,14 @@ export function depthTicks(max,band){
   return out
 }
 
+// The 3D button's words: it names the cost the opened ridges vary (spread on
+// candles, slippage on recorded quotes), and promises no depth when there is
+// none to show (the drawdown chart, no market). depth: the model's depth.
+export function exploreWords(depth){
+  if(!depth)return {label:'Explore in 3D',text:'Explore'}
+  return depth.axis==='slip'?{label:'Explore every slippage in 3D',text:'All slippage'}:{label:'Explore every spread in 3D',text:'All spreads'}
+}
+
 // The numbers behind the SignalProof picture, shared by the 3D model, the
 // flat chart and the readouts so all of them show the same values. Nothing
 // here computes a result: every value is read from the summary series and the
