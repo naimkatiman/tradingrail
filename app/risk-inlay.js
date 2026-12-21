@@ -23,18 +23,18 @@ export function firing(t,s){
 // stand wall + lift off the face, the crown of the widest gap rise more.
 // Returns flat arrays: position, normal and rest (xyz; rest is the balance
 // edge against the face, where the strip grows from), tone per vertex
-// (t, s, sign, snapshot), the triangle index and the row count per column.
+// (t, s, sign), the triangle index and the row count per column.
 export function inlay(runs,widest,o){
   const pos=[],rest=[],tone=[],idx=[],rows=ROWS.length,z=o.wall+o.lift
   let base=0
   for(const run of runs){
     const m=run.length
     for(let k=0;k<m;k++){
-      const [x,yh,yl,i]=run[k],t=Math.min(1,Math.abs(yl-yh)/Math.max(1e-12,widest))
+      const [x,yh,yl]=run[k],t=Math.min(1,Math.abs(yl-yh)/Math.max(1e-12,widest))
       for(const s of ROWS){
         pos.push(x,s===1?yl:yh+(yl-yh)*s,z+(o.rise||0)*t*Math.sin(Math.PI*s))
         rest.push(x,yh,o.wall+.001)
-        tone.push(t,s,run.sign,i)
+        tone.push(t,s,run.sign)
       }
     }
     for(let k=0;k+1<m;k++)for(let j=0;j+1<rows;j++){

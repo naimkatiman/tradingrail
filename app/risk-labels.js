@@ -50,7 +50,7 @@ export function tagLayer(ties){
     // panel: {left, top, right, bottom} in host px, the frame a chip stays in unless it has its own; avoid: boxes [x,y,w,h] already taken;
     // data: boxes the drawn data covers (footprint), which no chip may cover unless it is `over`.
     place(items,panel,avoid=[],data=[]){
-      const taken=avoid.slice(),held=[]
+      const taken=avoid.slice()
       let path='',marks=''
       for(const item of items){
         if('zone' in item){if(item.zone)taken.push(item.zone);continue}
@@ -86,7 +86,6 @@ export function tagLayer(ties){
         }
         if(!spot){show(item.node,false);continue}
         taken.push(spot)
-        held.push(spot)
         const key=Math.round(spot[0]*2)/2+'px,'+Math.round(spot[1]*2)/2+'px'
         if(moved.get(item.node)!==key){moved.set(item.node,key);item.node.style.transform='translate('+key+')'}
         show(item.node,true)
@@ -97,8 +96,6 @@ export function tagLayer(ties){
       }
       if(path!==drawn){drawn=path;line.setAttribute('d',path)}
       if(marks!==dotted){dotted=marks;dots.setAttribute('d',marks)}
-      // The boxes the chips now hold: others can keep clear of them without reading layout.
-      return held
     },
     release(){ties.replaceChildren();sizes.clear();moved.clear();seen.clear()}
   }

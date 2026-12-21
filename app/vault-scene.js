@@ -45,7 +45,7 @@ function band(runs,d,widest,colour){
   const n=r.position.length/3,col=new Float32Array(n*3)
   const c=new Color()
   for(let v=0;v<n;v++){
-    const [t,s,sign]=r.tone.slice(v*4,v*4+3)
+    const [t,s,sign]=r.tone.slice(v*3,v*3+3)
     colour(firing(t,s),sign,c)
     col[v*3]=c.r;col[v*3+1]=c.g;col[v*3+2]=c.b
   }

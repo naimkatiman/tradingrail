@@ -193,7 +193,8 @@ test('a chip never covers the drawn data or leaves the panel: it moves out along
  const hit=(a,b)=>a[0]<b[0]+b[2]&&a[0]+a[2]>b[0]&&a[1]<b[1]+b[3]&&a[1]+a[3]>b[1]
  // The data: a steep line just right of the anchor and a band under it.
  const data=[[208,40,6,200],[150,180,120,40]]
- layer.place([{node:chip,at:[200,150],sides:['right','below','left']}],frame,[],data)
+ // Placing writes the chips and returns nothing: no caller reads a result.
+ assert.equal(layer.place([{node:chip,at:[200,150],sides:['right','below','left']}],frame,[],data),undefined)
  assert.equal(chip.style.visibility,'')
  const b=box(chip)
  for(const d of data)assert.ok(!hit(b,d),'clear of the data '+d)
@@ -249,6 +250,8 @@ test('the open loss stands off the face as far as equity fell there, so in 3D it
  for(let v=0;v<n;v++)assert.ok(b.normal[v*3+2]>0,'normal '+v)
  // It grows from the balance edge.
  for(let v=0;v<n;v++)assert.ok(Math.abs(b.rest[v*3+2]-.03)<.002)
+ // Each vertex's tone carries what the colouring reads and nothing more: gap share, place across, sign.
+ assert.equal(b.tone.length,n*3)
 })
 
 test('the band is fired by how far equity is below balance there: never a white rim, darkest at the worst gap',()=>{
