@@ -51,6 +51,10 @@ export function measure(lv,form,budget,room=.45,least=.05,roof=.05,base=BASE){
   // shelf: the top of the wall opened 3D raises behind the gains, a label's room over the tallest.
   return {scale,high,low,pit:Math.max(.42,low+room),peak:high+room,shelf:high+room,room,least,roof,base}
 }
+// Opening keeps the resting scale: every bar stays the height it had, only the
+// camera moves. kept: {form, data, size} of the last measure. Returns that
+// size while opened on the same form and data, else null: measure again.
+export const keptSize=(kept,form,data,exploring)=>exploring&&kept&&kept.form===form&&kept.data===data?kept.size:null
 // Model units of value height the screen leaves once the fixed parts (lip,
 // tray, base and the label rooms) are paid for. unit is CSS px per model unit
 // at the width the plinth spans.

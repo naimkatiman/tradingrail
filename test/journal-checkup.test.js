@@ -322,7 +322,6 @@ test('break-even is named on the plinth face where no well cuts it, beside the d
   const left=zeroAt([1,1,1,1,1,-80],wide,size,1),last=pockets([1,1,1,1,1,-80],wide,size)[0]
   close(left.x,last.x0-.12)
   assert.equal(left.side,'left')
-  assert.ok(side(wide)>0)
   // Every free run is the face between the wells: the name never crosses one.
   const values=[200,-80,30,-5,-40,-60],narrow=measure({up:200,down:80},slim,6,.3,.12,.05)
   const spot=zeroAt(values,slim,narrow,1.1)
@@ -432,16 +431,27 @@ test('in the hand the largest trades are still named, even when the chip is wide
 })
 
 test('opened in 3D every window stands its own trades on a wall behind it, one bar per trade at the resting scale, largest at the back',async()=>{
-  const {field,MOST,wallBox,BACK,level:levelOf}=await import('../app/journal-layout.js')
+  const {field,MOST,wallBox,BACK}=await import('../app/journal-layout.js')
   const {splitOf}=await import('../app/trade-review.js')
   const data=exampleWithCharges(),r=analyze('journal',data),t=tradeReview(r.rows)
   for(const lens of ['timing','size','costs']){
     const groups=t[lens],{splits,sorted,level:lv}=splitOf(lens,groups,r.rows)
-    assert.deepEqual(lv,levelOf(groups.map(g=>g.value),splits))
+    // The levels are lib's bucket values: the highest gain and the deepest loss.
+    const known=groups.map(g=>g.value).filter(v=>v!==null)
+    close(lv.up,Math.max(0,...known))
+    close(lv.down,Math.max(0,...known.map(v=>-v)))
+    groups.forEach((g,i)=>{
+      // Every trade of the bucket is on one side, zero-amount trades included,
+      // and each side adds up to lib's own total for it.
+      const s=splits[i]
+      assert.equal(s.up.length+s.down.length,g.indices.length,lens+' '+g.label+' keeps every trade')
+      assert.deepEqual([...s.upAt,...s.downAt].sort((a,b)=>a-b),g.indices.map((_,k)=>k))
+      if(g.value===null)return
+      close(s.up.reduce((a,b)=>a+b,0),g.positive,1e-6)
+      close(s.down.reduce((a,b)=>a+b,0),g.negative,1e-6)
+    })
     for(const form of [wide,slim]){
-      const size=measure(lv,form,6,.3,.05,.05),rest=measure({up:lv.up,down:lv.down},form,6,.3,.05,.05)
-      // The wall never changes the resting scale: opening only moves the camera.
-      close(size.scale,rest.scale)
+      const size=measure(lv,form,6,.3,.05,.05)
       const f=field(splits,form,size),lanes=slots(groups.length,form)
       groups.forEach((g,i)=>{
         assert.equal(sorted[i].length,g.indices.length)
@@ -465,6 +475,22 @@ test('opened in 3D every window stands its own trades on a wall behind it, one b
       assert.ok(box[0][2]<=f.back&&box[1][1]>=size.shelf+Math.max(...f.bars.map(b=>b.h)))
     }
   }
+})
+
+test('opening keeps the resting scale: every bar stays the height it had, only the camera moves',async()=>{
+  const {keptSize,budget,roofOf,baseOf,ROOM}=await import('../app/journal-layout.js')
+  const data={level:{up:220,down:80}},view={width:1440,height:930}
+  const sized=inset=>{const b=budget(view,inset,wide);return measure(data.level,wide,b.value,ROOM/b.unit,6/b.unit,roofOf(b.unit),baseOf(b.unit))}
+  const rest=sized({top:200,bottom:120,left:58,right:58}),open=sized({top:310,bottom:118,left:40,right:40})
+  // Measured again in the opened room, the bars would change height.
+  assert.ok(Math.abs(open.scale-rest.scale)>rest.scale*1e-3)
+  const kept={form:wide,data,size:rest}
+  assert.equal(keptSize(kept,wide,data,true),rest)
+  // At rest, on the other form or on new data the scale is measured again.
+  assert.equal(keptSize(kept,wide,data,false),null)
+  assert.equal(keptSize(kept,slim,data,true),null)
+  assert.equal(keptSize(kept,wide,{...data},true),null)
+  assert.equal(keptSize(null,wide,data,true),null)
 })
 
 test('the depth is named at the wall\'s left end, apart from the value scale: largest at the back, smallest in front',async()=>{

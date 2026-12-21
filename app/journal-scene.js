@@ -2,7 +2,7 @@ import { createStage, ease } from './stage-kit.js'
 import { paint, daylight, materials, corners, blocks, ground } from './clay-world.js'
 import { labelLayer } from './journal-labels.js'
 import { flatChart, phone, claims, clearance, scrubbing, wire, levelMarks, writeLevels, keepOf, ruleSpans, TILE } from './journal-flat.js'
-import { FRONT, BACK, FACE, FOOT, LIP, ROW, CHANNEL, CUT, MOST, litTile, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, pockets, roofOf, baseOf, field, ends, wallBox, ROOM } from './journal-layout.js'
+import { FRONT, BACK, FACE, FOOT, LIP, ROW, CHANNEL, CUT, MOST, litTile, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, pockets, roofOf, baseOf, field, ends, wallBox, keptSize, ROOM } from './journal-layout.js'
 import { BoxGeometry, Mesh, Group, ExtrudeGeometry, Shape, SpotLight, Color, MeshBasicMaterial } from '../lib/three.js'
 
 // One Checkup lens as a clay model (see journal-layout.js for where things
@@ -202,8 +202,8 @@ function model(host,targets,handlers){
     const inset={...room.inset,right:room.inset.right+extra}
     // Opened, the kit names the room clear of Close and its bottom row: each side keeps the larger.
     if(exploring&&view.room)for(const k of ['top','right','bottom','left'])inset[k]=Math.max(inset[k],view.room[k]??0)
-    // Opening keeps the resting scale: every bar stays the height it had, only the camera moves.
-    if(exploring&&kept&&kept.form===form&&kept.data===state.data)return {inset,size:kept.size}
+    const resting=keptSize(kept,form,state.data,exploring)
+    if(resting)return {inset,size:resting}
     const b=budget(view,inset,form)
     state.unit=b.unit
     const size=state.data?measure(state.data.level,form,b.value,ROOM/b.unit,6/b.unit,roofOf(b.unit),baseOf(b.unit)):null
