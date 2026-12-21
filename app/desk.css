@@ -301,11 +301,11 @@ body:has(.rp-stage[data-scrub]) .stage-chip { visibility:hidden }
   .rp-handle::after { left:9px }
 }
 @media screen and (max-width:359px) {
-  /* Explore is its icon, so the headline keeps its number and its name on one row. */
-  .rp-stage .stage-explore { width:44px; height:44px; min-height:0; padding:0; justify-content:center; border-radius:50% }
-  .rp-stage .stage-explore span { display:none }
-  .rp-result { right:68px }
-  .rp-line { margin-right:-20px !important }
+  /* The 3D button in the transport row is its icon here: the row has no room
+     for its two words, which stay its accessible name. */
+  .rp-transport .stage-explore { flex:none; width:48px; min-height:48px; padding:0; justify-content:center }
+  .rp-transport .stage-explore svg { display:block }
+  .rp-transport .stage-explore span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   .rp-figure { gap:6px }
   .rp-figure strong,.rp-figure strong.rp-price { font-size:30px }
   .rp-side-tag { font-size:12px !important; padding:2px 7px }

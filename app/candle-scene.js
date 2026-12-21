@@ -21,7 +21,7 @@ import { multiple } from './ui.js'
 // back toward the board for a loss; rails mark -1R (the stop), 0 and the
 // target. The newest close has no fin: it is the live order.
 const RISE=6,EDGE=.34,TOP=RISE+EDGE*2,BOARD=.22,LIP=.2,BODY=.2,THIN=.12,SHELF=.7,SLOTS=56,TICKS=10,TRAY=.08,STUD=BODY+.07,LEVEL=TRAY+.012
-const LEAN=.3,COS=Math.cos(LEAN),SIN=Math.sin(LEAN),FIN=.13,FRONT=1.45,PLATE=.05
+const LEAN=.3,COS=Math.cos(LEAN),SIN=Math.sin(LEAN),FIN=.13,FRONT=1.45,PLATE=.05,CAPTION=40
 const hash=t=>((Math.sin(t*.0001+12.9898)*43758.5453)%1+1)%1
 const none={r:0,g:0,b:0,x:0,y:0,z:0,hx:0,hy:0,hz:0}
 
@@ -108,7 +108,7 @@ function model(host,targets,handlers){
   const P=(x,y,z,o)=>{const w=W(x,y,z);return stage.project(w[0],w[1],w[2],o)}
   // The floor: z of a result in R.
   const depth=()=>lay.floor
-  const floorZ=v=>FRONT+depthAt(data.depth,v,depth())
+  const floorZ=v=>lay.front+depthAt(data.depth,v,depth())
 
   // The board takes the shape of the free part of the canvas, so a phone gets
   // a taller board with fewer candles instead of a shrunken wide one.
@@ -118,23 +118,26 @@ function model(host,targets,handlers){
     const roomW=Math.max(40,size.width-inset.left-inset.right),roomH=Math.max(40,size.height-inset.top-inset.bottom)
     // The margins carry the labels: the left one the prices, the bottom one
     // the times. Both are sized in screen pixels, so no label leaves the board.
-    let base=.6,label=.9,wide=10,unit=40,floor=3
-    for(let pass=0;pass<4;pass++){
+    let base=.6,label=.9,wide=10,unit=40,floor=3,front=FRONT
+    for(let pass=0;pass<5;pass++){
       // The floor takes about a fifth of the picture's height on screen.
       floor=(TOP+LIP+base)*(narrow?.26:.22)/SIN
-      const tall=(TOP+LIP+base)+floor*SIN+(FRONT)*SIN
+      const tall=(TOP+LIP+base)+floor*SIN+front*SIN
       wide=Math.max(4.6,Math.min(24,roomW/roomH*tall*.97-label-LIP))
       unit=roomW/(wide+label+LIP)
       label=Math.max(.4,Math.min(1.8,labels.gutter(narrow)/unit))
       base=Math.max(.36,Math.min(1.2,(narrow?30:34)/unit))
+      // The gap between the board's foot and the floor holds the floor's
+      // name: at least CAPTION pixels on screen, however small the board.
+      front=Math.max(FRONT,CAPTION/(SIN*unit))
     }
     const future=Math.max(narrow?wide*.2:wide*.13,labels.rail(narrow)/unit)
-    const next={wide,label,base,small:narrow,future,unit,floor,gutter:labels.gutter(narrow),rail:labels.rail(narrow)}
-    if(!lay||['wide','label','base','future','floor'].some(key=>Math.abs(next[key]-lay[key])>.01)||next.small!==lay.small){lay=next;relay()}
+    const next={wide,label,base,small:narrow,future,unit,floor,front,gutter:labels.gutter(narrow),rail:labels.rail(narrow)}
+    if(!lay||['wide','label','base','future','floor','front'].some(key=>Math.abs(next[key]-lay[key])>.01)||next.small!==lay.small){lay=next;relay()}
     else axis()
     // The box around the leaning board and the floor in front of it.
     const x0=-wide/2-label,x1=wide/2+LIP,top=W(0,TOP+LIP,-BOARD),foot=W(0,-base,SHELF)
-    return {azimuth:0,elevation:LEAN,box:[[x0,-base,top[2]],[x1,top[1],Math.max(foot[2],FRONT+floor)]],inset}
+    return {azimuth:0,elevation:LEAN,box:[[x0,-base,top[2]],[x1,top[1],Math.max(foot[2],front+floor)]],inset}
   }
   function relay(){
     if(!stage||!lay)return
@@ -152,11 +155,13 @@ function model(host,targets,handlers){
     curtain.position.set((n+right)/2,TOP/2,SHELF/2)
     edge.position.set(n,TOP/2,SHELF+.05)
     set?.release()
+    // The studio's wall stands behind the board's top edge, wherever the
+    // floor starts: ground() would set it from the plate alone.
     // The plate is the floor's only box and it is almost flat, so it bakes no
     // shade: at a low angle the baked layer's depth offset would lift it over
     // the plate and paint the whole floor grey. The fins' live shadows remain.
-    set=ground(stage,{boxes:[[-lay.wide/2-.1,-b,FRONT-.1,n+.1,-b+PLATE,FRONT+lay.floor+.1]],level:-b,depth:.5,sun:0,sky:0})
-    block(tray,fine,0,{x:(n-lay.wide/2)/2,y:-b+PLATE/2,z:FRONT+lay.floor/2,hx:(n+lay.wide/2)/2+.1,hy:PLATE/2,hz:lay.floor/2+.1,r:.953,g:.957,b:.969},.04)
+    set=ground(stage,{boxes:[[-lay.wide/2-.1,-b,lay.front-.1,n+.1,-b+PLATE,lay.front+lay.floor+.1]],level:-b,depth:.5,sun:0,sky:0,back:Math.min(lay.front-4.1,W(0,TOP+LIP,-BOARD)[2]-.25)})
+    block(tray,fine,0,{x:(n-lay.wide/2)/2,y:-b+PLATE/2,z:lay.front+lay.floor/2,hx:(n+lay.wide/2)/2+.1,hy:PLATE/2,hz:lay.floor/2+.1,r:.953,g:.957,b:.969},.04)
     tray.getAttribute('position').needsUpdate=true
     if(data)aims()
   }
@@ -178,7 +183,7 @@ function model(host,targets,handlers){
   function axis(){
     if(!axes||!data?.depth)return
     const open=Boolean(stage?.exploring)
-    const key=data.depth.ticks.map(t=>t.r).join()+'/'+data.depth.lo+'/'+data.depth.hi+'/'+lay.floor+'/'+lay.wide+'/'+data.floorTitle+'/'+open
+    const key=data.depth.ticks.map(t=>t.r).join()+'/'+data.depth.lo+'/'+data.depth.hi+'/'+lay.floor+'/'+lay.wide+'/'+lay.front+'/'+data.floorTitle+'/'+open
     if(key===ticked)return
     ticked=key
     // Under the hidden part the floor holds no fin: its scale is read there,
@@ -187,7 +192,8 @@ function model(host,targets,handlers){
     // Its name is a caption over the middle of the floor, between the board's
     // foot and the floor's back rail. Opened, the camera drops toward the
     // floor and that gap closes, so the name moves to the floor's front edge.
-    const z=open?FRONT+lay.floor+.75:FRONT*.45
+    // At rest it sits half its height plus a gap behind the plate's back edge.
+    const z=open?lay.front+lay.floor+.75:lay.front-.1-14/(SIN*lay.unit)
     axes.set({depth:{ticks:data.depth.ticks.map(t=>({at:[x,y,floorZ(t.r)],text:multiple(t.r)})),side:'right',
       title:{text:data.floorTitle,at:[(nowX()-lay.wide/2)/2,y,z]}},quiet:true})
   }
