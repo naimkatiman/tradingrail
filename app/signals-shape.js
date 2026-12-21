@@ -1,5 +1,5 @@
 import { levels } from '../lib/levels.js'
-import { day } from './ui.js'
+import { day, amount } from './ui.js'
 
 // The view's two meaning colours. A loss is a cool red, so it never reads as
 // the amber of the cost layer; a gain is the shell's green. mark fills the
@@ -34,7 +34,11 @@ export function signalModel(points,draw=false){
   const n=Math.max(0,points.length-1)
   const net=new Float64Array(n+1),gross=new Float64Array(n+1),fees=new Float64Array(n+1),trade=new Float64Array(n),tradeGross=new Float64Array(n)
   const stop=new Float64Array(n),target=new Float64Array(n),kind=new Array(n),t=new Float64Array(n+1)
-  let lo=0,hi=0,laneLo=0,laneHi=0,wins=0,losses=0,spread=0,charges=0
+  // The two strata as running sums: what the spread and what fee plus slippage had taken by each exit.
+  const spreadAt=new Float64Array(n+1),chargesAt=new Float64Array(n+1)
+  // The worst losing streak by each exit, counted as lib/research.js summary() counts longest.
+  const streak=new Uint32Array(n+1)
+  let lo=0,hi=0,laneLo=0,laneHi=0,wins=0,losses=0,spread=0,charges=0,run=0
   t[0]=points[0]?.t??0
   for(let i=1;i<=n;i++){
     const p=points[i],o=p.order
@@ -52,11 +56,14 @@ export function signalModel(points,draw=false){
     if(Number.isFinite(o?.spread))spread+=o.spread
     if(Number.isFinite(o?.charges))charges+=o.charges
     fees[i]=draw?net[i]:Math.min(gross[i],net[i]+charges)
+    chargesAt[i]=fees[i]-net[i];spreadAt[i]=gross[i]-fees[i]
     const path=reach(o)
     stop[k]=path.stop;target[k]=path.target
     laneLo=Math.min(laneLo,v,Math.min(tradeGross[k],0));laneHi=Math.max(laneHi,v,tradeGross[k])
     if(v>0)wins++
     else if(v<0)losses++
+    run=v<0?run+1:0
+    streak[i]=Math.max(streak[k],run)
   }
   const marks=n?levels(lo,hi,5):[0]
   const step=marks.length>1?marks[1]-marks[0]:1
@@ -65,7 +72,58 @@ export function signalModel(points,draw=false){
   const top=hi>0?Math.ceil(hi/step-1e-9)*step:0,bottom=lo<0?Math.floor(lo/step+1e-9)*step:0
   laneLo=Math.min(laneLo,-1);laneHi=Math.max(laneHi,1)
   const kinds=exitKinds(trade,kind,tradeGross)
-  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,lo,hi,top,bottom,step,laneLo,laneHi,wins,losses,spread,charges}
+  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,lo,hi,top,bottom,step,laneLo,laneHi,wins,losses,spread,charges,spreadAt,chargesAt,streak}
+}
+
+// Where the run stood at exit i, split the way the cost layer is drawn: the
+// result before costs, what the spread took, what fee and slippage took, and
+// the result after costs. A held finger reads this into the headline.
+export function runAt(model,i){
+  const k=Math.max(0,Math.min(model.n,Math.round(i)||0))
+  return {i:k,gross:model.gross[k],spread:model.spreadAt[k],charges:model.chargesAt[k],net:model.net[k]}
+}
+
+// The legend's three terms as printed beside the result after costs, so that
+// before costs less both strata is that result to the cent. The figure and
+// the result before costs print as rounded; the two strata share the cents
+// those leave, each moved at most one cent off its own rounding, onto the
+// stratum its rounding favours most and never below zero. A figure that
+// rounds to zero carries no sign (float residue left 3.55e-15 of spread at
+// 0 bps, which would print as -0.00R). format: a number to its signed text
+// (ui.js multiple).
+export function costTerms(gross,spread,charges,net,format){
+  const cents=v=>Math.round(Number(amount(v).replace(/,/g,''))*100)
+  const G=cents(gross),N=cents(net),c=[cents(spread),cents(charges)],raw=[spread*100,charges*100]
+  for(let d=G-N-c[0]-c[1],guard=0;d&&guard<4;guard++,d=G-N-c[0]-c[1]){
+    const step=Math.sign(d),room=k=>step>0||c[k]>0
+    // A cent goes to the stratum rounded down the most, or comes off the one rounded up the most.
+    const lean=k=>step*(raw[k]-c[k])
+    const k=room(0)&&(!room(1)||lean(0)>=lean(1))?0:1
+    if(!room(k))break
+    c[k]+=step
+  }
+  const shown=v=>{const text=format(v);return /[1-9]/.test(text)?text:format(0)}
+  return {figure:shown(N/100),gross:shown(G/100),spread:shown(-c[0]/100),charges:shown(-c[1]/100)}
+}
+
+// The headline's words while a finger holds exit i, each scoped to the first
+// i exits: the figure, the three terms (the worst losing streak so far on the
+// drawdown chart) and the count beside the figure. rest: that count's words
+// for the whole history ('126 trades', or with the test's name before it).
+// format: a number to its signed text (ui.js multiple); the terms add up as
+// printed (costTerms).
+export function heldReading(model,i,format,rest){
+  const at=runAt(model,i)
+  return {i:at.i,net:at.net,...costTerms(at.gross,at.spread,at.charges,at.net,format),
+    streak:String(model.streak[at.i]),scope:at.i<model.n?String(rest).replace(/\d+ trades$/,at.i+' of '+model.n+' trades'):String(rest)}
+}
+
+// The two cost strata over the whole history, summed from the verified rows
+// the summary scored (lib/proof.js result() reports spread and charges for each).
+export function costSplit(rows){
+  let spread=0,charges=0
+  for(const row of rows||[])if(Number.isFinite(row.net)){spread+=row.spread||0;charges+=row.charges||0}
+  return {spread,charges}
 }
 
 // The trade lane is one row per way a trade closed, in the order of the exit
@@ -174,33 +232,42 @@ export function crossings(ys,x){
 
 // Where the selected tag sits: side is '' (centred on its stem), 'sp-left'
 // (the card to the left of the exit) or 'sp-right'; lift raises the card
-// above the cost handle when no side clears it. Near an end of the run it
-// leans inward; it never covers the handle (knob) or leaves the screen.
-// foot and knob are screen points in CSS pixels; knob may be null. roof(a,b)
+// above a wide screen's cost card when no side clears it. Near an end of the
+// run it leans inward; it never covers the card or leaves the screen. foot
+// and knob (the card's top-left corner) are screen points in CSS pixels; knob
+// is null where the cost control sits in the bar. roof(a,b)
 // is the highest the foot may sit for a card spanning a to b (below the
 // headline where the card would meet it), or one number for every span.
 // left is where the card may start (right of the value levels). top is
-// where the foot ends up for that side.
-export const TAG={narrow:{w:112,h:60},small:{w:176,h:60},wide:{w:204,h:80}}
+// where the foot ends up for that side; shift moves a right-leaning card
+// right of the levels.
+// A wide screen's tag is the whole reading (three lines); a phone's is the result and how it closed.
+export const TAG={narrow:{w:112,h:44},small:{w:176,h:44},wide:{w:272,h:86}}
+// The cost card on a wide screen's right column (signals-stage.css .sp-handle).
+export const CARD={w:228,h:108}
 export function leanFor(p,foot,knob,small,width,roof=0,left=4){
   // Under 360 px the tag drops the closing reason (signals-stage.css), so it is narrower.
   const {w,h}=!small?TAG.wide:width<360?TAG.narrow:TAG.small
   const ceiling=typeof roof==='function'?roof:()=>roof
   const first=p>.62?'sp-left':p<.22?'sp-right':''
   const order=[first,...['','sp-left','sp-right'].filter(k=>k!==first)]
-  const span=k=>k==='sp-left'?[foot[0]-w+24,foot[0]+24]:k==='sp-right'?[foot[0]-24,foot[0]+w-24]:[foot[0]-w/2,foot[0]+w/2]
+  // A card leaning right steps off the value levels by up to 14 px, its stem moving toward its corner.
+  const nudge=k=>k==='sp-right'?Math.max(0,Math.min(14,left-(foot[0]-24))):0
+  const span=k=>k==='sp-left'?[foot[0]-w+24,foot[0]+24]:k==='sp-right'?[foot[0]-24+nudge(k),foot[0]+w-24+nudge(k)]:[foot[0]-w/2,foot[0]+w/2]
   const low=k=>{const [a,b]=span(k);return ceiling(a,b)}
   const y=k=>Math.max(foot[1],low(k))
-  // A phone's grip stands right of the knob with its value under it; a desktop's pill runs to the right.
-  const handle=knob&&(small?[knob[0]-10,knob[0]+72,knob[1]-26,knob[1]+58]:[knob[0]-12,knob[0]+278,knob[1]-26,knob[1]+26])
+  // The card runs right of its corner and down to its break-even line.
+  const handle=knob&&!small&&[knob[0]-4,knob[0]+CARD.w+4,knob[1]-4,knob[1]+CARD.h+4]
   const inside=k=>{const [a,b]=span(k);return a>=left&&b<=width-4}
   const clear=k=>{const [a,b]=span(k);return !handle||b<=handle[0]||a>=handle[1]||y(k)<=handle[2]||y(k)-h>=handle[3]}
   const side=order.find(k=>inside(k)&&clear(k))
-  if(side!==undefined)return {side,lift:0,top:low(side)}
+  if(side!==undefined)return {side,lift:0,top:low(side),shift:nudge(side)}
   // Nothing clears the handle: the inward card rises over it, as far as the headline allows.
   const fallback=order.find(inside)??first
-  if(!handle)return {side:fallback,lift:0,top:low(fallback)}
-  return {side:fallback,lift:Math.max(0,Math.min(y(fallback)-handle[2]+4,y(fallback)-low(fallback))),top:low(fallback)}
+  const shift=nudge(fallback)
+  // A card that only misses the screen or the levels stays at its point.
+  if(clear(fallback))return {side:fallback,lift:0,top:low(fallback),shift}
+  return {side:fallback,lift:Math.max(0,Math.min(y(fallback)-handle[2]+4,y(fallback)-low(fallback))),top:low(fallback),shift}
 }
 
 // The money line of one exit's readout: that trade's own cost, then where

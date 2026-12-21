@@ -1,7 +1,7 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, phone, daylight, materials, corners, blocks, block, ground } from './clay-world.js'
 import { signalChart, scrubbing } from './signals-flat.js'
-import { crossings, laneSlots, leanFor, dateTicks, rowButtons, LOSS, GAIN } from './signals-shape.js'
+import { crossings, laneSlots, leanFor, dateTicks, rowButtons, LOSS, GAIN, CARD } from './signals-shape.js'
 import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BufferGeometry, BufferAttribute, DynamicDrawUsage, Color } from '../lib/three.js'
 
 // SignalProof as one porcelain stand. On its deck the running result after
@@ -16,13 +16,22 @@ import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BufferGeometry, Buffe
 // target. Text states every value; the model places it.
 const MOST=480
 const spreadTone=new Color('#f5c063'),feeTone=new Color('#e49a2e'),lipTone=new Color('#b55f08')
+const levelTone=new Color('#c3cad8'),zeroTone=new Color('#56637c')
 const lift=1.14
 
-function sizes(compact){
+function sizes(compact,stacked=compact){
   // World units. A phone gets a taller stand, so the whole run fills half the screen.
   const L=compact?12:16,rise=compact?12.8:6.4,lane=compact?4.6:2.5
-  return {compact,L,rise,lane,gap:compact?.62:.5,below:compact?1.7:.62,side:L/2+.45,
-    zb:-.62,zf:.32,back:-1.1,front:.78,wall:.13,out:.07}
+  // gut: the wall's left margin, where the value levels are printed on the
+  // stand itself. col: a wide screen's right column, where the cost card and
+  // the exit groups stand on the stand instead of hanging past its edge.
+  // Under 1000 px the cost control sits in the bar and the groups in a row
+  // under the lane, so the stand has no right column.
+  // The ridge stands close in front of the wall, so a level read off the
+  // wall's grid agrees with the ridge's front edge.
+  const back=-1.1,wall=.13,zb=back+wall+.05
+  return {compact,stacked,L,rise,lane,gap:compact?.62:.5,below:compact||stacked?1.0:.8,side:L/2+.45,gut:compact?2.2:1.25,col:stacked?0:5.4,
+    zb,zf:zb+.5,back,front:.78,wall,out:.07}
 }
 
 // A growing list of lit triangles with their own normals and colours. It
@@ -93,7 +102,9 @@ function model(host,targets,handlers){
   const set=blocks(fine,10),marks=blocks(rough,MOST),hero=blocks(fine,12),pieces=blocks(rough,8)
   const bodyMesh=new Mesh(body.geometry,glazed),costMesh=new Mesh(cost.geometry,resin),edgeMesh=new Mesh(edges.geometry,new MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:0}))
   const setMesh=new Mesh(set,porcelain),markMesh=new Mesh(marks,glazed),heroMesh=new Mesh(hero,glazed),pieceMesh=new Mesh(pieces,line)
-  const panelGeo=blocks(rough,4),panelMesh=new Mesh(panelGeo,inlay),capGeo=blocks(fine,1),capMesh=new Mesh(capGeo,capTone),grid=blocks(rough,12),gridMesh=new Mesh(grid,inlay)
+  // Level lines: a quiet slate, the zero line darker, matte so they never glint.
+  const rule=new MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0})
+  const panelGeo=blocks(rough,4),panelMesh=new Mesh(panelGeo,inlay),capGeo=blocks(fine,1),capMesh=new Mesh(capGeo,capTone),grid=blocks(rough,12),gridMesh=new Mesh(grid,rule)
   const meshes=[bodyMesh,costMesh,edgeMesh,setMesh,markMesh,heroMesh,pieceMesh,panelMesh,capMesh,gridMesh]
   // Only the stand casts: a shadow of the ridge, the marks or the selection
   // would read as another series (a ghost behind the selected mark did).
@@ -128,7 +139,7 @@ function model(host,targets,handlers){
   function build(){
     floor?.release()
     const base=-(d.gap+d.lane+d.below)
-    floor=ground(stage,{boxes:[[-d.side,base,d.back,d.side,0,d.front],[-d.L/2-.3,0,d.back,d.L/2+.3,d.rise+.18,d.back+d.wall]],level:base})
+    floor=ground(stage,{boxes:[[-d.side-d.gut,base,d.back,d.side+d.col,0,d.front],[-d.L/2-.3-d.gut,0,d.back,d.L/2+.3+d.col,d.rise+.18,d.back+d.wall]],level:base})
   }
   function drawRidge(){
     const n=data.n,net=show.net,gross=show.gross,fees=show.fees,zf=d.zf,zb=d.zb,draw=data.draw
@@ -151,8 +162,12 @@ function model(host,targets,handlers){
       const ra=sign>0?Math.max(0,ya-sink):ya,rb=sign>0?Math.max(0,yb-sink):yb
       const face=[[xa,p0,zf,0,0,1],[xb,p0,zf,0,0,1],[xb,p0+yb,zf,0,0,1],[xa,p0+ya,zf,0,0,1]]
       const rear=[[xb,p0,zb,0,0,-1],[xa,p0,zb,0,0,-1],[xa,p0+ra,zb,0,0,-1],[xb,p0+rb,zb,0,0,-1]]
-      if(sign>0){body.quad(...face,col);body.quad(...rear,col)}
-      else{body.quad(face[3],face[2],face[1],face[0],col);body.quad(rear[3],rear[2],rear[1],rear[0],col)}
+      // The face darkens toward the plate it stands on, so the ridge reads as
+      // a lit form rising off the zero line rather than a flat cut-out. Every
+      // column has the same tone at its top edge, so no value is shaded.
+      const base=tint(col,.8),peak=tint(col,1.04)
+      if(sign>0){body.quad(...face,[base,base,peak,peak]);body.quad(...rear,col)}
+      else{body.quad(face[3],face[2],face[1],face[0],[peak,peak,base,base]);body.quad(rear[3],rear[2],rear[1],rear[0],col)}
       const top=[[xa,p0+ya,zf,...na],[xb,p0+yb,zf,...nb],[xb,p0+rb,zb,...nb],[xa,p0+ra,zb,...na]]
       if(sign>0)body.quad(...top,tint(col,1.08))
       else body.quad(top[3],top[2],top[1],top[0],tint(col,.92))
@@ -198,8 +213,8 @@ function model(host,targets,handlers){
   }
   function drawSet(){
     const base=-(d.gap+d.lane+d.below),L=d.L,open=scale.plate>.01
-    part(set,fine,0,-d.side,base,d.back,d.side,0,d.front,.08)
-    part(set,fine,1,-L/2-.3,0,d.back,L/2+.3,d.rise+.18,d.back+d.wall,.04)
+    part(set,fine,0,-d.side-d.gut,base,d.back,d.side+d.col,0,d.front,.08)
+    part(set,fine,1,-L/2-.3-d.gut,0,d.back,L/2+.3+d.col,d.rise+.18,d.back+d.wall,.04)
     // The plate at zero, on two posts, when the ridge has anything under zero.
     part(set,fine,2,-L/2-.3,scale.plate-.035,d.zb-.12,L/2+.3,open?scale.plate+.0:0,d.zf+.12,.02)
     part(set,fine,3,-L/2-.3,0,d.zb-.12,-L/2-.12,open?scale.plate:0,d.zf+.12,.02)
@@ -212,18 +227,19 @@ function model(host,targets,handlers){
       part(panelGeo,rough,k,-L/2-.2,r.bottom-pad,d.front,L/2+.2,r.top+pad,d.front+.012,.04)
       part(pieces,rough,k,-L/2-.2,r.zero-zt,d.front+.012,L/2+.2,r.zero+zt,d.front+.018,.004)
     }
-    // Level lines on the back wall, one per numbered level.
+    // Level lines, one per numbered level, in the plane of the ridge's front
+    // edge (just behind it, so the ridge covers them where it stands higher):
+    // a label, its line and the value it names are read at one depth. They
+    // run from the label to the last exit and no further.
     let k=0
     for(let v=data.bottom;v<=data.top+1e-9&&k<12;v+=data.step){
-      const y=yOf(v),h=Math.max(.008,stage.pixels(0,y,d.back)*.75)
-      part(grid,rough,k++,-L/2-.25,y-h,d.back+d.wall,L/2+.25,y+h,d.back+d.wall+.006,.003)
+      const y=yOf(v),h=Math.max(.006,stage.pixels(0,y,d.zf)*(Math.abs(v)<1e-9?.75:.5))
+      part(grid,rough,k++,-L/2-.12,y-h,d.zf-.016,L/2,y+h,d.zf-.01,.002,Math.abs(v)<1e-9?zeroTone:levelTone)
     }
     while(k<12)block(grid,rough,k++,none,0)
   }
-  // Lane marks: a gain rises, a loss hangs, each in its own row; a trade
-  // closed by its time limit is half as wide as one closed by its stop or
-  // target, so how it closed reads from the row and the shape. A lit group
-  // keeps its colour, the rest fade.
+  // Lane marks: a gain rises, a loss hangs, each in its own row, so how a
+  // trade closed reads from its row. A lit group keeps its colour, the rest fade.
   const faded={gain:mix(gain,'#e3e7ee',.72),loss:mix(loss,'#e3e7ee',.72)}
   function drawLane(){
     const n=data.n,trade=show.trade,front=d.front+.012,pitch=d.L/Math.max(1,n)
@@ -234,8 +250,10 @@ function model(host,targets,handlers){
       if(k>=MOST)break
       if(i+1>grown*n+1e-9){block(marks,rough,k++,none,0);continue}
       const r=rowOf(i),xc=x(i+1),least=stage.atLeast(.001,xc,r.zero,front,1.25)
-      const v=trade[i],full=dense?Math.max(pitch*.5,least):Math.min(pitch*.34,Math.max(pitch*.3,least)),y0=r.zero,y1=laneY(v,i)
-      const hx=data.kind[i]==='time'?full*.5:full,dim=lit&&data.kind[i]!==lit
+      // Every mark has the same width: its row says how the trade closed. A
+      // time exit drawn half as wide went under a pixel on a phone and read as noise.
+      const v=trade[i],full=dense?Math.max(pitch*.5,least):Math.min(pitch*.4,Math.max(pitch*.3,least)),y0=r.zero,y1=laneY(v,i)
+      const hx=full,dim=lit&&data.kind[i]!==lit
       const lo=Math.min(y0,y1),hi=Math.max(y0,y1,lo+.01)
       part(marks,rough,k++,xc-hx,lo,front,xc+hx,hi,front+d.out,Math.min(hx*.6,.02),v>=0?(dim?faded.gain:gain):(dim?faded.loss:loss))
     }
@@ -263,7 +281,7 @@ function model(host,targets,handlers){
     if(!data.draw&&gross-net>1e-4)part(hero,fine,3,xc-dot,yOf(gross)-dot,d.zf+.012,xc+dot,yOf(gross)+dot,d.zf+.012+thin,dot*.96,lipTone)
     // The selected mark steps forward only a little: a deep step printed an occlusion smear on the panel.
     const v=data.trade[i-1],g=data.tradeGross[i-1],r=rowOf(i-1),front=d.front+.012+push*.03,deep=front+d.out*1.1
-    const col=v>=0?gain:loss,bright=tint(col,lift),hx=Math.max(d.L/n*.42,px*3.5)*(data.kind[i-1]==='time'?.6:1)
+    const col=v>=0?gain:loss,bright=tint(col,lift),hx=Math.max(d.L/n*.42,px*3.5)
     const y0=r.zero,y1=laneY(v,i-1)
     // The trade itself, stepped forward: its result bar from entry (the row's
     // zero) with the cost an amber cap from after to before costs, and beside
@@ -334,22 +352,41 @@ function model(host,targets,handlers){
     const inset=handlers.inset(size,compact,stage?.exploring)
     // A phone's stand takes the shape of the room it has: tall on a tall
     // screen, lower and wider on a short one, so it always fills the width.
-    let next=compact===d.compact?d:sizes(compact)
+    const stacked=handlers.row(compact)
+    let next=compact===d.compact&&stacked===d.stacked?d:sizes(compact,stacked)
     if(compact&&!stage?.exploring){
       const w=size.width-inset.left-inset.right,h=size.height-inset.top-inset.bottom
       const fit=w>40&&h>40?(next.L+.9)*h/w*.98-(next.gap+next.lane+next.below+.3):next.rise
       const rise=Math.max(6.4,Math.min(18,fit))
       if(Math.abs(rise-next.rise)>.2)next={...next,rise}
     }
+    // The cost card keeps its size in pixels, so the right column is as wide
+    // as the card needs at this scale (wider on a 1024 px screen than at 1440).
+    // The dates under the lane keep their size too, so the face below the
+    // lane is tall enough to hold them on any screen.
+    if(!compact&&!stage?.exploring){
+      const w=size.width-inset.left-inset.right,h=size.height-inset.top-inset.bottom,dated=!handlers.small(false)
+      const least=stacked?1:.8
+      let col=next.col,below=next.below
+      for(let k=0;k<3;k++){
+        const unit=Math.max(1,Math.min(w/(next.L+next.gut+col+.9),h/(next.rise+next.gap+next.lane+below+1.2)))
+        if(!stacked)col=Math.max(4.5,(CARD.w+54)/unit)
+        below=dated?Math.max(least,44/unit):least
+      }
+      if(Math.abs(col-next.col)>.15||Math.abs(below-next.below)>.05)next={...next,col,below}
+    }
     if(next!==d){d=next;if(stage&&data){scale=measure(data);build();label(true)}}
     // A new resting camera changes how many pixels a world unit covers.
     redraw()
     const base=-(d.gap+d.lane+d.below)
-    return {azimuth:compact?.06:.12,elevation:compact?.13:.17,box:[[-d.side,base,d.back],[d.side,d.rise+.3,d.front+.2]],inset}
+    // Square to the stand: a turned camera skewed the plinth and pulled the
+    // levels off the lines they name. The low elevation keeps the deck and the
+    // depth of the strata readable without bending a comparison.
+    return {azimuth:0,elevation:compact?.13:.15,box:[[-d.side-d.gut,base,d.back],[d.side+d.col,d.rise+.3,d.front+.2]],inset}
   }
   function start(){
     stage=createStage(host,{
-      look:{...daylight,keyRise:.07},
+      look:{...daylight,keyRise:.07,sunPower:6.2,fillPower:.75},
       home,
       scrub:{...scrubbing(handlers,()=>data?.n||0,(p,event)=>handlers.hover(p,event),()=>{
         const at=selected?stage.project(x(selected),yOf(Math.max(0,show.gross[selected],show.net[selected]))+.3,d.zf,[0,0]):null
@@ -374,7 +411,7 @@ function model(host,targets,handlers){
   }
   let axes=null,lanes=null
   function anchors(){
-    const {tag,kinds,knob,costName,laneName}=targets
+    const {tag,kinds,knob,rows}=targets
     // The flag's foot stays below the headline and the flag inside the screen on the side it leans to.
     const wide=()=>{
       const small=handlers.small(phone(stage)),top=tagTop||handlers.roof(small),side=small?54:70,far=small?96:120
@@ -389,29 +426,34 @@ function model(host,targets,handlers){
     kinds.forEach((node,k)=>stage.anchor(node,out=>{
       const r=scale.rows[k]
       if(!data?.n||!r)return false
-      if(handlers.small(phone(stage))){out.set(0,-(d.gap+d.lane+d.below),d.front);return true}
+      if(handlers.row(phone(stage))){out.set((d.col-d.gut)/2,-(d.gap+d.lane+d.below),d.front);return true}
       // Rows shorter than a button (a small window) fan the buttons apart.
       out.set(d.L/2+.2,rowButtons(scale.rows,stage.pixels(d.L/2,scale.low,d.front)*46)[k],d.front+.012)
       return true
     },()=>{
       // A phone's row is clamped as one, so its buttons never part.
-      if(!handlers.small(phone(stage)))return [0,0,0,0]
+      if(!handlers.row(phone(stage)))return [0,0,0,0]
       const h=handlers.half()+8
       return [0,h+(handlers.aside?.()||0),0,h+(handlers.lead?.()||0)]
     }))
-    knobAnchor=stage.anchor(knob,out=>{
+    // Each row's swatch, centred in the stand's left margin and on its row
+    // (the target and stop rows meet at their zero lines).
+    rows.forEach((node,k)=>stage.anchor(node,out=>{
+      const r=scale.rows[k]
+      if(!data?.n||!r)return false
+      out.set(-d.L/2-.33-d.gut/2,(r.top+r.bottom)/2,d.front+.012);return true
+    }))
+    stage.anchor(knob,out=>{
       if(!data?.n||data.draw)return false
-      const n=data.n;out.set(x(n),yOf((show.fees[n]+show.gross[n])/2),d.zf);return true
+      out.set(...card());return true
     })
-    // The fee and slippage line stands under the handle's pill, beside the stratum it names.
-    stage.anchor(costName,out=>{
-      if(!data?.n||data.draw||handlers.small(phone(stage)))return false
-      const n=data.n;out.set(x(n),yOf((show.fees[n]+show.gross[n])/2),d.zf);return true
-    })
-    stage.anchor(laneName,out=>{if(!data?.n||d.compact)return false;out.set(-d.L/2-.3,(scale.rows[0]?.zero??-d.gap),d.front);return true})
     axes=stage.axes();lanes=stage.axes()
   }
-  let knobAnchor=null,labelled=''
+  let labelled=''
+  // The cost card's top-left corner: on the right column, level with the top
+  // value line, at least 30 px right of the run's last point so a tag leaning
+  // left from it (its stem 24 px from its right end) clears the card.
+  const card=()=>[d.L/2+Math.max(.6,stage.pixels(d.L/2,yOf(data.top),d.zf)*30),yOf(data.top),d.zf]
   // Which way the flag leans, worked out when the selection or the frame
   // changes, never per drawn frame.
   const foot=[0,0],spot=[0,0],edge=[0,0]
@@ -419,7 +461,7 @@ function model(host,targets,handlers){
     if(flat||!stage||!data?.n||!selected)return
     const n=data.n,at=stage.project(x(selected),yOf(Math.max(0,show.gross[selected],show.net[selected])),d.zf,foot)
     if(!at)return
-    const knob=!data.draw&&stage.project(x(n),yOf((show.fees[n]+show.gross[n])/2),d.zf,spot),small=handlers.small(phone(stage))
+    const small=handlers.small(phone(stage)),knob=!data.draw&&!handlers.docked()&&stage.project(...card(),spot)
     // The value levels stand just left of the stand: the flag starts right of them.
     const levels=stage.project(-d.L/2-.36,yOf(data.top),d.zf,edge)
     const place=leanFor(n>1?(selected-1)/(n-1):.5,at,knob||null,small,stage.width,(a,b)=>handlers.roof(small,a,b),levels?levels[0]+8:4)
@@ -434,15 +476,18 @@ function model(host,targets,handlers){
     if(!force&&key===labelled)return
     labelled=key
     const R=v=>(v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
-    axes.set({value:{min:data.bottom,max:data.top,most:d.compact?4:5,side:'left',format:R,at:v=>[-d.L/2-.36,yOf(v),d.zf],stop:v=>[-d.L/2,yOf(v),d.zf]}})
-    // Printed on the stand's face under the lane: when the run began and when it ended.
-    const below=scale.low-Math.max(.06,stage.pixels(0,scale.low,d.front)*5)
-    lanes.set({along:{side:'below',ticks:dateTicks(data.t,data.n,2).map(({i,text})=>({at:[x(i),below,d.front+.012],text}))}})
+    // Printed on the wall's left margin, at the start of the line each names.
+    axes.set({value:{min:data.bottom,max:data.top,most:d.compact?4:5,side:'left',format:R,at:v=>[-d.L/2-.12,yOf(v),d.zf],stop:v=>[-d.L/2,yOf(v),d.zf]}})
+    // Printed on the stand's face under the lane: when the run began, ended,
+    // and one day between. A phone reads the date of an exit in the headline
+    // while a finger holds it, so its narrow face carries no dates.
+    const below=scale.low-Math.max(.06,stage.pixels(0,scale.low,d.front)*7)
+    lanes.set({along:{side:'below',ticks:handlers.small(d.compact)?[]:dateTicks(data.t,data.n,3).map(({i,text})=>({at:[x(i),below,d.front+.012],text}))}})
   }
   function fallback(){
     flat=true
     host.classList.remove('sp-live')
-    axes=lanes=knobAnchor=null
+    axes=lanes=null
     chart=signalChart(host,targets,handlers)
     chart.focus(lit)
     if(data){chart.set(data);chart.point(selected)}
@@ -469,7 +514,7 @@ function model(host,targets,handlers){
       if(flat){data=next;chart.set(next);return}
       const first=!data,fresh=first||next.n!==data.n||next.draw!==data.draw
       data=next
-      if(first)d=sizes(phone(stage.width?stage:{width:host.clientWidth}))
+      if(first){const compact=phone(stage.width?stage:{width:host.clientWidth});d=sizes(compact,handlers.row(compact))}
       scale=measure(next)
       slots=laneSlots(next.trade,MOST)
       goal={net:next.net,gross:next.gross,fees:next.fees,trade:next.trade}
@@ -510,7 +555,7 @@ function model(host,targets,handlers){
     destroy(){
       chart?.destroy()
       scrap()
-      for(const item of [body.geometry,cost.geometry,edges.geometry,set,marks,hero,pieces,panelGeo,capGeo,grid,resin,glazed,inlay,capTone,line,edgeMesh.material])item.dispose()
+      for(const item of [body.geometry,cost.geometry,edges.geometry,set,marks,hero,pieces,panelGeo,capGeo,grid,resin,glazed,inlay,capTone,line,rule,edgeMesh.material])item.dispose()
       host.classList.remove('sp-live')
     }
   }
