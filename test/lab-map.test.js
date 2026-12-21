@@ -599,6 +599,25 @@ test('a number on the wall stays above the wall\'s foot, never off its bottom ed
   delete globalThis.getComputedStyle
 })
 
+// The defect: the foot level was centred on the wall's foot line, so half of
+// it always fell below the foot, every place along it failed, and the wall
+// showed its tick mark with no number. The foot is the wall's bottom edge,
+// drawn by the base: it takes neither a tick nor a word of the first screen.
+test('every level tick on the wall carries its number, square to the camera',()=>{
+  // Front wall square to the camera: its top edge at y 100, its foot at y 290, the foot level -0.30R on the foot.
+  const at=(u,v,where)=>where==='level'?[20,200-u*300]:where==='foot'?[20+u*50,290]:where==='front'?[20+u*50,300]:where==='right'?[334,100-v*12]:where==='back'?[20+u*50,10]:[20+u*50,100-v*12]
+  const levels=[{value:-.3,text:'-0.30R',foot:true},{value:0,text:'0.00R'},{value:.2,text:'+0.20R'}]
+  const spec=mapSpec({...specText,levels},at,{width:1440,height:960})
+  const host=labelDom(),labels=mapLabels(host)
+  labels.place(spec)
+  for(const l of levels){
+    const tick=spec.marks.includes('M20.0 '+at(l.value,0,'level')[1].toFixed(1)+'l-5 0')
+    const node=host.children[0].children.find(n=>n.tag==='span'&&n.textContent===l.text)
+    assert.equal(tick,node?.style.visibility==='visible',l.text+': a tick '+(tick?'with no number':'missing'))
+  }
+  delete globalThis.getComputedStyle
+})
+
 // Critics: each side tag cost two words of a first screen at its budget, so
 // the delay axis could not be numbered; one word each names the side as well.
 test('each side of break-even is named in one word',()=>{

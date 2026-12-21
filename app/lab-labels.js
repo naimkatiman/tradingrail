@@ -280,9 +280,11 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   // contour map: each in a gap of its own engraved line, sliding along it
   // until no drawn line crosses it, with a tick where the line meets the
   // wall's edge. Zero first, then the outer levels, so a short wall keeps the
-  // ones that frame the scale. The lowest is the level the block stands on,
-  // its foot: numbered last.
-  const lv=d.levels||[],foot0=Math.min(...lv.map(l=>l.value))
+  // ones that frame the scale. The lowest is numbered last. The foot, the
+  // level the block stands on, is the wall's bottom edge on the base line: a
+  // number centred on it would hang half off the wall, so it has none, and no
+  // tick that would name nothing.
+  const foot0=Math.min(...(d.levels||[]).map(l=>l.value)),lv=(d.levels||[]).filter(l=>!l.foot)
   const ranked=[...lv].sort((a,b)=>(a.value!==0)-(b.value!==0)||(a.value===foot0)-(b.value===foot0)||Math.abs(b.value)-Math.abs(a.value)||b.value-a.value)
   let numbered=0
   for(const l of ranked){
