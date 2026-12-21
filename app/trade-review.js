@@ -12,9 +12,11 @@ export const money=n=>!Number.isFinite(n)?'–':(n>=.005?'+':'')+amount(Math.abs
 export const shade=n=>!Number.isFinite(n)?'':n<=-.005?'negative':n>=.005?'positive':''
 // The rest of the page colours by the same rounding: a value that prints 0.00 is neither.
 export const trend=n=>({negative:'down',positive:'up'})[shade(n)]||''
-// One wording wherever an imported file's amounts would name a currency.
+// One wording wherever an imported file's amounts would name a currency. The
+// bundled example is not a file, so it says what it is.
 export const unnamed='No currency in the file'
-export const inCurrency=broker=>broker?'All amounts in '+broker.currency+'.':unnamed+'.'
+export const noCurrency=demo=>demo?'Example amounts, no currency':unnamed
+export const inCurrency=(broker,demo=false)=>broker?'All amounts in '+broker.currency+'.':noCurrency(demo)+'.'
 const tone=n=>({negative:'loss',positive:'gain'})[shade(n)]||'flat'
 const count=(n,one='trade',many='trades')=>n.toLocaleString('en-US')+' '+(n===1?one:many)
 const cut=6,most=6,SMALL=30
@@ -50,6 +52,14 @@ export function chipFor(lens,group,n,broker=null){
   const what=(lens==='timing'?named(group).replace(' UTC',''):lens==='size'?group.short+' cap':group.label)+' · '+count(n)
   return {what,value:group.value===null?'no data':money(group.value)+(broker?' '+broker.currency:''),sign:group.value??0}
 }
+// The big number reads the selected bucket, and says which bucket it is, so
+// it is never taken for the account's result.
+export function heroFor(lens,group,broker=null){
+  const scope=(lens==='timing'?short(lens,group)+' net':lens==='size'?group.short+' cap':group.label)+(broker?' · '+broker.currency:'')
+  return {figure:group.value===null?'–':money(group.value),scope,tone:shade(group.value)}
+}
+// The account's own result under it, signed and toned like every other amount.
+export const overall=net=>'Overall <b class="tone" data-tone="'+tone(net)+'">'+money(net)+'</b>'
 export function leak(lens,group){
   if(!group||group.value===null)return {text:'no data',tone:'flat'}
   const bad=lens==='size'?group.value>=.005:group.value<=-.005
@@ -68,12 +78,14 @@ export function reviewPanel(switches){
       <p class="dna-figure"><strong></strong><small></small></p>
       <p class="dna-line"></p>
     </div>
-    <p class="dna-probe"><span></span><button type="button" class="dna-back" hidden></button></p>
+    <p class="dna-probe"><span class="dna-overall"></span><button type="button" class="dna-back" hidden></button></p>
   </div>
   <div class="dna-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
   <div class="dna-pins" aria-hidden="true">
     ${each(()=>'<span class="dna-pin dna-value"></span>')}
-    <span class="dna-pin dna-caption"></span>
+    <span class="dna-pin dna-zero">0 break-even</span>
+    <span class="dna-pin dna-total"></span><span class="dna-pin dna-total"></span>
+    ${Array.from({length:5},()=>'<span class="dna-pin dna-level"></span>').join('')}
     ${Array.from({length:3},()=>'<span class="dna-pin dna-worst"></span>').join('')}
     <span class="dna-pin dna-tag"></span>
   </div>
@@ -82,7 +94,7 @@ export function reviewPanel(switches){
   <div class="dna-empty" hidden></div>
   <div class="dna-bar">
     <div class="dna-switch" role="group" aria-label="Look for losses by">${lenses.map(([key,title,symbol])=>
-      `<button type="button" data-lens="${key}" aria-pressed="false">${icon(symbol,16)}<span>${title}</span><b class="dna-leak"></b></button>`).join('')}</div>
+      `<button type="button" data-lens="${key}" aria-pressed="false">${icon(symbol,16)}<span>${title}</span></button>`).join('')}</div>
     <button type="button" class="dna-summary" aria-expanded="false" aria-controls="dna-drawer"></button>
   </div>
   <div class="dna-sheet" id="dna-drawer" role="region" aria-label="Trades behind this result" hidden>
@@ -121,7 +133,7 @@ function explanation(lens,group,model,demo,broker){
 }
 
 // The finding in plain words: where this lens says the money goes.
-function phrase(lens,g,demo){
+export function phrase(lens,g,demo){
   const n=g.indices.length,label='<span>'+escape(named(g))+'</span>',v=g.value
   if(v===null)return lens==='size'?'A size cap needs five earlier closes in the same market':lens==='costs'?'No itemized charges in this file':'No trades opened '+label
   if(lens==='timing'){
@@ -131,12 +143,13 @@ function phrase(lens,g,demo){
   if(lens==='size'){
     const cap='<span>'+escape(g.short)+' your usual size</span>'
     if(!n)return '<i>Model</i> No trade went above '+cap
-    return '<i>Model</i> Capping <b>'+count(n)+'</b> at '+cap+(v>=.005?' would save you this':v<=-.005?' would cost you this':' changes nothing')
+    // Which way the cap moves net; the amount is the headline's and the bar's.
+    return '<i>Model</i> Capping <b>'+count(n)+'</b> at '+cap+(!shade(v)?' changes nothing':v>0?' raises net':' lowers net')
   }
-  return (demo?'<i>Simulated</i> ':'')+label+' on <b>'+count(n)+'</b> '+(v<=-.005?'cost you this':v>=.005?'paid you this':'came to zero')
+  // The amount is the headline's and the bar's; the sentence names which charge and how many trades.
+  if(v>-.005)return 'No charge type cost money'
+  return (demo?'<i>Simulated</i> ':'')+label+' cost most, on <b>'+count(n)+'</b>'
 }
-// What the big number is, in one word.
-const what={timing:'net',size:'if capped',costs:'charges'}
 
 function rowButton(lens,g,row,index,broker){
   const delta=contribution(lens,g,row)
@@ -156,12 +169,12 @@ export function connectReview(ctx,r,save){
   const data=tradeReview(r.rows)
   const answers=Object.fromEntries(lenses.map(([lens])=>[lens,finding(lens,data[lens],data.initial[lens])]))
   const state=ctx.review??={lens:'timing',group:{...answers},page:0}
-  let group,indices=[],pinned=-1,probing=-1
+  let group,indices=[],pinned=-1,hovered=-1
   const get=s=>root.querySelector(s)
   const all=s=>Array.from(root.querySelectorAll(s))
-  const tabs=all('[data-lens]'),names=all('.dna-name'),values=all('.dna-value'),captions=all('.dna-caption')
+  const tabs=all('[data-lens]'),names=all('.dna-name'),values=all('.dna-value'),totals=all('.dna-total'),levels=all('.dna-level'),zero=get('.dna-zero')
   const tag=get('.dna-pins .dna-tag'),worst=all('.dna-worst'),trade=get('.dna-trade'),readout=get('.dna-readout'),said=get('.dna-said'),summary=get('.dna-summary'),drawer=get('#dna-drawer')
-  const probe=get('.dna-probe span'),back=get('.dna-back')
+  const figure=get('.dna-figure'),back=get('.dna-back')
   const list=get('.dna-list'),pages=get('.dna-pages'),download=get('.dna-save')
   const [prev,next]=pages.querySelectorAll('button')
   const packs={}
@@ -197,42 +210,40 @@ export function connectReview(ctx,r,save){
     }
     scene.pick(pinned)
   }
-  // The line under the finding reads one bucket: the one under the pointer,
-  // else the selected one. It names the bucket, its net and its trades, and
-  // offers the way back when the selection left the finding.
-  function read(i){
-    const lens=state.lens,g=data[lens][i]
-    if(!g)return
-    const away=i!==answers[lens]
-    probe.innerHTML=away?'<b>'+escape(short(lens,g))+'</b> '+(g.value===null?'no data':'<b class="tone" data-tone="'+tone(g.value)+'">'+money(g.value)+'</b>')+' · '+count(g.indices.length):''
-    readout.classList.toggle('dna-away',away)
-  }
-  function probeAt(i){
-    if(i===probing)return
-    probing=i
-    read(i>=0?i:state.group[state.lens])
+  // A bucket's value on the model. Under the pointer it also counts its
+  // trades, so the reading sits on the bar it names, not across the screen.
+  function valueText(i,over=false){
+    const g=data[state.lens][i],node=values[i]
+    if(!node)return
+    node.innerHTML=g&&g.value!==null&&g.indices.length?'<b class="tone" data-tone="'+tone(g.value)+'">'+money(g.value)+'</b>'+(over?'<span> · '+count(g.indices.length)+'</span>':''):''
+    node.classList.toggle('over',over)
   }
   function preview(hit){
-    probeAt(hit&&hit.kind==='b'?hit.i:-1)
+    const i=hit&&hit.kind==='b'&&hit.i!==state.group[state.lens]?hit.i:-1
+    if(i!==hovered){
+      if(hovered>=0)valueText(hovered)
+      hovered=i
+      if(i>=0)valueText(i,true)
+      scene.measure()
+    }
     if(!hit||hit.kind!=='t'||hit.i>=indices.length||hit.i===pinned){tag.classList.remove('on');return}
     tag.innerHTML=label(r.rows[indices[hit.i]],delta(hit.i))
     tag.classList.add('on')
     scene.measure()
   }
-  const chip=()=>chipFor(state.lens,group,indices.length,broker)
-  const scene=journalScene(get('.dna-scene'),ctx.lite,{values,names,captions,worst,tag,pin:trade,readout,bar:get('.dna-bar'),head:get('.journal-modes'),
+  const scene=journalScene(get('.dna-scene'),ctx.lite,{values,names,totals,zero,levels,worst,tag,pin:trade,readout,bar:get('.dna-bar'),head:get('.journal-modes'),
     explore:()=>root.querySelector('.stage-explore')},{
     select(i){if(state.group[state.lens]!==i)choose(i)},
     tile(k,open){
       pin(k)
       if(open&&pinned>=0)show(pinned)
     },
-    preview,read:chip,
-    // While the chip is held it is the reading: the values it could cover step
-    // aside, so none is ever seen clipped under it.
+    preview,
+    // While a scrub is held the headline follows it silently; on release the
+    // settled reading is written again so it is spoken once.
     quiet(on){
       said.setAttribute('aria-live',on?'off':'polite')
-      root.classList.toggle('dna-held',on)
+      if(!on)hero(state.group[state.lens])
     },
     current:()=>state.group[state.lens],
     count:()=>data[state.lens].length,
@@ -282,20 +293,34 @@ export function connectReview(ctx,r,save){
     sheet(true,false)
     evidence(k)
   }
-  // The finding of a lens: one number and one sentence, fixed while the
-  // trader looks around the model.
+  // The finding of a lens: one sentence, fixed while the trader looks around
+  // the model, with the account's own result under it. The big number above
+  // it reads the selected bucket (hero).
   function headline(lens){
-    const g=data[lens][answers[lens]],value=g.value,figure=money(value)
-    get('.dna-figure strong').textContent=figure
-    // A long amount shrinks to fit the screen instead of running off it.
-    get('.dna-figure').style.setProperty('--chars',String(Math.max(6,figure.length)))
-    get('.dna-figure small').textContent=value===null?'':broker?broker.currency+' '+what[lens]:what[lens]
-    get('.dna-figure').className='dna-figure '+shade(value)
-    root.dataset.sign=shade(value)
-    const n=g.indices.length
+    const g=data[lens][answers[lens]],n=g.indices.length,strong=get('.dna-figure strong')
     get('.dna-line').innerHTML=phrase(lens,g,ctx.data.demo)+(n&&n<SMALL&&lens!=='costs'?' <i>Small sample</i>':'')
+    get('.dna-overall').innerHTML=overall(r.net)+(broker?' '+escape(broker.currency):'')
     back.textContent='Back to '+short(lens,g)
     back.setAttribute('aria-label','Back to the finding, '+named(g))
+    // One size and one width for every bucket's figure, measured once per lens,
+    // so the headline never reflows and the camera never moves while it reads.
+    // The scope follows the number; the line keeps the widest bucket's room.
+    const heroes=data[lens].map(x=>heroFor(lens,x,broker)),small=get('.dna-figure small')
+    figure.style.setProperty('--chars',String(Math.max(6,...heroes.map(h=>h.figure.length))))
+    figure.style.minWidth=''
+    let widest=0
+    for(const h of heroes){strong.textContent=h.figure;small.textContent=h.scope;widest=Math.max(widest,figure.offsetWidth)}
+    if(widest)figure.style.minWidth=widest+'px'
+  }
+  // The big number: the selected bucket, scoped, toned by the same rounding as its text.
+  function hero(i){
+    const g=data[state.lens][i]
+    if(!g)return
+    const h=heroFor(state.lens,g,broker)
+    get('.dna-figure strong').textContent=h.figure
+    get('.dna-figure small').textContent=h.scope
+    figure.className='dna-figure '+h.tone
+    root.dataset.sign=h.tone
   }
   function choose(i,fresh=false){
     const lens=state.lens,model=pack(lens)
@@ -305,15 +330,16 @@ export function connectReview(ctx,r,save){
     state.page=0
     pinned=-1
     trade.hidden=true
-    probing=NaN
     preview(null)
+    hero(i)
     back.hidden=i===answers[lens]
     names.forEach((b,k)=>{b.classList.toggle('now',k===i);b.setAttribute('aria-pressed',String(k===i))})
     values.forEach((b,k)=>b.classList.toggle('now',k===i))
-    const [up,down]=rows[lens],split=model.splits[i]
-    // The tray's sum on one line under it: what the rows add up to.
-    captions[0].innerHTML=[split.up.length?'<b class="tone" data-tone="gain">'+money(group.positive)+'</b> '+up:'',
-      split.down.length?'<b class="tone" data-tone="loss">'+money(group.negative)+'</b> '+down:''].filter(Boolean).join('<i></i>')
+    const [up,down]=rows[lens]
+    // Each tray row's total, past the row's own end: what the row adds up to.
+    totals[0].innerHTML='<b class="tone" data-tone="gain">'+money(group.positive)+'</b> '+up
+    totals[1].innerHTML='<b class="tone" data-tone="loss">'+money(group.negative)+'</b> '+down
+    const split=model.splits[i]
     // The trades that prove the bucket's sign, named on their own tiles: the
     // largest of the side that decides it.
     const proof=(group.value??0)<0?split.down:split.up
@@ -326,9 +352,11 @@ export function connectReview(ctx,r,save){
     const total=lens==='size'&&value!==null?['Modeled '+(broker?'P&L':'net'),money(r.net+value)]:[broker?'Settled P&L':'Account net',money(r.net)]
     get('.dna-facts').innerHTML=[...(value===null?[]:[[upper,money(group.positive)],[lower,money(group.negative)]]),total,
       ['Coverage',lens==='size'?count(n)+' capped of '+data.eligible+' eligible':count(n)+' of '+r.rows.length]].map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')
-    get('.dna-note').textContent=explanation(lens,group,data,ctx.data.demo,broker)+(n&&n<SMALL&&lens!=='costs'?' Fewer than '+SMALL+' trades: a small sample can mislead.':'')+' '+inCurrency(broker)
+    get('.dna-note').textContent=explanation(lens,group,data,ctx.data.demo,broker)+(n&&n<SMALL&&lens!=='costs'?' Fewer than '+SMALL+' trades: a small sample can mislead.':'')+' '+inCurrency(broker,ctx.data.demo)
     const table=document.querySelector('.dna-table')
     if(table)table.querySelectorAll('tbody tr').forEach((row,k)=>row.classList.toggle('now',k===i))
+    const reading=chipFor(lens,group,n,broker)
+    scene.value(reading.what+', '+reading.value)
     scene.point(i)
     scene.measure(fresh)
     evidence()
@@ -344,11 +372,8 @@ export function connectReview(ctx,r,save){
       b.textContent=short(lens,g)
       b.setAttribute('aria-label',named(g)+', '+(g.value==null?'no data':money(g.value)))
     })
-    values.forEach((node,i)=>{
-      const g=groups[i]
-      node.hidden=!g
-      node.innerHTML=g&&g.value!==null&&g.indices.length?'<b class="tone" data-tone="'+tone(g.value)+'">'+money(g.value)+'</b>':''
-    })
+    hovered=-1
+    values.forEach((node,i)=>{node.hidden=!groups[i];valueText(i)})
     const known=groups.some(g=>g.value!==null)
     const empty=get('.dna-empty')
     empty.hidden=known
@@ -361,13 +386,10 @@ export function connectReview(ctx,r,save){
     scene.set(model)
     choose(state.group[lens],true)
   }
-  // Each lens tab carries its own finding, so the three answers can be
-  // compared before any tap.
+  // A lens tab is a plain name; its finding is in its accessible name only,
+  // so the bar reads as one switch and the headline says the answer.
   for(const tab of tabs){
-    const lens=tab.dataset.lens,said=leak(lens,data[lens][answers[lens]]),node=tab.querySelector('.dna-leak')
-    node.textContent=said.text
-    node.className='dna-leak'+(said.tone==='flat'?'':' tone')
-    node.dataset.tone=said.tone
+    const lens=tab.dataset.lens,said=leak(lens,data[lens][answers[lens]])
     tab.setAttribute('aria-label',lenses.find(row=>row[0]===lens)[1]+', '+(said.text==='no leak'?'no leak found':said.text))
     tab.onclick=()=>{if(lens!==state.lens)change(lens)}
   }

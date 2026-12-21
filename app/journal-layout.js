@@ -18,8 +18,9 @@ export const SEAT=.028
 // A wide plinth for a desk, a short one in the hand. share: block width per
 // slot; most: the tallest the value scale may get, in model units; tray: the
 // share of the tray the longer row takes, the rest holds its caption.
-export const wide={length:13,block:1.45,share:.56,most:6.4,margin:.34,cap:.36,tray:1,narrow:false}
-export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,tray:1,narrow:true}
+// The longer row stops short of the tray's end, so each row's total sits past it.
+export const wide={length:13,block:1.45,share:.56,most:6.4,margin:.34,cap:.36,tray:.8,narrow:false}
+export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,tray:.72,narrow:true}
 export const side=form=>form.length/2+form.margin+form.cap
 
 // The levels of one lens: the highest gain and the deepest loss among bucket totals.
@@ -54,8 +55,8 @@ export function budget(view,inset,form){
   const free=(view.height-inset.top-inset.bottom)/unit-fixed-2*(ROOM/unit)
   return {unit,value:Math.max(1.6,Math.min(form.most,free))}
 }
-// The face under the tray carries the tray's sum on one line: room for it.
-export const baseOf=unit=>Math.max(BASE,36/unit)
+// The lip of face under the tray: a few pixels of porcelain, never less than BASE.
+export const baseOf=unit=>Math.max(BASE,16/unit)
 export const bottom=size=>-(size.pit+LIP+CHANNEL+(size.base??BASE))
 // The roof over a well: at least 4 CSS px, so it reads as the plane's own edge.
 export const roofOf=unit=>Math.max(.05,4/unit)
@@ -78,10 +79,20 @@ export function pockets(values,form,size){
   })
   return out
 }
-// Index of the slot under model x.
-export function slotAt(list,x){
-  for(let i=0;i<list.length;i++)if(x<list[i].x1)return i
-  return list.length-1
+// Where break-even is named: on the face just under its top edge, in the
+// rightmost stretch no well cuts that holds width model units with pad on
+// each side. Returns the name's right end ({x, side:'left'}). With no such
+// stretch it sits on the top edge at the right end ({x, side, above:true})
+// when no gain stands there, else it is null: not named over a well or a bar.
+export function zeroAt(values,form,size,width,pad=.12){
+  const s=side(form),cuts=pockets(values,form,size).sort((a,b)=>a.x0-b.x0),runs=[]
+  let from=-s
+  for(const p of cuts){runs.push([from,p.x0]);from=p.x1}
+  runs.push([from,s])
+  for(let k=runs.length-1;k>=0;k--){const [a,b]=runs[k];if(b-a-2*pad>=width)return {x:b-pad,side:'left'}}
+  const list=slots(values.length,form),last=values.reduce((at,v,i)=>v>0?i:at,-1)
+  const clear=last<0?-s:list[last].x+list[last].w/2
+  return s-clear-2*pad>=width?{x:s-pad,side:'left',above:true}:null
 }
 
 // The two tray rows, wins (row 1) over losses (row -1).
@@ -93,12 +104,14 @@ export function rows(size){
 // largest first. The longer row takes form.tray of the tray, both rows start
 // at its left edge, so their ends compare the bucket's gains with its losses.
 // Each tile spans its share of the row; the gap between tiles is carved out
-// of the tiles, so a row always ends exactly at its total. A trade too short
-// to touch (under least model units) is drawn as a fine rib at its true
-// length, never picked (at -1): the sheet lists it. Past most tiles in a row
-// the smallest trades share one last rib, so the row still ends at its total.
-export function tray(split,form,size,least=0,most=90){
-  const r=rows(size),start=-form.length/2+.14,reach=(form.length-.28)*form.tray
+// of the tiles, so a row always ends exactly at its total. Trades too short
+// to touch (under least model units) share one paler tile at their summed
+// length, never picked (at -1): the sheet lists them. Past most tiles in a
+// row the smallest share it too, so the row still ends at its total.
+export function tray(split,form,size,least=0,most=90,keep=0){
+  const r=rows(size),start=-form.length/2+.14,span=form.length-.28
+  // keep: model units held free past the longer row for its total, never more than half.
+  const reach=Math.max(span*.5,Math.min(span*form.tray,span-keep))
   const sum=list=>list.reduce((a,b)=>a+Math.abs(b),0)
   const longest=split?Math.max(sum(split.up),sum(split.down)):0
   const per=longest>0?reach/longest:0
@@ -106,21 +119,17 @@ export function tray(split,form,size,least=0,most=90){
   const lay=(list,at,row,y)=>{
     let x=start
     const put=(v,rank,fine)=>{
-      const len=Math.abs(v)*per,cut=fine?Math.min(.012,len*.25):Math.min(.028,len*.3)
+      const len=Math.abs(v)*per,cut=Math.min(.028,len*.3)
       tiles.push({x0:x+cut/2,x1:Math.max(x+cut/2+.006,x+len-cut/2),y,row,v,at:fine?-1:rank,fine})
       x+=len
     }
-    // Largest first: every trade from the first too-short one on is a rib.
+    // Largest first: every trade from the first too-short one on joins one
+    // paler tile at their summed length, as do the smallest past most tiles.
     let shown=list.findIndex(v=>Math.abs(v)*per<least)
     if(shown<0)shown=list.length
-    shown=Math.min(shown,most)
+    if(shown+(shown<list.length?1:0)>most)shown=most-1
     for(let k=0;k<shown;k++)put(list[k],at[k],false)
-    const ribs=list.slice(shown),room=most-shown
-    if(ribs.length<=room)for(const v of ribs)put(v,-1,true)
-    else{
-      for(const v of ribs.slice(0,room-1))put(v,-1,true)
-      put(ribs.slice(room-1).reduce((a,b)=>a+b,0),-1,true)
-    }
+    if(shown<list.length)put(list.slice(shown).reduce((a,b)=>a+b,0),-1,true)
     return x
   }
   if(split){
