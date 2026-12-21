@@ -15,7 +15,7 @@ export function claims(host,targets,narrow,exploring=false){
   const w=frame.width,h=frame.height
   // Opened, the headline stays and follows the scrub: in the hand the model
   // fits under it, on a desk beside it.
-  if(exploring)return {readout:null,bar:null,head:null,inset:narrow?{top:Math.max(118,readout?readout.y+readout.h+12:0),bottom:118,left:10,right:40}:{top:96,bottom:118,left:Math.max(40,readout?readout.x+readout.w+24:0),right:72},keep:[readout]}
+  if(exploring)return {readout:null,bar:null,head:null,inset:narrow?{top:Math.max(118,readout?readout.y+readout.h+12:0),bottom:118,left:10,right:58}:{top:96,bottom:118,left:Math.max(40,readout?readout.x+readout.w+24:0),right:72},keep:[readout]}
   // A landscape phone: the model stands beside the headline, above the bar.
   const aside=sideways({width:w,height:h})
   if(aside){
