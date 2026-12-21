@@ -217,25 +217,35 @@ test('a chip stepping out past a line is pulled back inside the panel rather tha
  delete globalThis.document
 })
 
-test('the open loss lies on the face at one even height, so the 3D view claims no third value',()=>{
- const points=example().equity
+test('the open loss stands off the face as far as equity fell there, so in 3D its height reads the gap',()=>{
+ const points=example().equity,r=copyRisk(points)
  const runs=bandRuns(points.map(p=>p.balance),points.map(p=>p.equity),i=>i*.1,v=>v*.002)
  let widest=0
  for(const run of runs)for(const p of run)widest=Math.max(widest,Math.abs(p[2]-p[1]))
- const b=inlay(runs,widest,{wall:.03,lift:.012})
+ const o={wall:.03,lift:.012,rise:.2},face=.042
+ const b=inlay(runs,widest,o)
  const n=b.position.length/3
  assert.ok(n>0)
- // Every vertex stands the same distance off the face: the depth carries nothing a reader must decode.
- for(let v=0;v<n;v++)assert.ok(Math.abs(b.position[v*3+2]-.042)<1e-9,'vertex '+v+' at '+b.position[v*3+2])
- // Each column runs from the balance (first row) to equity (last row), so both edges stay true.
- let base=0
+ let base=0,tallest=null
  for(const run of runs){
   run.forEach((p,k)=>{
+   const col=Array.from({length:b.rows},(_,j)=>b.position[(base+k*b.rows+j)*3+2])
+   // Both edges lie on the plane the cords run on, so the balance and equity lines stay on the band's rim.
+   assert.ok(Math.abs(col[0]-face)<1e-9&&Math.abs(col.at(-1)-face)<1e-9,'edges of column '+k)
+   // The crown stands out in proportion to the gap: the widest gap the full rise, a sliver hardly at all.
+   const crown=Math.max(...col)-face,want=o.rise*Math.abs(p[2]-p[1])/widest
+   assert.ok(Math.abs(crown-want)<1e-6,'snapshot '+p[3]+': crown '+crown+' against '+want)
+   if(Number.isInteger(p[3])&&(!tallest||crown>tallest[1]))tallest=[p[3],crown]
+   // Each column runs from the balance (first row) to equity (last row), so both edges stay true.
    assert.ok(Math.abs(b.position[(base+k*b.rows)*3+1]-p[1])<1e-4)
    assert.ok(Math.abs(b.position[(base+(k*b.rows+b.rows-1))*3+1]-p[2])<1e-4)
   })
   base+=run.length*b.rows
  }
+ // The tallest place on the band is the largest open loss lib/portfolio.js reports.
+ assert.equal(r.series[tallest[0]].floating,r.worstFloat)
+ // Every normal faces the viewer's side, so one key light models the crown as a solid.
+ for(let v=0;v<n;v++)assert.ok(b.normal[v*3+2]>0,'normal '+v)
  // It grows from the balance edge.
  for(let v=0;v<n;v++)assert.ok(Math.abs(b.rest[v*3+2]-.03)<.002)
 })

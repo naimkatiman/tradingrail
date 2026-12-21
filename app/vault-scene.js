@@ -9,11 +9,10 @@ import { inlay, firing } from './risk-inlay.js'
 // The account as one porcelain tablet, seen front on so both axes stay true.
 // Two lines run over one left-to-right time axis printed on its face: the
 // balance as a navy cord and equity as a thin red cord under it. Between them
-// the open loss, balance minus equity, is a glazed inlay at one even height
-// (app/risk-inlay.js): fired from the lip under the balance to the deepest
-// red at the widest gap, so the worst moment is the darkest place on the set.
-// Its depth is the same everywhere: the money axis alone says how far equity
-// fell, and the 3D view turns the tablet without inventing a third value.
+// the open loss, balance minus equity, is a glazed inlay (app/risk-inlay.js):
+// fired from the lip under the balance to the deepest red at the widest gap,
+// and crowned in proportion to the gap, so the worst moment is the darkest
+// and the tallest place on the set. Turned in 3D, the height reads the gap.
 // The chosen decline's climb back is a jade cord on equity over a pale span of
 // its days, a deposit's step is drawn in cash grey (money moved in, not
 // earned), the cash flow and the latest snapshot are beads on the balance, and
@@ -21,11 +20,12 @@ import { inlay, firing } from './risk-inlay.js'
 // The tablet is as tall as the room allows for its width (aspect is the free
 // height over the free width), within limits that keep the levels readable.
 export function sizes(compact,aspect=compact?1.3:.4){
-  // front is the tablet's face, wall the plane the inlay lies on, pin the plane of the cursor and its bead.
+  // front is the tablet's face, wall the plane the inlay lies on, rise how far the widest gap's crown stands off it,
+  // pin the plane of the cursor and its bead.
   // lid: the tablet's margin over the plot, tall enough that the cursor's date sits on the tablet, not over its edge.
   const d=compact
-    ?{compact,L:5.9,post:1.3,end:.46,foot:.62,roof:.16,lid:.62,front:.02,back:-.15,wall:.032,lift:.014,pin:.1,cord:.03}
-    :{compact,L:11.8,post:1.0,end:.22,foot:.42,roof:.18,lid:.5,front:.02,back:-.15,wall:.032,lift:.014,pin:.09,cord:.02}
+    ?{compact,L:5.9,post:1.3,end:.46,foot:.62,roof:.16,lid:.62,front:.02,back:-.15,wall:.032,lift:.014,rise:.18,pin:.1,cord:.03}
+    :{compact,L:11.8,post:1.0,end:.22,foot:.42,roof:.18,lid:.5,front:.02,back:-.15,wall:.032,lift:.014,rise:.16,pin:.09,cord:.02}
   const room=(d.L+d.post+d.end)*aspect-d.foot-d.roof-d.lid-.1
   d.deep=Math.round(Math.max(compact?3:2.4,Math.min(compact?8.2:5.4,room))*20)/20
   return d
@@ -39,9 +39,9 @@ const none={hx:0}
 let fine=null,rough=null
 
 // The open loss as the inlay between the balance edge (top) and the equity
-// edge (bottom), one per run of a sign. It grows from the balance in place.
+// edge (bottom), one per run of a sign, crowned by its gap. It grows from the balance in place.
 function band(runs,d,widest,colour){
-  const r=inlay(runs,widest,{wall:d.wall,lift:d.lift})
+  const r=inlay(runs,widest,{wall:d.wall,lift:d.lift,rise:d.rise})
   const n=r.position.length/3,col=new Float32Array(n*3)
   const c=new Color()
   for(let v=0;v<n;v++){
@@ -137,7 +137,9 @@ function model(host,targets,handlers){
   const rope=new MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:0,side:DoubleSide})
   const etch=new MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0})
   const bits=blocks(rough,96),rods=blocks(fine,1),grid=blocks(rough,12)
-  const bitMesh=new Mesh(bits,matte),rodMesh=new Mesh(rods,matte),gridMesh=new Mesh(grid,etch)
+  // The cursor rod is drawn over the inlay's crown, on the plane it shares with its bead.
+  const pole=new MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:0,depthTest:false})
+  const bitMesh=new Mesh(bits,matte),rodMesh=new Mesh(rods,pole),gridMesh=new Mesh(grid,etch)
   const bead=new SphereGeometry(.068,20,14),ring=new TorusGeometry(.085,.03,10,28)
   const rider=new Mesh(bead,glaze),beads=[0,1,2,3].map(()=>new Mesh(bead,line)),halo=new Mesh(ring,glaze)
   const spot=[0,0]
@@ -384,6 +386,9 @@ function model(host,targets,handlers){
     axes=stage.axes()
     // Marks take no shadow: a shadow over the recovery span would read as data.
     for(const mesh of [bitMesh,rodMesh,gridMesh,rider,halo,...beads]){mesh.castShadow=false;mesh.receiveShadow=mesh===rider||mesh===halo;mesh.frustumCulled=false}
+    // The rod comes after the set, so the crown never hides it; the beads after the rod, so they still sit on it.
+    rodMesh.renderOrder=1
+    for(const mesh of [rider,halo,...beads])mesh.renderOrder=2
     stage.add(bitMesh,rodMesh,gridMesh,rider,halo,...beads)
     stage.animate(step)
     host.classList.add('vault-live')
@@ -457,7 +462,7 @@ function model(host,targets,handlers){
       chart?.destroy()
       tags.release()
       scrap()
-      for(const item of [face,mass,rope,etch,bits,rods,grid,bead,ring])item.dispose()
+      for(const item of [face,mass,rope,etch,pole,bits,rods,grid,bead,ring])item.dispose()
       host.classList.remove('vault-live')
     }
   }

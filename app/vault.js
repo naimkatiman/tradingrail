@@ -131,7 +131,7 @@ export function vaultPanel(ctx,r) {
       <dl>${row('Time','time')+row('Balance','balance')+row('Equity','equity')+row('Equity minus balance','float')+row('Share of balance','share')+row('Below peak equity','dd')+row('Cash flow','flow')}</dl>
       <div class="vault-episode"></div>
       <details class="vault-how"><summary>${icon('info',16)}How to read</summary>
-        <p>The navy cord is the balance. The lower edge of the terracotta band is equity. The band between them is the open loss, balance minus equity: the wider it is, the deeper the clay is fired. Levels on the left are in account currency.</p>
+        <p>The navy cord is the balance. The lower edge of the terracotta band is equity. The band between them is the open loss, balance minus equity: the wider it is, the deeper the clay is fired and, turned in 3D, the taller it stands. Levels on the left are in account currency.</p>
         <p>The jade stretch on the equity edge is the chosen decline's climb back, from its low to the snapshot where equity is back at its earlier peak. Cash flows are excluded: a deposit lifts the balance cord and never counts as recovery. Drawdown shows the same decline as a fall below that peak.</p>
         <p>Drag sideways across the model, or use the arrow keys, to move through time. Gaps between snapshots are not drawn. Snapshots can miss losses between observations.</p>
       </details>
