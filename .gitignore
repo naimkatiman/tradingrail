@@ -12,6 +12,7 @@ coverage/
 !index.html
 *.json
 !package.json
+!server.json
 !data/spread-index/*.json
 *.xml
 *.txt

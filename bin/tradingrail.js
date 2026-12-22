@@ -1,25 +1,35 @@
 #!/usr/bin/env node
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, stat, mkdir, writeFile, access } from 'node:fs/promises'
+import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { decode, FILE_LIMIT, number, readMarket } from '../lib/files.js'
-import { example } from '../lib/examples.js'
+import { example, template, templates } from '../lib/examples.js'
 import { loadFiles, available } from '../lib/workspace.js'
 import { report, checkReport } from '../lib/reports.js'
 import { spreadStats } from '../lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex } from '../lib/spread-index.js'
 import { startMcpServer } from '../mcp.js'
+import { extractTelegram, extractedCsv, SKIP_REASONS } from '../lib/telegram-extract.js'
+import { formatAuditText, formatAuditMarkdown, formatIndexMarkdown } from '../lib/cli-format.js'
+import { appendFile } from 'node:fs/promises'
 
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 
 const usage = `TradingRail v${pkg.version} · local execution-cost verification, spread index & MCP server
 
 Usage:
+  tradingrail init [--dir <path>] [--force]
+                                        Add a cost-gate workflow and sample files to a strategy repo
+  tradingrail template <kind> [SYMBOL]  Print a synthetic sample file (${Object.keys(templates).join(', ')})
+  tradingrail telegram <result.json> [--symbol SYM] [--target first|last] [--zone skip|first|mid]
+                                        Turn a Telegram Desktop channel export into a signal CSV to review
   tradingrail audit [options]           Replay signals, stress strategies, or check reports (+ CI gates)
   tradingrail spreads [options]         Measure observed MT5/tick spreads by UTC hour or emit a signed receipt
   tradingrail index verify <files...>   Verify tradingrail-spread/0.1 receipts
   tradingrail index merge <files...>    Verify and aggregate receipts into the Open Broker Spread Index
+                                        (add --format markdown for a leaderboard table)
   tradingrail records <source> [...]    Verify Clasig or TradeClaw public research records
   tradingrail mcp                       Start the zero-dependency stdio MCP server for AI agents
 
@@ -27,7 +37,9 @@ CI gate options for "tradingrail audit":
   --fail-if-net-lte <R>                 Exit code 3 if after-cost net result <= R
   --fail-if-expectancy-lte <R>          Exit code 3 if net expectancy per signal <= R
   --fail-if-cost-share-gte <pct>        Exit code 3 if modeled costs consume >= pct% of positive gross R
-  --quiet                               Suppress JSON report stdout
+  --quiet                               Suppress report stdout
+  --format <json|text|markdown>         Report output format (default json)
+  --summary <file>                      Also append a Markdown summary (e.g. "$GITHUB_STEP_SUMMARY")
 
 Spread options for "tradingrail spreads":
   --ticks <file>                        Bid/ask tick CSV/TSV export (up to 24 MiB)
@@ -52,7 +64,7 @@ async function readLocalJson(path) {
 function evaluateGates(doc, gates) {
   const failures = []
   const net = doc.view === 'journal' ? doc.results.net : doc.results.summary?.net
-  const expectancy = doc.results.summary?.expectancy
+  const expectancy = doc.results.summary?.expectancy ?? doc.results.summary?.avg
   const gross = doc.results.summary?.gross
   const cost = doc.results.summary?.cost
   if (gates.netLte !== undefined) {
@@ -87,6 +99,7 @@ async function runAudit(args) {
     options: {
       help: { type: 'boolean', short: 'h' },
       quiet: { type: 'boolean', short: 'q' },
+      format: text, summary: text,
       prices: text, signals: text, trades: text, equity: text, view: text, rule: text, symbol: text, demo: text, verify: text,
       offset: text, interval: text, gap: text, delay: text, minutes: text, spread: text, slip: text, fee: text,
       length: text, stopBps: text, reward: text, fraction: text, riskPct: text,
@@ -95,6 +108,8 @@ async function runAudit(args) {
   })
   if (v.help) return console.log(usage)
   if (v.demo && kinds.some(k => v[k])) throw Error('Choose synthetic data or files.')
+  const format = v.format ?? 'json'
+  if (!['json', 'text', 'markdown'].includes(format)) throw Error('Use --format json, text or markdown.')
   const params = {}
   for (const key of numeric) if (v[key] !== undefined) params[key] = number(v[key], key)
   const files = {}
@@ -118,7 +133,12 @@ async function runAudit(args) {
     expectancyLte: params['fail-if-expectancy-lte'],
     costShareGte: params['fail-if-cost-share-gte']
   })
-  if (!v.quiet) console.log(JSON.stringify(doc, null, 2))
+  if (!v.quiet) {
+    if (format === 'text') console.log(formatAuditText(doc, failures))
+    else if (format === 'markdown') console.log(formatAuditMarkdown(doc, failures))
+    else console.log(JSON.stringify(doc, null, 2))
+  }
+  if (v.summary) await appendFile(v.summary, formatAuditMarkdown(doc, failures) + '\n')
   if (failures.length) {
     console.error('CI cost gate failed: ' + failures.join('; '))
     process.exitCode = 3
@@ -170,7 +190,15 @@ async function runSpreads(args) {
 }
 
 async function runIndex(args) {
-  const [action, ...paths] = args
+  const [action, ...rest] = args
+  const paths = []
+  let format = 'json'
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '--format') format = rest[++i]
+    else if (rest[i].startsWith('--format=')) format = rest[i].slice(9)
+    else paths.push(rest[i])
+  }
+  if (!['json', 'markdown'].includes(format)) throw Error('Use --format json or markdown.')
   if (!action || action === '--help' || action === '-h') return console.log(usage)
   if (!['verify', 'merge'].includes(action)) throw Error('Use "tradingrail index verify <files...>" or "tradingrail index merge <files...>".')
   if (!paths.length) throw Error('Supply one or more tradingrail-spread/0.1 JSON receipt files.')
@@ -185,7 +213,87 @@ async function runIndex(args) {
     return
   }
   const index = await aggregateSpreadIndex(docs)
-  console.log(JSON.stringify(index, null, 2))
+  console.log(format === 'markdown' ? formatIndexMarkdown(index).trimEnd() : JSON.stringify(index, null, 2))
+}
+
+const WORKFLOW = `# Added by "tradingrail init". Fails the build when the strategy loses after costs.
+# Replace the sample files in tradingrail/ with your own candles and signals, then tune the costs.
+name: TradingRail cost gate
+on:
+  push:
+  pull_request:
+jobs:
+  cost-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: naimkatiman/tradingrail@main
+        with:
+          prices: tradingrail/prices.csv
+          signals: tradingrail/signals.csv
+          spread: '1.2'    # round-trip spread in basis points
+          slip: '0.4'      # per-side slippage in basis points
+          fee: '0.5'       # round-trip fee in basis points
+          fail-if-net-lte: '0'
+`
+
+async function exists(path) {
+  try { await access(path); return true } catch { return false }
+}
+
+async function runInit(args) {
+  const { values: v } = parseArgs({ args, allowPositionals: false, options: {
+    help: { type: 'boolean', short: 'h' }, force: { type: 'boolean' }, dir: { type: 'string' }
+  } })
+  if (v.help) return console.log(usage)
+  const root = v.dir ?? process.cwd()
+  const files = [
+    [join(root, '.github', 'workflows', 'tradingrail.yml'), WORKFLOW],
+    [join(root, 'tradingrail', 'prices.csv'), template('prices')],
+    [join(root, 'tradingrail', 'signals.csv'), template('signals')]
+  ]
+  const taken = []
+  for (const [path] of files) if (await exists(path)) taken.push(relative(root, path))
+  if (taken.length && !v.force) throw Error('Already exists: ' + taken.join(', ') + '. Re-run with --force to overwrite.')
+  for (const [path, body] of files) {
+    await mkdir(join(path, '..'), { recursive: true })
+    await writeFile(path, body)
+  }
+  console.log([
+    'Added:',
+    ...files.map(([path]) => '  ' + relative(root, path)),
+    '',
+    'The sample files are synthetic gold data. Try them now:',
+    '  npx -y github:naimkatiman/tradingrail audit --prices tradingrail/prices.csv --signals tradingrail/signals.csv --format text',
+    '',
+    'Then replace them with your own candles and signals, commit, and push.',
+    'If your .gitignore skips *.csv, add: !tradingrail/*.csv'
+  ].join('\n'))
+}
+
+async function runTelegram(args) {
+  const { values: v, positionals } = parseArgs({ args, allowPositionals: true, options: {
+    help: { type: 'boolean', short: 'h' }, symbol: { type: 'string' }, target: { type: 'string' }, zone: { type: 'string' }
+  } })
+  if (v.help) return console.log(usage)
+  if (positionals.length !== 1) throw Error('Supply one Telegram Desktop export, e.g. tradingrail telegram result.json > signals.csv')
+  const { rows, considered, skipped } = extractTelegram(await readLocalText(positionals[0]), {
+    symbol: v.symbol, target: v.target ?? 'first', zone: v.zone ?? 'skip'
+  })
+  process.stdout.write(extractedCsv(rows))
+  const lines = [`Extracted ${rows.length} of ${considered} messages that mention BUY or SELL.`]
+  for (const [key, count] of Object.entries(skipped)) if (count) lines.push(`  skipped ${count}: ${SKIP_REASONS[key]}`)
+  if (skipped.zone) lines.push('  Entry zones are skipped by default. Add --zone first or --zone mid to choose a price.')
+  if (skipped.noSymbol) lines.push('  For a single-market channel, add --symbol XAUUSD (or the market it trades).')
+  lines.push('Review the CSV, then: tradingrail audit --prices <candles.csv> --signals <this.csv> --format text')
+  console.error(lines.join('\n'))
+}
+
+function runTemplate(args) {
+  const [kind, symbol = 'XAUUSD'] = args
+  if (!kind || !(kind in templates)) throw Error('Choose a template: ' + Object.keys(templates).join(', ') + '.')
+  if (!['XAUUSD', 'BTCUSDT'].includes(symbol)) throw Error('Sample symbols are XAUUSD and BTCUSDT.')
+  process.stdout.write(template(kind, symbol))
 }
 
 function runRecords(args) {
@@ -195,10 +303,15 @@ function runRecords(args) {
   process.exitCode = res.status ?? 1
 }
 
+process.stdout.on('error', err => { if (err.code === 'EPIPE') process.exit(0); throw err })
+
 async function main() {
   const [command, ...rest] = process.argv.slice(2)
   if (!command || command === '--help' || command === '-h') return console.log(usage)
   if (command === '--version' || command === '-v') return console.log(pkg.version)
+  if (command === 'init') return runInit(rest)
+  if (command === 'template') return runTemplate(rest)
+  if (command === 'telegram') return runTelegram(rest)
   if (command === 'audit') return runAudit(rest)
   if (command === 'spreads') return runSpreads(rest)
   if (command === 'index') return runIndex(rest)
