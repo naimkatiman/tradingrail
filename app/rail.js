@@ -8,12 +8,13 @@ export const railTall=small=>small?30:34
 
 // w: the bar's width, from the chart's own left edge. y: its top.
 // ticks: [{x,text}] in order of worth, the first ones keep their place.
-// cut: {x,text} the block. zone: [x0,x1] a stretch named above the bar.
+// cut: {x,text} the block. zone: [x0,x1] a stretch named above the bar, a strip
+// along its top edge so that no number stands behind it.
 // unit: what the numbers count, set in the gutter that ends at `left`.
 export function rail({w,y,small=false,ticks=[],cut=null,zone=null,unit='',left=0}){
   const h=railTall(small),base=y+h/2+5,taken=[]
   let body='<rect class="rail" x="0" y="'+f(y)+'" width="'+f(w)+'" height="'+h+'"/>',block=''
-  if(zone)body+='<rect class="rail-zone" x="'+f(zone[0])+'" y="'+f(y)+'" width="'+f(Math.max(3,zone[1]-zone[0]))+'" height="'+h+'"/>'
+  if(zone)body+='<rect class="rail-zone" x="'+f(zone[0])+'" y="'+f(y)+'" width="'+f(Math.max(3,zone[1]-zone[0]))+'" height="5"/>'
   if(cut?.text){
     const span=Math.round(wide(cut.text,small)+(small?18:24)),x=Math.max(0,Math.min(w-span,cut.x-span/2))
     taken.push([x,x+span])

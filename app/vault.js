@@ -1,4 +1,5 @@
 import { amount, percent, exact, day, time, icon } from './ui.js'
+import { noCurrency } from './trade-review.js'
 import { flatVault } from './risk-flat.js'
 import { spaceTools, connectSpace } from './space.js'
 import { selectedEpisode, episodeSheet, recoveryWords, declineScene, SHOWN } from './recovery.js'
@@ -100,12 +101,14 @@ export function vaultPanel(ctx,r) {
   const pane=ctx.lite&&ctx.riskMode==='declines'?'recovery':ctx.riskMode??'balance'
   const modes=[['balance','Open loss'],['recovery','Drawdown'],...(ctx.lite?[]:[['declines','3D declines']])].map(([key,name])=>
     `<button type="button" id="risk-${key}" data-mode="${key}" aria-pressed="${key===pane}">${name}</button>`).join('')
+  // The importer reads time, balance, equity and flow only, so no currency is known, whatever else the file holds.
+  const money=ctx.data.demo?noCurrency(true):'Currency not read from file'
   const row=(name,key)=>`<div><dt>${name}</dt><dd data-${key}></dd></div>`
   return `<section class="risk-stage" id="exposure" aria-label="Balance and equity over time">
     <div class="risk-main">
       <div class="sp-head">
         <div class="risk-result" role="status" aria-live="polite" aria-atomic="true">
-          <p class="sp-label"><span data-unit></span><b data-state></b></p>
+          <p class="sp-label"><span data-unit></span><span class="risk-money" aria-hidden="true">${money}</span><b data-state></b></p>
           <div class="sp-figure"><strong id="floating"></strong><p class="sp-side"><b data-rate></b><span data-when></span></p></div>
         </div>
         <div class="segmented" role="group" aria-label="Measure">${modes}</div>
@@ -122,7 +125,7 @@ export function vaultPanel(ctx,r) {
       <dl>${row('Time','time')+row('Balance','balance')+row('Equity','equity')+row('Equity minus balance','float')+row('Share of balance','share')+row('Below peak equity','dd')+row('Cash flow','flow')}</dl>
       <div class="risk-episode"></div>
       <details class="model-more"><summary>How to read ${icon('down',15)}</summary>
-        <p class="helper">The dark line is the balance and the blue line is equity. The red band between them is the open loss, balance minus equity. Levels on the left are in account currency.</p>
+        <p class="helper">The dark line is the balance and the blue line is equity. The red band between them is the open loss, balance minus equity. Levels on the left are in account currency${ctx.data.demo?'':', which is not read from the file'}.</p>
         <p class="helper">The tinted stretch is the chosen decline's climb back, from its low to the snapshot where equity is back at its earlier peak. Cash flows are excluded: a deposit lifts the balance line and never counts as recovery. Drawdown shows the same decline as a fall below that peak.</p>
         <p class="helper">Drag sideways across the chart, or use the arrow keys, to move through time. Snapshots stand at even steps, so a longer gap between two of them is not drawn wider. Snapshots can miss losses between observations.${ctx.lite?'':' 3D declines stands every decline on its own earlier peak: across is the time since that peak, down is the depth, and the deepest stands in front.'}</p>
       </details>
@@ -271,6 +274,9 @@ export function connectVault(ctx,r) {
     write('unit',measure==='recovery'?'Equity '+s.unit:'Equity '+(s.unit==='equity = balance'?'equals balance':s.unit))
     write('rate',s.rate)
     write('state',moment(i,{worst:shown?.worst,e:shown?.e,flow,flowSign:flow==null?0:points[flow].flow,last,recovery:measure==='recovery'}))
+    // On the flat charts a named moment has its label on the line itself. The latest snapshot has none.
+    q('[data-state]').classList.toggle('sr',mode!=='declines'&&[shown?.worst,shown?.e?.end,flow].includes(i))
+    q('.risk-money').hidden=measure!=='balance'
     write('when',day(p.t)+' '+time(p.t)+' UTC')
     return s
   }

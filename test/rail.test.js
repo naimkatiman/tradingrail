@@ -18,6 +18,12 @@ test('the rail keeps its block whole at both ends and drops the marks the block 
   assert.ok(railTall(true)<railTall(false))
 })
 
+test('the named stretch is a strip above the numbers, so a tick inside it stays readable',()=>{
+  const out=rail({w:900,y:100,ticks:[{x:500,text:'12'}],zone:[460,505]})
+  const strip=+out.match(/<rect class="rail-zone"[^>]*height="(\d+)"/)[1],base=+out.match(/class="rail-tick" x="500.0" y="([\d.]+)"/)[1]
+  assert.ok(100+strip<base-12,'the strip ends above the figures')
+})
+
 test('a negative figure on the page has a true minus, and names, dates and ranges keep their hyphen',()=>{
   for(const [from,to] of [['-6.05R','−6.05R'],['Down to -1,851.12','Down to −1,851.12'],['(-0.5%)','(−0.5%)'],['+1.00R → -0.34R','+1.00R → −0.34R'],['-.5','−.5']])
     assert.equal(signed(from),to)

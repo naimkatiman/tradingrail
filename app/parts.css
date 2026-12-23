@@ -100,7 +100,7 @@ dd { font-weight:600; text-align:right; overflow-wrap:anywhere; min-width:0 }
 .flag p { width:100%; font-size:14px; color:var(--ink-3) }
 
 /* The rail: the navy bar every main chart stands on, and the blue block that names the reading. */
-.rail { fill:var(--navy) } .rail-zone { fill:var(--navy-ink); fill-opacity:.42 }
+.rail { fill:var(--navy) } .rail-zone { fill:var(--navy-ink) }
 .rail-notch { stroke:var(--navy-ink); stroke-width:1; fill:none }
 svg .rail-tick { font-size:14px; fill:var(--navy-ink) }
 .rail-cut rect { fill:var(--brand) } svg .rail-cut text { font-size:15px; font-weight:600; fill:#fff }

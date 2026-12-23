@@ -105,12 +105,12 @@ export function mountLandscape(ctx,r,apply){
     ${spatial?`<div class="space" id="lab-probe" tabindex="0" role="group" aria-label="Average result by ${noun} and entry delay. Left and right change the ${noun}, up and down the entry delay, Enter uses them."></div>
       ${spaceTools('turn-surface','Drag sideways to turn. Tap a point to test it.')}`:
     `<div class="lab-grid" style="--cols:${cols};--rows:${rows}">
-      <p class="lab-y" id="lab-between"></p>
+      <p class="lab-y">Average R per signal, by entry delay and ${noun}<span class="sr" id="lab-between"></span></p>
       <div class="lab-delays" aria-hidden="true">${grid.rows.map(v=>`<span>${delayText(v)}</span>`).join('')}<b class="lab-wait"></b></div>
-      <div class="lab-cells" role="group" aria-label="Average result in R by ${noun} and entry delay. Arrow keys move, Enter picks.">
+      <div class="lab-cells" role="group" aria-label="Average result in R by ${noun} and entry delay. Arrow keys move, Enter picks." aria-describedby="lab-between">
         ${grid.cells.map((c,k)=>`<button type="button" data-cell="${k}" ${c.n?`style="background:${shade(c.avg,range)}"`:''} aria-label="${costText(c.cost)} ${noun}, ${delayText(c.delay)} delay, ${c.n?multiple(rounded(c.avg)):'no scored signals'}"><span>${c.n?multiple(rounded(c.avg)).slice(0,-1):'–'}</span></button>`).join('')}
         <svg viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true"><path class="zero-line" d="${turn.map(s=>`M${s[0]} ${s[1]}L${s[2]} ${s[3]}`).join('')}"/></svg>
-        <i class="lab-use" title="Costs in use"></i><i class="lab-mark"></i>
+        <i class="lab-post"></i><i class="lab-post across"></i><i class="lab-use" title="Costs in use"></i><i class="lab-mark"></i>
       </div>
       <p class="lab-unit" aria-hidden="true">bps</p>
       <div class="lab-costs" aria-hidden="true">${grid.columns.map(v=>`<span>${v}</span>`).join('')}<i class="lab-turn"></i><b class="lab-block"></b></div>
@@ -165,9 +165,8 @@ export function mountLandscape(ctx,r,apply){
       q('.lab-mark').hidden=held
       pin(q('.lab-use'),px(u(use.cost)),py(v(use.delay)))
       q('.lab-use').hidden=s.here
-      const text=bracket(grid,mark,noun)
-      q('#lab-between').textContent=text||'Average R per signal, by entry delay and '+noun
-      q('.lab-block').textContent=costText(mark.cost)
+      // The post and the notches show where a test between two columns stands; the words are for a screen reader.
+      q('#lab-between').textContent=' '+bracket(grid,mark,noun)
       q('.lab-wait').textContent=delayText(mark.delay)
       const exact=s.cost.state==='cross'?(s.cost.last+s.cost.first)/2:null
       q('.lab-turn').hidden=exact==null
@@ -185,11 +184,20 @@ export function mountLandscape(ctx,r,apply){
   function settle(x,y,held){
     const w=cells.clientWidth/cols,h=cells.clientHeight/rows
     if(!(w>0&&h>0))return
+    // On a phone the gutter's bps serves the block too, so its neighbours keep their numbers.
+    q('.lab-block').textContent=w<60?mark.cost.toFixed(1):costText(mark.cost)
     const block=q('.lab-block'),wait=q('.lab-wait'),mx=x/100*w*cols,my=y/100*h*rows,r=w<60?7:10,span=cells.clientWidth
     const at=Math.max(-20,Math.min(span+20-block.offsetWidth,mx-block.offsetWidth/2))
     block.style.left=at+'px'
     wait.style.top=my+'px'
-    q('.lab-costs').querySelectorAll('span').forEach((n,i)=>{const c=(i+.5)*w;n.style.visibility=c>at-14&&c<at+block.offsetWidth+14?'hidden':''})
+    // The post rises from the block to the dot; a delay between two rows gets one from its own mark.
+    const post=q('.lab-post'),across=q('.lab-post.across')
+    post.style.left=mx+'px'
+    post.style.top=(held?(Math.floor(my/h)+1)*h:my)+'px'
+    across.hidden=grid.rows.includes(mark.delay)
+    across.style.top=my+'px'
+    across.style.width=mx+'px'
+    q('.lab-costs').querySelectorAll('span').forEach((n,i)=>{const c=(i+.5)*w;n.style.color=c>at-9&&c<at+block.offsetWidth+9?'transparent':''})
     root.querySelectorAll('.lab-delays>span').forEach((n,j)=>{n.style.visibility=Math.abs((j+.5)*h-my)<24?'hidden':''})
     // The marker, and the ring that keeps the costs in use while another test is on.
     const printed=(cost,delay)=>grid.cells.some(c=>c.cost===cost&&c.delay===delay)
