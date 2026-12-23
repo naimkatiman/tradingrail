@@ -1,6 +1,13 @@
 import { decide, along, keyStep, holds, frameGate } from '../lib/gesture.js'
 import { readout } from './readout.js'
-import { moved } from './stage-kit.js'
+
+// A layout change under a resting pointer fires a move with no travel.
+// Only real travel counts as a hover.
+export function moved(event,seen){
+  const real=event.movementX!==0||event.movementY!==0||(!Number.isNaN(seen.x)&&(event.screenX!==seen.x||event.screenY!==seen.y))
+  seen.x=event.screenX;seen.y=event.screenY
+  return real
+}
 
 // One owner for pointer, touch and keys on a scrubbed surface, 3D or flat.
 // The first 7 px decide a press: sideways is a scrub along the view's axis,

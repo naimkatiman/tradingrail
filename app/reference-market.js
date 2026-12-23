@@ -1,22 +1,23 @@
 import { polarity } from '../lib/levels.js'
-import { referenceScene } from './reference-scene.js'
+import { windowChart, periodScene, headline } from './reference-chart.js'
 import { windowTable } from './reference-table.js'
-import { extent } from './reference-parts.js'
+import { spaceTools, connectSpace } from './space.js'
 import { periods, span, reached, horizons, ceilingOf, keepEnd, percent, countLine, tally, limitValue } from './reference-windows.js'
-import { headline } from './reference-flat.js'
-import { icon } from './ui.js'
+import { control, icon, mirror } from './ui.js'
 
 const pairs=['EUR/USD','USD/MYR','USD/JPY','GBP/USD','EUR/MYR']
-const options={pair:pairs[0],units:10000,side:1,steps:5,limit:1,end:''}
+const options={pair:pairs[0],units:10000,side:1,steps:5,limit:1,end:'',deep:false,view:{}}
 const date=d=>new Date(d+'T00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
 const day=d=>date(d)+' '+d.slice(0,4)
 const signed=(n,dp=2)=>n.toLocaleString('en-US',{signDisplay:'exceptZero',minimumFractionDigits:dp,maximumFractionDigits:dp}).replace('-','−')
 const source='https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html'
 const link=`<a href="${source}" target="_blank" rel="noopener noreferrer">European Central Bank ${icon('arrow',14)}</a>`
-const list=(items,name)=>items.map(([value,title])=>`<button type="button" data-fx="${name}" value="${value}">${title}</button>`).join('')
 const marks=['Worst','Best','Latest'],presets=[.5,1,2]
 const days=n=>n===1?'1 day':n+' days'
 
+// FX exposure: what one position did over every holding window in the ECB
+// sample. The change is the headline, every window is a bar, and the position,
+// the loss limit and the broker spread check stand beside them.
 export function mountMarket(el,lite,save){
   const data=document.querySelector('#ecb-fixings')
   if(!(data instanceof HTMLTemplateElement))throw Error('Missing ECB observations')
@@ -28,86 +29,69 @@ export function mountMarket(el,lite,save){
   const unit=n=>n.toLocaleString('en-US')
   const fx=options
   function rate(n){return n.toFixed(fx.pair.endsWith('JPY')?3:5)}
-  el.innerHTML=`<section class="fx-stage${lite?' fx-plain':''}">
-    <div class="fx-head">
-      <div class="fx-result" role="status" aria-live="polite" aria-atomic="true">
-        <p class="fx-figure"><strong id="fx-pnl">0.00</strong><b id="fx-quote"></b></p>
-        <p class="fx-line"><span id="fx-say"></span><b class="tone" id="fx-pct">0%</b><span class="fx-sr" id="fx-when"></span><span id="fx-rates"></span></p>
+  el.innerHTML=`<section class="fx-stage">
+    <div class="fx-main">
+      <div class="sp-head">
+        <div class="fx-result" role="status" aria-live="polite" aria-atomic="true">
+          <p class="sp-label" id="fx-say"></p>
+          <div class="sp-figure"><strong id="fx-pnl">0.00</strong><p class="sp-side"><b id="fx-quote"></b><b class="tone" id="fx-pct">0%</b></p></div>
+          <p class="fx-line"><span id="fx-when"></span><span id="fx-rates"></span></p>
+        </div>
+        ${lite?'':`<div class="segmented" role="group" aria-label="Chart"><button type="button" data-deep="">By date</button><button type="button" data-deep="1">3D by period</button></div>`}
       </div>
-      <div class="fx-row">
-        <button type="button" class="fx-position" aria-expanded="false" aria-controls="fx-setup">
-          <span id="fx-sum-side"></span><span id="fx-sum-units"></span><b id="fx-sum-pair"></b>${icon('settings',16)}
-        </button>
-        <button type="button" class="fx-source" aria-expanded="false" aria-controls="fx-more" aria-label="Data source, methods and downloads">${icon('info',18)}<span>${named}</span></button>
+      <div class="fx-periods" role="group" aria-label="Holding period, with each period's change for the shown end date">${periods.map(n=>`<button type="button" data-fx="steps" value="${n}"><span>${days(n)}</span><b class="tone"></b></button>`).join('')}</div>
+      <div class="fx-chart"></div>
+      <div class="fx-reader">
+        <div class="sp-steps"><button type="button" class="step" data-move="-1" aria-label="Previous window">${icon('left',16)}</button><button type="button" class="step" data-move="1" aria-label="Next window">${icon('right',16)}</button></div>
+        <div class="fx-jumps" role="group" aria-label="Jump to a window">${[0,1,2].map(k=>`<button type="button" data-fx="jump" value="${k}"></button>`).join('')}</div>
       </div>
-      <p class="fx-count"><i class="fx-swatch" aria-hidden="true"></i><span id="fx-tally"></span></p>
+      <p class="fx-origin">${icon('info',16)}<span><b>${named}</b> to ${day(last)}. Research only. Past changes cannot predict future ones.</span></p>
     </div>
-    <div class="fx-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
-    <svg class="fx-ties" aria-hidden="true" width="100%" height="100%"><path/><path/><path class="fx-wire"/></svg>
-    <div class="fx-marks"><span class="fx-pin fx-dates" aria-hidden="true"></span><span class="fx-pin fx-title" aria-hidden="true"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 20V4M9.3 20V8M14.6 20v-8M20 20v-4"/></svg>Best to worst</span>${[1,0,2].map(k=>`<button type="button" class="fx-pin" data-fx="jump" value="${k}"></button>`).join('')}<button type="button" class="fx-knob fx-pin" role="slider" aria-orientation="vertical" aria-label="Loss limit" aria-valuemin="0.1"><span>Limit</span><b id="fx-knob-value"></b></button></div>
-    <div class="fx-bar">
-      <div class="fx-periods" role="group" aria-label="Holding period, with each period's change for the shown end date">${periods.map(n=>`<button type="button" data-fx="steps" value="${n}"><span>${n}d</span><b class="tone"></b></button>`).join('')}</div>
-    </div>
-    <div class="fx-sheet" id="fx-setup" role="group" aria-label="Position" hidden>
-      <div class="fx-field"><label for="fx-pair">Pair</label>
-        <select id="fx-pair">${pairs.map(p=>`<option>${p}</option>`).join('')}</select>
-        <div class="fx-switch" role="group" aria-label="Side">${list([[1,'Long'],[-1,'Short']],'side')}</div>
+    <section class="fx-panel" aria-labelledby="fx-panel-title">
+      <div class="card-head"><h2 id="fx-panel-title">Position</h2></div>
+      <div class="fx-field"><label for="fx-pair">Pair</label><select id="fx-pair">${pairs.map(p=>`<option>${p}</option>`).join('')}</select></div>
+      <div class="fx-field"><span id="fx-side-label">Side</span><div class="segmented" role="group" aria-labelledby="fx-side-label"><button type="button" data-fx="side" value="1">Long</button><button type="button" data-fx="side" value="-1">Short</button></div></div>
+      <div class="fx-field fx-amount"><label for="fx-units">Size in <span id="fx-base"></span></label>
+        <div><button type="button" class="step" data-size="0.5" aria-label="Halve position">½</button><input id="fx-units" type="number" inputmode="numeric" required min="1" max="100000000" step="1" value="${fx.units}"><button type="button" class="step" data-size="2" aria-label="Double position">2×</button></div>
+        <small id="fx-error" role="alert" hidden>Enter 1 to 100,000,000 whole units.</small>
       </div>
-      <div class="fx-field fx-amount"><label for="fx-units">Position in <span id="fx-base"></span></label>
-        <div><input id="fx-units" type="number" inputmode="numeric" required min="1" max="100000000" step="1" value="${fx.units}">
-        <button type="button" data-size="0.5" aria-label="Halve position">½</button><button type="button" data-size="2" aria-label="Double position">2×</button></div>
-        <small id="fx-error" hidden>Enter 1 to 100,000,000 whole units.</small>
+      <div class="fx-limit">
+        ${control({id:'fx-limit',label:'Loss limit',min:.1,max:5,step:.1,value:fx.limit,unit:'%'})}
+        <div class="presets" role="group" aria-label="Loss limit presets">${presets.map(p=>`<button type="button" data-limit="${p}">${p}%</button>`).join('')}</div>
+        <p class="fx-count"><i aria-hidden="true"></i><span id="fx-tally"></span></p><small id="fx-count"></small>
       </div>
-      <div class="fx-field"><label for="fx-limit">Loss limit</label>
-        <select id="fx-limit">${presets.map(p=>`<option value="${p}">${p}%</option>`).join('')}<option value="" hidden></option></select>
-        <span class="fx-note" id="fx-count"></span>
-      </div>
-      <button type="button" class="fx-done">Done</button>
-    </div>
-    <div class="fx-sheet" id="fx-more" hidden>
-      <p class="fx-honest">Research only. Past changes cannot predict future ones.</p>
       <div class="fx-next">
-        <button type="button" data-action="review-file">${icon('journal',20)}<span>Review my trades</span>${icon('arrow',16)}</button>
         <button type="button" data-action="spread-review">${icon('chart',20)}<span>Check my broker spread</span>${icon('arrow',16)}</button>
+        <button type="button" data-action="review-file">${icon('journal',20)}<span>Review my trades</span>${icon('arrow',16)}</button>
         <button type="button" id="fx-save">${icon('export',20)}<span>Download CSV<small id="fx-file"></small></span>${icon('arrow',16)}</button>
       </div>
       <p class="fx-attribution">Free daily rates from the ${link}<span>${day(rows[0][0])} to ${day(last)} · ${state}</span></p>
-      <details><summary>How this works</summary>
-        <p>Each bar is one holding window. In the dated well it stands on the window's last ECB publication day; in the Best to worst well the same windows stand ranked. Its height is the change over that window: the deck is zero, gains rise from it and losses hang below it. Each holding period is drawn on its own scale, fitted to its windows and the loss limit; the numbered levels beside the dated well say which. The dates over the cursor name the shown window, and the ranked well marks the same window. The period buttons show each period's change for the window ending on the shown day. Drag the limit handle to move the loss limit: the part of a bar below it turns dark, and the count describes this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
-        <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
+      <details class="model-more"><summary>How this works ${icon('down',15)}</summary>
+        <p class="helper">Each bar is one holding window. By date, it stands on the window's last ECB publication day; under Best to worst the same windows stand ranked. Its height is the change over that window: gains rise from the zero line and losses hang below it. Each holding period is drawn on its own scale, fitted to its windows and the loss limit. The period buttons show each period's change for the window ending on the shown day. Drag the limit line, or type the limit: the part of a bar below it turns dark, and the count describes this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+        <p class="helper">These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
       </details>
-    </div>
+    </section>
   </section>
   <section class="fx-below" aria-labelledby="fx-below-title"></section>`
-  const q=s=>el.querySelector(s)
+  const q=s=>el.querySelector(s),all=s=>Array.from(el.querySelectorAll(s))
   const write=(id,value)=>{q('#fx-'+id).textContent=value}
-  const board=q('.fx-stage'),units=q('#fx-units'),knob=q('.fx-knob'),result=q('.fx-result')
-  // Tab order runs top to bottom (Best, Worst, Latest); the array keeps the
-  // order of indices: worst, best, latest.
-  const jump=Array.from(el.querySelectorAll('[data-fx="jump"]')).sort((a,b)=>+a.value-+b.value)
-  const sizes=Array.from(el.querySelectorAll('[data-size]'))
-  const chips=Array.from(el.querySelectorAll('[data-fx="steps"]'))
-  const limit=q('#fx-limit'),custom=limit.lastElementChild
-  const pair=q('#fx-pair')
+  const units=q('#fx-units'),result=q('.fx-result'),place=q('.fx-chart'),pair=q('#fx-pair'),limit=q('#fx-limit'),field=q('#num-fx-limit')
+  const jump=all('[data-fx="jump"]'),sizes=all('[data-size]'),chips=all('[data-fx="steps"]'),moves=all('[data-move]')
   const table=windowTable(q('.fx-below'))
   pair.value=fx.pair
-  const targets={marks:jump,knob,when:q('.fx-dates'),title:q('.fx-title'),head:q('.fx-head'),after:q('#fx-setup'),ties:Array.from(el.querySelectorAll('.fx-ties path')),bar:q('.fx-bar')}
-  let span_=null,windows=[],indices=[],current=-1,ceiling=1,values=[],dragging=false
-  // The headline and every period chip state the shown window: the
+  let span_=null,windows=[],indices=[],current=-1,ceiling=1,scene=null,draw=null
+  // The headline and every period button state the shown window: the
   // selection, or the window under a resting pointer.
   function show(i){
     const p=windows[i]
     if(!p)return
-    const tone=polarity(p.pnl)
-    write('pnl',signed(p.pnl))
     const pct=q('#fx-pct')
+    write('pnl',signed(p.pnl))
     pct.textContent=signed(p.change*100)+'%'
-    pct.dataset.tone=tone.tone
-    write('say',fx.steps+'-day change ')
-    // The dates are on the plate over the cursor; the status says them too.
-    write('when',', '+span(p.start,p.end))
-    targets.when.textContent=span(p.start,p.end)
-    write('rates',rate(p.from)+' → '+rate(p.to))
+    pct.dataset.tone=polarity(p.pnl).tone
+    write('say',fx.steps+'-day change, '+(fx.side===1?'long ':'short ')+unit(fx.units)+' '+fx.pair.slice(0,3))
+    write('when',span(p.start,p.end))
+    write('rates',fx.pair+' '+rate(p.from)+' → '+rate(p.to))
     result.classList.toggle('loss',p.pnl<0)
     result.classList.toggle('gain',p.pnl>0)
     const slot=i+fx.steps
@@ -120,188 +104,113 @@ export function mountMarket(el,lite,save){
   }
   function point(i){
     const p=windows[i]
-    scene.clear()
+    if(!p)return
     current=i
     fx.end=p.end
     show(i)
     jump.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===indices[k])))
-    scene.point(i)
+    for(const b of moves){const to=i+Number(b.dataset.move);b.disabled=to<0||to>=windows.length}
+    scene?.point(i,fx.steps+' days, '+span(p.start,p.end)+', '+signed(p.change*100)+'%, '+signed(p.pnl)+' '+fx.pair.slice(-3))
+    draw?.()
   }
-  // The reading the kit's chip shows by the finger: the window's days, its
-  // change and its cash, the same numbers the headline states, since on a
-  // phone the headline is a thumb's length away. The headline's status is
-  // silenced while a finger moves so only the settled value is spoken.
-  function read(){
-    const p=windows[current]
-    return p?{what:span(p.start,p.end),value:signed(p.change*100)+'%',money:signed(p.pnl)+' '+fx.pair.slice(-3),sign:p.pnl}:null
-  }
-  // A preview never changes the selection. It shows the window under the
-  // pointer the way a finger shows it, and the selection comes back after.
+  // A preview never changes the selection: the selection comes back after it.
   const {quiet,preview}=headline(result,show,()=>current)
-  const scene=referenceScene(q('.fx-scene'),lite,targets,{select:point,preview,read,quiet,current:()=>current})
+  function mount(){
+    scene?.destroy()
+    scene=draw=null
+    const deep=fx.deep&&!lite
+    for(const b of all('[data-deep]'))b.setAttribute('aria-pressed',String(Boolean(b.dataset.deep)===deep))
+    if(!deep){
+      place.innerHTML='<div class="fx-plot"><svg width="100%" height="100%" aria-hidden="true"></svg></div><button type="button" class="fx-knob" role="slider" aria-orientation="vertical" aria-label="Loss limit on the chart" aria-valuemin="0.1"><b></b></button>'
+      scene=windowChart(place.querySelector('.fx-plot'),place.querySelector('.fx-knob'),{select:point,preview,quiet,current:()=>current,limit:setLimit,ceiling:()=>ceiling})
+      feed()
+      return
+    }
+    place.innerHTML='<div class="space" tabindex="0" role="group" aria-label="Change by window end date for each holding period. Left and right move the end date, up and down the holding period."></div>'+spaceTools('fx-turn','Depth is the holding period. Tap a curve to read it.')
+    draw=connectSpace(place.querySelector('.space'),{tools:place.querySelector('.space-tools'),state:fx.view,pad:{left:62,right:86},
+      paint:view=>periodScene(view,{periods,bySlot:span_.bySlot,dates,steps:fx.steps,slot:current+fx.steps,limit:fx.limit/100}),
+      select:([n,slot])=>{fx.end=dates[slot];n===fx.steps?point(slot-n):period(n)},
+      move:key=>{
+        const at=periods.indexOf(fx.steps),n=periods[at+(key==='ArrowUp'?1:key==='ArrowDown'?-1:0)]
+        if(key==='ArrowUp'||key==='ArrowDown'){if(n)period(n)}
+        else point(key==='Home'?0:key==='End'?windows.length-1:Math.max(0,Math.min(windows.length-1,current+(key==='ArrowRight'?1:-1))))
+      }})
+  }
+  const feed=()=>scene?.set({values:windows.map(p=>p.change),steps:fx.steps,dates,limit:fx.limit/100,indices})
   // The limit changes the count and the colours. No window is recalculated.
   function count(){
-    const size=windows.length,hits=windows.filter(p=>reached(p,fx.limit)).length,text=percent(fx.limit)
+    const size=windows.length,hits=windows.filter(p=>reached(p,fx.limit)).length
     q('#fx-tally').innerHTML=countLine(hits,size,fx.limit)
-    write('knob-value',text)
     write('count',tally(hits,size,fx.limit))
-    const preset=presets.includes(fx.limit)
-    custom.hidden=preset
-    custom.value=preset?'':String(fx.limit)
-    custom.textContent=preset?'':text
+    limit.max=field.max=String(ceiling)
     limit.value=String(fx.limit)
-    knob.setAttribute('aria-valuemax',String(ceiling))
-    knob.setAttribute('aria-valuenow',String(fx.limit))
-    knob.setAttribute('aria-valuetext',limitValue(hits,size,fx.limit))
+    mirror(limit)
+    for(const b of all('[data-limit]')){b.disabled=+b.dataset.limit>ceiling;b.setAttribute('aria-pressed',String(+b.dataset.limit===fx.limit))}
+    scene?.limit(fx.limit/100,percent(fx.limit),limitValue(hits,size,fx.limit))
+    draw?.()
     table.limit(fx.limit)
   }
-  // The scale of the shown period: its own windows and the limit.
-  function range(){
-    const r=extent(values,fx.limit/100)
-    return {lo:r.lo,hi:r.hi}
+  function setLimit(value){
+    const next=Math.round(Math.max(.1,Math.min(ceiling,value))*10)/10
+    if(next===fx.limit)return
+    fx.limit=next
+    count()
   }
-  function update(rescaled){
+  function update(){
     const valid=units.validity.valid
     q('#fx-error').hidden=valid
-    board.classList.toggle('fx-invalid',!valid)
+    units.setAttribute('aria-invalid',String(!valid))
+    q('.fx-main').classList.toggle('fx-invalid',!valid)
     q('#fx-save').disabled=!valid
-    // The position reads what the field holds, even while it is invalid.
-    const shownUnits=valid?unit(units.valueAsNumber):(units.value||'0')
-    write('sum-pair',fx.pair)
-    write('sum-side',fx.side===1?'Long':'Short')
-    write('sum-units',shownUnits)
-    q('.fx-position').setAttribute('aria-label','Position: '+fx.pair+', '+(fx.side===1?'long':'short')+' '+shownUnits+' '+fx.pair.slice(0,3)+'. Change pair, side, size and loss limit')
     if(!valid)return
     fx.units=units.valueAsNumber
     sizes[0].disabled=fx.units<2
     sizes[1].disabled=fx.units>50000000
     span_=horizons(rows,fx.pair,fx.units,fx.side)
     windows=span_.all[fx.steps]
-    values=windows.map(p=>p.change)
-    const size=windows.length
-    indices=[windows.reduce((j,p,i)=>p.pnl<windows[j].pnl?i:j,0),windows.reduce((j,p,i)=>p.pnl>windows[j].pnl?i:j,0),size-1]
+    indices=[windows.reduce((j,p,i)=>p.pnl<windows[j].pnl?i:j,0),windows.reduce((j,p,i)=>p.pnl>windows[j].pnl?i:j,0),windows.length-1]
     write('base',fx.pair.slice(0,3))
     write('quote',fx.pair.slice(-3))
     write('file',fx.pair+' · '+unit(fx.units)+' units')
-    for(const b of el.querySelectorAll('[data-fx=steps],[data-fx=side]'))b.setAttribute('aria-pressed',String(+b.value===fx[b.dataset.fx]))
-    // Two marks on one window share a chip.
+    for(const b of all('[data-fx=steps],[data-fx=side]'))b.setAttribute('aria-pressed',String(+b.value===fx[b.dataset.fx]))
     for(const [j,b] of jump.entries()){
-      const p=windows[indices[j]],first=indices.indexOf(indices[j])
-      b.hidden=first!==j
-      b.innerHTML='<span>'+marks.filter((title,k)=>indices[k]===indices[j]).join(' · ')+'</span><b class="tone" data-tone="'+polarity(p.pnl).tone+'">'+signed(p.pnl)+'</b>'
-      b.setAttribute('aria-label',marks.filter((title,k)=>indices[k]===indices[j]).join(' and ')+' window, '+span(p.start,p.end)+', '+signed(p.pnl)+' '+fx.pair.slice(-3))
+      const p=windows[indices[j]]
+      b.innerHTML='<span>'+marks[j]+'</span><b class="tone" data-tone="'+polarity(p.pnl).tone+'">'+signed(p.change*100)+'%</b>'
+      b.setAttribute('aria-label',marks[j]+' window, '+span(p.start,p.end)+', '+signed(p.pnl)+' '+fx.pair.slice(-3))
     }
     // The limit reaches as deep as the deepest loss of any period.
     ceiling=ceilingOf(span_.deepest)
     fx.limit=Math.min(fx.limit,ceiling)
-    // The rate on every publication day, read back from the windows themselves.
-    const rates=dates.map((d,j)=>j<size?windows[j].from:windows[j-fx.steps].to)
     table.set(windows,{quote:fx.pair.slice(-3),limit:fx.limit,span})
+    current=-1
+    feed()
     count()
-    scene.set({values,steps:fx.steps,dates,rates,low:Math.min(...rates),high:Math.max(...rates),...range(),
-      top:Math.max(0,...values),bottom:Math.min(0,...values),limit:fx.limit/100,indices})
     // The same end date in the new period, or the nearest window to it.
     // A first visit opens on the latest window.
-    const keep=keepEnd(windows,fx.end)
-    current=-1
-    point(keep)
-    // A new period has its own scale: the numbered levels light up as they move.
-    if(rescaled){
-      board.classList.remove('fx-rescaled')
-      void board.offsetWidth
-      board.classList.add('fx-rescaled')
-      clearTimeout(flash)
-      flash=setTimeout(()=>board.classList.remove('fx-rescaled'),900)
-    }
+    point(keepEnd(windows,fx.end))
   }
-  let flash=0
-  // A limit set by keys or the sheet may reach past the drawn range, which
-  // then grows to show it; a dragged one stops at the bottom of the field
-  // and the range follows when the finger lifts.
-  function setLimit(value,drag=false){
-    const floor=drag?Math.min(ceiling,Math.floor(scene.floor()*10+1e-9)/10):ceiling
-    const next=Math.round(Math.max(.1,Math.min(floor,value))*10)/10
-    if(next===fx.limit)return
-    fx.limit=next
-    count()
-    scene.limit(next/100)
-    if(!drag)fit()
-  }
-  function fit(){
-    const r=range()
-    scene.range(r.lo,r.hi)
-  }
-  // The handle: drag it, or step it with the arrow keys.
-  let slip=0
-  knob.onpointerdown=event=>{
-    if(!event.isPrimary||event.button>0)return
-    event.preventDefault()
-    try{knob.setPointerCapture(event.pointerId)}catch{}
-    slip=scene.reach(event.clientY)-fx.limit
-    dragging=true
-    scene.grip(true)
-    board.classList.add('fx-holding')
-  }
-  knob.onpointermove=event=>{if(dragging&&knob.hasPointerCapture(event.pointerId))setLimit(scene.reach(event.clientY)-slip,true)}
-  knob.onpointerup=knob.onpointercancel=()=>{
-    if(!dragging)return
-    dragging=false
-    scene.grip(false)
-    board.classList.remove('fx-holding')
-    fit()
-  }
-  knob.onkeydown=event=>{
-    const move={ArrowDown:.1,ArrowLeft:-.1,ArrowUp:-.1,ArrowRight:.1,PageDown:.5,PageUp:-.5}[event.key]
-    if(move)setLimit(fx.limit+move)
-    else if(event.key==='Home')setLimit(.1)
-    else if(event.key==='End')setLimit(ceiling)
-    else return
-    event.preventDefault()
-  }
-  limit.onchange=()=>{if(limit.value)setLimit(+limit.value)}
-  // Sheets: one open at a time, Escape, Done or an outside press closes, focus returns.
-  const sheets=[[q('.fx-position'),q('#fx-setup')],[q('.fx-source'),q('#fx-more')]]
-  function sheet(index,focus){
-    sheets.forEach(([button,panel],k)=>{
-      const open=k===index
-      if(!open&&!panel.hidden&&focus&&panel.contains(document.activeElement))button.focus({preventScroll:true})
-      panel.hidden=!open
-      button.setAttribute('aria-expanded',String(open))
-    })
-    board.classList.toggle('fx-open',index>=0)
-    if(index>=0&&focus)sheets[index][1].querySelector('select,input,button,a')?.focus({preventScroll:true})
-  }
-  sheets.forEach(([button,panel],k)=>{button.onclick=()=>sheet(panel.hidden?k:-1,true)})
-  q('.fx-done').onclick=()=>sheet(-1,true)
-  const outside=event=>{
-    if(sheets.every(([button,panel])=>panel.hidden||panel.contains(event.target)||button.contains(event.target)))return
-    sheet(-1,false)
-  }
-  const keys=event=>{
-    if(event.key!=='Escape'||sheets.every(([,panel])=>panel.hidden))return
-    event.stopPropagation()
-    sheet(-1,true)
-  }
-  document.addEventListener('pointerdown',outside,true)
-  board.addEventListener('keydown',keys)
-  // A dialog opened from the source sheet returns focus to the source
-  // button: focus moves there before the sheet hides its own button.
-  q('#fx-more').addEventListener('click',event=>{if(event.target.closest('[data-action]'))sheet(-1,true)})
-  units.oninput=()=>update(false)
-  pair.onchange=()=>{fx.pair=pair.value;update(true)}
-  sizes.forEach(b=>b.onclick=()=>{units.value=String(Math.floor(fx.units*Number(b.dataset.size)));update(false);if(b.disabled)units.focus({preventScroll:true})})
+  const period=n=>{if(n!==fx.steps){fx.steps=n;update()}}
+  limit.oninput=()=>setLimit(+limit.value)
+  units.oninput=()=>update()
+  pair.onchange=()=>{fx.pair=pair.value;update()}
+  for(const b of all('[data-limit]'))b.onclick=()=>setLimit(+b.dataset.limit)
+  sizes.forEach(b=>b.onclick=()=>{units.value=String(Math.floor(fx.units*Number(b.dataset.size)));update();if(b.disabled)units.focus({preventScroll:true})})
   jump.forEach((b,i)=>b.onclick=()=>point(indices[i]))
-  for(const b of el.querySelectorAll('[data-fx=steps],[data-fx=side]'))b.onclick=()=>{if(+b.value!==fx[b.dataset.fx]){fx[b.dataset.fx]=+b.value;update(true)}}
+  for(const b of moves)b.onclick=()=>{point(current+Number(b.dataset.move));if(b.disabled)moves.find(x=>x!==b).focus({preventScroll:true})}
+  for(const b of chips)b.onclick=()=>period(+b.value)
+  for(const b of all('[data-fx=side]'))b.onclick=()=>{if(+b.value!==fx.side){fx.side=+b.value;update()}}
+  for(const b of all('[data-deep]'))b.onclick=()=>{fx.deep=Boolean(b.dataset.deep);mount();count();point(current)}
   q('#fx-save').onclick=()=>{
     const csv=['source,pair,side,base_units,intervals,start,end,start_rate,end_rate,change_percent,change_in_'+fx.pair.slice(-3)+',loss_threshold_pct,reached',
       ...windows.map(p=>['ECB (TradingRail calculations)',fx.pair,fx.side===1?'long':'short',fx.units,fx.steps,p.start,p.end,p.from,p.to,(p.change*100).toFixed(6),p.pnl.toFixed(4),fx.limit,reached(p,fx.limit)?'yes':'no'].join(','))]
     save('tradingrail-'+fx.pair.replace('/','')+'-'+last+'.csv',csv.join('\r\n'),'text/csv')
   }
-  update(false)
+  update()
+  mount()
+  count()
+  point(current)
   return ()=>{
-    clearTimeout(flash)
-    document.removeEventListener('pointerdown',outside,true)
     table.release()
-    scene.destroy()
+    scene?.destroy()
   }
 }
