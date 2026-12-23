@@ -267,6 +267,10 @@ The included examples use artificial paths. No result establishes a profitable s
 Run the test suite with npm test. The license covers this software. Third-party datasets and user files keep their own terms.
 
 
+## Who runs this
+
+I'm Naim Katiman. I work at a forex broker, in client and introducing broker (IB) relations. TradingRail is my own open source project. The Open Broker Spread Index ranks every broker by the same published rule, and anyone can check the receipts behind it.
+
 ## More free trading tools
 
 From the same author: each one starts with one command, with no API key or account.
