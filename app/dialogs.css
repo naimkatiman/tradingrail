@@ -218,5 +218,6 @@ input::file-selector-button { min-height:calc(var(--hit) - 4px); margin-right:12
 .tick-contribute-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
 .tick-back { margin-top:14px }
 @media(max-width:480px) { .tick-contribute-grid { grid-template-columns:1fr } .tick-costs b { font-size:34px } .tick-summary { grid-template-columns:1fr } }
-@media(min-width:700px) { #dialog:has(.tick-review:not(:has(.tick-results[hidden]))) { width:min(1000px,96vw) } }
+@media(min-width:700px) { dialog:has(.tick-results:not([hidden])) { width:min(1000px,96vw) } }
+@media(max-width:959px),(pointer:coarse) { .tick-hours button { flex-basis:44px } }
 .remember-line { display:flex; align-items:flex-start; gap:10px; font-size:15px; line-height:1.4 } .remember-line input { margin-top:2px }
