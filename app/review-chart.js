@@ -1,5 +1,6 @@
 import { scrubber } from './scrub.js'
 import { niceScale } from './scale.js'
+import { railTall } from './rail.js'
 
 const f=v=>v.toFixed(1)
 const text=(kind,x,y,body,anchor='middle')=>'<text class="'+kind+'" x="'+f(x)+'" y="'+f(y)+'" text-anchor="'+anchor+'">'+body+'</text>'
@@ -13,11 +14,13 @@ export function bucketChart(host,handlers){
   function layout(){
     const w=host.clientWidth,h=host.clientHeight
     if(!data||w<2||h<2)return
-    const small=w<560,n=data.values.length,left=small?8:64,right=w-(small?8:20),top=30,bottom=h-50
+    const small=w<560,n=data.values.length,left=small?8:64,right=w-(small?8:20),tall=railTall(small)+4,foot=h-tall,top=24,bottom=foot-22
     const known=data.values.filter(v=>v!==null),scale=niceScale(Math.min(0,...known),Math.max(0,...known),small?4:6)
     const pad=22,y=v=>top+pad+(scale.max-v)/(scale.max-scale.min)*(bottom-top-pad*2)
     const step=(right-left)/n,x=i=>left+(i+.5)*step,wide=Math.min(step*.62,120)
-    let body='<rect class="ck-lane" x="'+f(left+data.selected*step)+'" y="'+f(top-20)+'" width="'+f(step)+'" height="'+f(h-top+20)+'"/>'
+    // The rail names every bucket; its block is the chosen one.
+    let body='<rect class="ck-lane" x="'+f(left+data.selected*step)+'" y="'+f(top-14)+'" width="'+f(step)+'" height="'+f(foot-top+14)+'"/><rect class="rail" x="0" y="'+f(foot)+'" width="'+f(w)+'" height="'+tall+'"/>'+
+      '<g class="rail-cut"><rect x="'+f(left+data.selected*step)+'" y="'+f(foot)+'" width="'+f(step)+'" height="'+tall+'"/></g>'
     for(const v of scale.ticks){
       body+='<path class="'+(v===0?'zero':'grid')+'" d="M'+f(left)+' '+f(y(v))+'H'+f(right)+'"/>'
       if(!small)body+=text('sp-axis',left-10,y(v)+5,(v>0?'+':v<0?'-':'')+Math.abs(v).toLocaleString('en-US'),'end')
@@ -30,7 +33,7 @@ export function bucketChart(host,handlers){
         body+='<rect class="ck-bar '+(v<0?'loss':v>0?'gain':'')+now+'" x="'+f(x(i)-wide/2)+'" y="'+f(a)+'" width="'+f(wide)+'" height="'+f(Math.max(1,b-a))+'"/>'+
           text('ck-value '+data.tones[i]+now,x(i),v<0?b+18:a-7,data.texts[i])
       }
-      body+=text('ck-name'+now,x(i),h-27,data.names[i])+text('sp-axis',x(i),h-9,small?data.notes[i].replace(/\D+$/,''):data.notes[i])
+      body+=text('ck-name'+now,x(i),foot+tall/2+5,data.names[i])+text('sp-axis',x(i),foot-8,small?data.notes[i].replace(/\D+$/,''):data.notes[i])
     })
     svg.innerHTML=body
     area={from:x(0),to:x(n-1),y:y(0)}

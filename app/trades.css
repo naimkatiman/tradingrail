@@ -19,23 +19,23 @@
 .ck-lenses :focus-visible,.ck-lenses button:focus-visible { outline-offset:-3px }
 .ck-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px 24px; padding:12px var(--pad) 0 }
 .ck-figure { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 12px }
-.ck-figure strong { font:600 56px/1.05 var(--figures); font-variant-numeric:tabular-nums lining-nums; letter-spacing:-.01em }
+.ck-figure strong { font:600 72px/1 var(--figures); font-variant-numeric:tabular-nums lining-nums; letter-spacing:-.012em }
 .ck-figure small { font-size:16px; color:var(--ink-2) }
 .ck-line { font-size:16px; line-height:1.4; color:var(--ink-2) }
 .ck-line span { white-space:nowrap } .ck-line :is(b,span) { color:var(--ink) }
 .ck-line i { white-space:nowrap; font-style:normal; font-size:14px; padding:1px 7px; background:var(--cost-weak); color:#5e3d05; border-radius:2px }
 .ck-probe { display:grid; justify-items:end; gap:4px; font-size:15px; color:var(--ink-2); white-space:nowrap }
 .ck-back { min-height:var(--hit); padding:0 12px; border:1px solid var(--line-2) } .ck-back:hover { background:var(--hover) }
-.ck-chart { flex:1; position:relative; min-height:clamp(290px,calc(100vh - 560px),480px); cursor:pointer; touch-action:pan-y; user-select:none; -webkit-user-select:none }
+.ck-chart { flex:1; position:relative; min-height:clamp(270px,calc(100vh - 626px),480px); cursor:pointer; touch-action:pan-y; user-select:none; -webkit-user-select:none }
 .ck-chart svg { position:absolute; inset:0; display:block }
 .ck-chart:focus-visible { outline-offset:-3px }
 .ck-lane { fill:var(--brand); fill-opacity:.08 }
 .ck-bar { fill:var(--none) } .ck-bar.gain { fill:var(--gain-mid) } .ck-bar.loss { fill:var(--loss-mid) }
 .ck-bar.gain.now { fill:var(--gain) } .ck-bar.loss.now { fill:var(--loss) }
 .ck-value { paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round; font-size:15px; font-weight:500; fill:var(--ink) } .ck-value.gain { fill:var(--gain) } .ck-value.loss { fill:var(--loss) } .ck-value.now { font-size:18px; font-weight:600 }
-.ck-name { font-size:15px; fill:var(--ink) } .ck-name.now { font-weight:600; fill:var(--brand-dark) }
+.ck-name { font-size:15px; fill:var(--navy-ink) } .ck-name.now { font-weight:600; fill:#fff }
 .ck-empty { flex:1; display:grid; place-content:center; justify-items:center; gap:10px; min-height:240px; color:var(--ink-2) }
-.ck-rows { margin:0 var(--pad); padding:10px 0 14px; display:grid; gap:8px; border-top:1px solid var(--line) }
+.ck-rows { margin:0 var(--pad); padding:10px 0 14px; display:grid; gap:8px }
 .ck-row p { font-size:15px; line-height:1.5; color:var(--ink-2) } .ck-row p b { margin-inline:6px }
 .ck-row>div { position:relative; height:max(28px,var(--hit)) }
 .ck-row :is(button,i) { position:absolute; top:0; height:100%; border-radius:0; border-right:1px solid var(--surface) }
@@ -117,8 +117,8 @@
 @media(max-width:699px) {
   #content>.journal-modes { display:flex; padding-block:8px } .journal-modes button { flex:1; padding-inline:4px }
   .ck-lenses button { grid-template-columns:auto 1fr; padding:7px 10px 8px; gap:0 6px } .ck-lenses b { grid-column:1/-1; font-size:21px } .ck-lenses small { grid-column:1/-1; grid-row:3; min-height:20px }
-  .ck-head { display:block; padding-top:8px } .ck-figure strong { font-size:46px } .ck-line { font-size:15px } .ck-probe { display:flex; align-items:center; justify-content:space-between; min-height:44px }
-  .ck-chart { min-height:270px; flex:none } .ck-value { font-size:14px } .ck-value.now { font-size:15px } .ck-name { font-size:14px }
+  .ck-head { display:block; padding-top:8px } .ck-figure strong { font-size:58px } .ck-line { font-size:15px } .ck-probe { display:flex; align-items:center; justify-content:space-between; min-height:44px }
+  .ck-chart { min-height:clamp(210px,calc(100svh - 622px),330px); flex:none } .ck-value { font-size:14px } .ck-value.now { font-size:15px } .ck-name { font-size:14px }
   .week-main .value-grid button { min-height:50px } .week-grid b { font-size:14px } .week-main .card-head .head-tools { width:100%; justify-content:space-between } .week-main .space { height:340px }
   .cal-months { grid-template-columns:minmax(0,1fr) } .cal-table td { padding:2px 3px } .cal-day b { font-size:14px } .cal-head { flex-wrap:wrap; gap:0 10px }
   .demo-notice { flex-wrap:wrap }

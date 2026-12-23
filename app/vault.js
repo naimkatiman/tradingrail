@@ -189,7 +189,7 @@ export function connectVault(ctx,r) {
   const named=key=>key==='recovery'||key==='declines'&&!ctx.lite?key:'balance'
   let mode=named(ctx.riskMode),measure=mode==='balance'?'balance':'recovery'
   if(ctx.lite&&ctx.riskMode==='declines')mode=measure='recovery'
-  let shown=null,scene=null,chips=null,draw=null,dated='',hushed={scrub:false,hover:false}
+  let shown=null,scene=null,chips=null,draw=null,hushed={scrub:false,hover:false}
   const pick=()=>measure==='recovery'?domain.drawdown:domain.loss
   let index=Math.max(0,Math.min(last,ctx.snapshot??pick()??last))
   const speak=()=>result.setAttribute('aria-live',hushed.scrub||hushed.hover?'off':'polite')
@@ -199,14 +199,8 @@ export function connectVault(ctx,r) {
     detent:(x,gap)=>detent(x,[shown?.worst,shown?.e?.end,domain.flow,last],gap),
     current:()=>index,
     preview,
-    // The cursor's own reading: its date and value, so a hover is read at the cursor.
-    cursor(i){
-      const key=measure+i
-      if(key===dated)return
-      dated=key
-      const c=cursorTag(measure,points[i],series[i])
-      chips.cursor.innerHTML='<span>'+c.when+'</span><b'+(c.sign<0?' class="down"':c.sign>0?' class="up"':'')+'>'+c.figure+'</b>'
-    },
+    // The rail's block names the moment under the cursor; the headline reads its value.
+    when:i=>cursorTag(measure,points[i],series[i]).when.replace(' · ',' '),
     quiet:on=>{hushed.scrub=on;speak()},
     clear:()=>scene.clear()
   }
@@ -233,9 +227,8 @@ export function connectVault(ctx,r) {
     }
     place.innerHTML=`<div class="risk-plot"><svg width="100%" height="100%" aria-hidden="true"></svg><svg class="risk-ties" aria-hidden="true" width="100%" height="100%"></svg>
       <button type="button" class="risk-tag" data-mark="worst"></button><button type="button" class="risk-tag back" data-mark="recover"></button><button type="button" class="risk-tag" data-mark="flow"></button>
-      <span class="risk-tag name balance" data-tag="balance" aria-hidden="true">Balance</span><span class="risk-tag name equity" data-tag="equity" aria-hidden="true">Equity</span><span class="risk-tag cursor" aria-hidden="true"></span></div>`
-    chips={worst:q('[data-mark=worst]'),recover:q('[data-mark=recover]'),flow:q('[data-mark=flow]'),balance:q('[data-tag=balance]'),equity:q('[data-tag=equity]'),cursor:q('.risk-tag.cursor')}
-    dated=''
+      <span class="risk-tag name balance" data-tag="balance" aria-hidden="true">Balance</span><span class="risk-tag name equity" data-tag="equity" aria-hidden="true">Equity</span></div>`
+    chips={worst:q('[data-mark=worst]'),recover:q('[data-mark=recover]'),flow:q('[data-mark=flow]'),balance:q('[data-tag=balance]'),equity:q('[data-tag=equity]')}
     scene=flatVault(q('.risk-plot'),{ties:q('.risk-ties'),chips:Object.values(chips),marks:[chips.worst,chips.recover,chips.flow],...chips},handlers)
     chips.worst.onclick=()=>jump(shown?.worst)
     chips.recover.onclick=()=>jump(shown?.e?.end)
@@ -258,7 +251,7 @@ export function connectVault(ctx,r) {
     const format=recovery?v=>Math.abs(v)<1e-12?'Peak':(v*100).toFixed(span<.05?1:0)+'%':v=>(span<10?fraction:whole).format(v)
     const t=i=>day(points[i].t)+' '+time(points[i].t)
     chips.worst.hidden=worst==null
-    chips.worst.innerHTML=worst==null?'':'<span>Worst</span> <b>'+reading(measure,points[worst],series[worst]).figure+'</b>'
+    chips.worst.textContent='Worst'
     chips.worst.setAttribute('aria-label',worst==null?'':'Worst, '+reading(measure,points[worst],series[worst]).figure+', '+t(worst))
     chips.recover.hidden=!e
     chips.recover.textContent=e?recoverChip(series,e,flow,recovery):''

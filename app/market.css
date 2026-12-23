@@ -12,10 +12,10 @@
 .fx-periods button[aria-pressed=true] { background:var(--brand-weak); color:var(--brand-dark); box-shadow:inset 0 -3px var(--brand) }
 .fx-periods :focus-visible { outline-offset:-3px }
 .fx-chart { position:relative; flex:1; display:flex; flex-direction:column }
-.fx-plot { position:relative; flex:1; min-height:clamp(320px,calc(100vh - 470px),600px); cursor:crosshair; touch-action:pan-y; user-select:none; -webkit-user-select:none }
+.fx-plot { position:relative; flex:1; min-height:clamp(320px,calc(100vh - 492px),600px); cursor:crosshair; touch-action:pan-y; user-select:none; -webkit-user-select:none }
 .fx-plot svg { position:absolute; inset:0; display:block }
 .fx-plot:focus-visible { outline-offset:-3px }
-.fx-chart .space { flex:1; height:auto; min-height:clamp(330px,calc(100vh - 510px),580px) }
+.fx-chart .space { flex:1; height:auto; min-height:clamp(330px,calc(100vh - 532px),580px) }
 .fx-col.gain { fill:var(--gain-mid) } .fx-col.loss { fill:var(--loss-mid) } .fx-col.deep { fill:#a83a33 }
 .fx-col.gain.now { fill:var(--gain) } .fx-col.loss.now { fill:var(--loss-strong) } .fx-col.deep.now { fill:#7c1f19 }
 .fx-lane { fill:var(--brand); fill-opacity:.12 }

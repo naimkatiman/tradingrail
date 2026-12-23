@@ -20,16 +20,13 @@ export function rail({w,y,small=false,ticks=[],cut=null,zone=null,unit='',left=0
     block='<g class="rail-cut"><rect x="'+f(x)+'" y="'+f(y)+'" width="'+span+'" height="'+h+'"/><text x="'+f(x+span/2)+'" y="'+f(base)+'" text-anchor="middle">'+cut.text+'</text></g>'
   }
   const free=(a,b,gap)=>!taken.some(t=>a<t[1]+gap&&b+gap>t[0])
-  if(unit&&free(left-10-wide(unit,small),left-10,4)){
-    taken.push([left-10-wide(unit,small),left-10])
-    body+='<text class="rail-tick" x="'+f(left-10)+'" y="'+f(base)+'" text-anchor="end">'+unit+'</text>'
-  }
   for(const t of ticks){
     const half=wide(t.text,small)/2,x=Math.max(half+4,Math.min(w-half-6,t.x))
     if(!free(x-half,x+half,t.gap??8))continue
     taken.push([x-half,x+half])
     body+='<path class="rail-notch" d="M'+f(t.x)+' '+f(y)+'v5"/><text class="rail-tick" x="'+f(x)+'" y="'+f(base)+'" text-anchor="middle">'+t.text+'</text>'
   }
+  if(unit&&free(left-10-wide(unit,small),left-10,4))body+='<text class="rail-tick" x="'+f(left-10)+'" y="'+f(base)+'" text-anchor="end">'+unit+'</text>'
   return body+block
 }
 // The post that stands on the block and crosses the chart.

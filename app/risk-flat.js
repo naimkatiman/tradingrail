@@ -1,6 +1,7 @@
 import { scrubber } from './scrub.js'
 import { levels } from '../lib/levels.js'
 import { tagLayer, footprint } from './risk-labels.js'
+import { rail, railTall } from './rail.js'
 
 // What the chart hands to the scrubber: p
 // runs from the first snapshot (0) to the latest (1), one stop per snapshot.
@@ -81,15 +82,13 @@ export function edgeRuns(values,x,y){
   return out
 }
 
-// The labels on the chart, in the order they claim space. The cursor's date
-// comes first so a held reading always has its place, on the cursor's top end
-// above the plot (the only chip allowed outside it, and over the data).
-// Every other chip stays inside the plot and off the data (risk-labels.js).
-export function tagItems(t,data,spot,cursor){
+// The labels on the chart, in the order they claim space. Every one stays
+// inside the plot and off the data (risk-labels.js). The cursor's date stands
+// on the rail under the chart.
+export function tagItems(t,data,spot){
   return [
     // The level labels' column: no chip covers a number.
     {zone:spot.post?spot.post():null},
-    {node:t.cursor,at:cursor>=0?spot.rim(cursor):null,sides:['above'],gap:-4,over:true,frame:spot.screen},
     // Beside the low rather than under it, so the chip never sits on the plot floor.
     {node:t.worst,at:data.worst!=null?spot.low(data.worst):null,sides:['left','right','below']},
     // Named halfway up the climb, on its open side.
@@ -115,16 +114,16 @@ export function flatVault(host,targets,handlers){
   const svg=host.querySelector('svg'),tags=tagLayer(targets.ties)
   let data=null,selected=-1,hovered=-1,area=null,print=[]
   const make=(name,cls)=>{const node=document.createElementNS(NS,name);node.setAttribute('class',cls);return node}
-  const base=make('g','risk-base'),line=make('path','risk-cursor'),bead=make('circle','risk-bead now')
-  svg.replaceChildren(base,line,bead)
+  const base=make('g','risk-base'),line=make('path','rail-post'),bead=make('circle','risk-bead now'),bar=make('g','risk-rail')
+  svg.replaceChildren(base,line,bead,bar)
   const xAt=i=>area.left+5+(data.n>1?i/(data.n-1):.5)*(area.right-area.left-10)
   const yOf=v=>area.bottom-(v-data.floor)*area.scale
   const at=(list,i)=>[xAt(i),yOf(Number.isFinite(list[i])?list[i]:data.floor)]
   function layout(){
     const w=host.clientWidth,h=host.clientHeight
     if(w<2||h<2||!data)return
-    const small=w<620,most=small?5:7,left=small?56:74,right=w-(small?10:24),top=44,bottom=h-30
-    area={left,right,top,bottom,w,h,scale:(bottom-top)/Math.max(1e-12,data.top-data.floor)}
+    const small=w<620,most=small?5:7,left=small?56:74,right=w-(small?10:24),top=18,bottom=h-railTall(small)
+    area={left,right,top,bottom,w,h,small,scale:(bottom-top)/Math.max(1e-12,data.top-data.floor)}
     const ref=anchored(data.floor,data.top,most,data.anchor),e=data.episode
     let body=''
     if(e){const a=xAt(e.trough),b=xAt(e.end);body+='<rect class="risk-span'+(e.recovered==null?' open':'')+'" x="'+f(a)+'" y="'+f(top)+'" width="'+f(Math.max(1,b-a))+'" height="'+f(bottom-top)+'"/>'}
@@ -149,13 +148,7 @@ export function flatVault(host,targets,handlers){
       if(climb.length>1)body+='<path class="risk-climb'+(e.recovered==null?' open':'')+'" d="'+path(climb)+'"/>'
     }
     // Dates in their order of worth: the first, the last, then the rest that fit.
-    const placed=[]
-    for(const t of small?data.labels.narrow:data.labels.wide){
-      const half=t.text.length*3.8,x=Math.max(left+half,Math.min(right-half,xAt(t.i)))
-      if(placed.some(p=>Math.abs(p[0]-x)<p[1]+half+12))continue
-      placed.push([x,half])
-      body+='<path class="grid" d="M'+f(xAt(t.i))+' '+f(bottom)+'v5"/>'+text(x,h-8,t.text,'middle')
-    }
+    area.ticks=(small?data.labels.narrow:data.labels.wide).map(t=>({x:xAt(t.i),text:t.text,gap:12}))
     print=footprint(data.hi.map((v,i)=>Number.isFinite(v)&&Number.isFinite(data.lo[i])?[xAt(i),yOf(v),yOf(data.lo[i])]:null),4,4)
     const dot=(list,i,cls)=>{const [x,y]=at(list,i);body+='<circle class="risk-bead '+cls+'" r="4" cx="'+f(x)+'" cy="'+f(y)+'"/>'}
     if(data.worst!=null)dot(data.lo,data.worst,'worst')
@@ -167,15 +160,15 @@ export function flatVault(host,targets,handlers){
   function moving(){
     if(!area)return
     const cursor=hovered>=0?hovered:selected
-    line.setAttribute('d',cursor<0?'':'M'+f(xAt(cursor))+' '+f(area.top-10)+'V'+f(area.bottom))
+    line.setAttribute('d',cursor<0?'':'M'+f(xAt(cursor))+' '+f(area.top-6)+'V'+f(area.bottom))
     const [x,y]=cursor>=0?at(data.lo,cursor):[0,0]
     bead.setAttribute('cx',f(x));bead.setAttribute('cy',f(y));bead.setAttribute('r',cursor>=0?'5':'0')
     const e=data.episode
-    if(cursor>=0)handlers.cursor(cursor)
+    bar.innerHTML=rail({w:area.w,y:area.bottom,small:area.small,ticks:area.ticks,cut:cursor>=0?{x:xAt(cursor),text:handlers.when(cursor)}:null,unit:'UTC',left:area.left})
     tags.place(tagItems(targets,data,{
-      low:i=>at(data.lo,i),high:i=>at(data.hi,i),rim:i=>[xAt(i),area.top-16],post:()=>[0,area.top,area.left-2,area.bottom-area.top],screen:{left:2,top:0,right:area.w-2,bottom:area.h},
+      low:i=>at(data.lo,i),high:i=>at(data.hi,i),post:()=>[0,area.top,area.left-2,area.bottom-area.top],
       climb:()=>at(data.lo,Math.round(e.trough+((e.recovered??e.end)-e.trough)*.5))
-    },cursor),{left:area.left+3,top:area.top-8,right:area.right-3,bottom:area.bottom-3},[],print)
+    }),{left:area.left+3,top:area.top-8,right:area.right-3,bottom:area.bottom-3},[],print)
   }
   function hover(i){
     const next=i??-1

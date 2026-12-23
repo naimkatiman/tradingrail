@@ -1,7 +1,8 @@
 import { scrubber } from './scrub.js'
 import { niceScale } from './scale.js'
 import { crossings, exitAt, placeOf, dateTicks } from './signals-shape.js'
-import { multiple } from './ui.js'
+import { multiple, day, time } from './ui.js'
+import { rail, railTall, post } from './rail.js'
 
 const f=v=>v.toFixed(1)
 const plain=v=>(v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
@@ -22,7 +23,7 @@ export function signalChart(host,targets,handlers){
     const w=host.clientWidth,h=host.clientHeight
     if(w<2||h<2)return
     const small=w<620,left=small?66:68,right=w-(small?12:158),n=data.n
-    const top=12,foot=h-24,rows=data.rows.rows
+    const top=12,floorY=h-railTall(small),foot=floorY-6,rows=data.rows.rows
     const tall=rows.length?Math.min((foot-top)*.34,rows.length*(small?24:34)):0
     const laneTop=foot-tall,floor=laneTop-(rows.length?22:0)
     if(right-left<20||floor-top<40){svg.innerHTML='';return}
@@ -63,7 +64,7 @@ export function signalChart(host,targets,handlers){
         for(let i=1;i<=n;i++)if(data.net[i]<data.net[k])k=i
         const flip=x(k)>left+(right-left)*.7
         if(k&&k!==selected)body+=text('sp-value fall',x(k)+(flip?-10:10),Math.min(low-4,y(data.net[k])+2),'Deepest '+multiple(data.net[k]),flip?'end':'start')
-      }else if(!small)body+=text('sp-end',right+10,Math.min(low,y(data.net[n]))+5,multiple(data.net[n]),'start')
+      }else if(!small){if(selected&&selected<n)body+=text('sp-end',right+10,Math.min(low,y(data.net[n]))+5,multiple(data.net[n]),'start')}
     }
     // One row per way a trade closed, all on one R scale.
     const sl=tall/data.rows.span,index={}
@@ -75,17 +76,11 @@ export function signalChart(host,targets,handlers){
       body+=rect('sp-mark '+(v>=0?'gain':'loss')+(lit&&data.kind[i]!==lit&&!now?' dim':''),x(i+1)-full,Math.min(tip,r.zero),full*2,Math.max(1,Math.abs(tip-r.zero)))
     }
     for(const r of lanes)body+='<path class="sp-zero" d="M'+left+' '+f(r.zero)+'H'+f(right)+'"/>'+text('sp-axis lane',left-9,(r.top+r.bottom)/2+4,short[r.key]||'Other')
-    const placed=[]
-    for(const tick of dateTicks(data.t,n,small?3:7)){
-      const cx=x(tick.i),half=22,at=Math.max(left+half,Math.min(right-half,cx))
-      if(placed.some(p=>Math.abs(p-at)<half*2+12))continue
-      placed.push(at)
-      body+=text('sp-axis',at,h-6,tick.text,'middle')
-    }
     if(selected&&n){
       const cx=x(selected),net=data.net[selected],k=selected-1,r=lanes[index[data.kind[k]]]||lanes[0]
-      body+='<path class="sp-hair" d="M'+f(cx)+' '+top+'V'+f(foot)+'"/><circle class="sp-dot" cx="'+f(cx)+'" cy="'+f(y(net))+'" r="4.5"/>'
-      if(selected<n||small){
+      body+=post(cx,top,floorY)+'<circle class="sp-dot" cx="'+f(cx)+'" cy="'+f(y(net))+'" r="4.5"/>'
+      // At the last exit the headline has this figure already.
+      if(selected<n){
         const flip=cx>left+(right-left)*.7
         body+=text('sp-value',cx+(flip?-10:10),Math.max(top+12,y(net)-10),multiple(net),flip?'end':'start')
       }
@@ -94,6 +89,8 @@ export function signalChart(host,targets,handlers){
       if(Number.isFinite(stop)&&Number.isFinite(target))for(const [v,kind] of [[stop,'stop'],[target,'target']])
         body+='<path class="sp-notch '+kind+'" d="M'+f(cx-6)+' '+f(clip(v))+'h12"/>'
     }
+    body+=rail({w,y:floorY,small,ticks:n?dateTicks(data.t,n,small?3:7).map(tick=>({x:x(tick.i),text:tick.text,gap:12})):[],
+      cut:selected&&n?{x:x(selected),text:day(data.t[selected])+' '+time(data.t[selected])}:null,unit:'UTC',left})
     svg.innerHTML=body
     area={x,n,y:laneTop-20}
     host.parentElement.style.setProperty('--lane-top',f(laneTop)+'px')

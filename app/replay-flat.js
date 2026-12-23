@@ -1,5 +1,6 @@
 import { scrubber } from './scrub.js'
 import { tagLayer } from './replay-tags.js'
+import { rail, railTall } from './rail.js'
 
 // What the chart hands to the scrubber: p runs
 // from the oldest candle on the desk (0) to the newest (1), one stop per
@@ -28,7 +29,7 @@ export function flatDesk(host,targets,handlers){
     const small=w<620
     const {points,min,max,plan}=model,n=points.length
     const x0=0,x1=w,y0=0,y1=h
-    const left=x0+labels.gutter(small),right=n0(x1-(small?8:20)),top=y0+16,bottom=Math.max(top+40,y1-32)
+    const left=x0+labels.gutter(small),right=n0(x1-(small?8:20)),top=y0+16,bottom=Math.max(top+40,y1-railTall(small))
     const future=Math.max((right-left)*(small?.24:.15),labels.rail(small)),now=right-future
     const start=left+8,end=now-8,pitch=n0(end-start)/Math.max(n,6),half=Math.max(1.25,Math.min(16,pitch*.34)),wick=Math.max(.75,pitch*.05)
     const pad=10,X=i=>end-(n-i-.5)*pitch,Y=v=>bottom-pad-(v-min)/(max-min||1)*n0(bottom-top-pad*2)
@@ -80,8 +81,11 @@ export function flatDesk(host,targets,handlers){
     if(t&&t.entry!=null&&points[t.fill])body+=mark('',t.fill,-1,t.entry)
     if(t&&t.entry!=null&&!t.open)body+=mark(t.net<0?' loss':' gain',t.to,1,t.exit)
     body+=(model.rest?'':line('rp-now',X(n-1)+half,now,Y(model.last.c)))+'<path class="rp-edge" d="M'+now.toFixed(1)+' '+(top-2).toFixed(1)+'V'+(bottom+2).toFixed(1)+'"/>'
+    // The rail ends the board; its block is the clock at the newest close. The times on it are the board's own labels.
+    const clock=model.clock||'',wide=clock?clock.length*8+22:0
+    body+=rail({w,y:bottom,small,cut:clock?{x:now,text:clock}:null})
     svg.innerHTML=body
-    labels.place({left,now,right,top,bottom,board:[x0,y0,x1,y1],under:()=>(bottom+y1)/2,n,small,width:w,height:h,y:shelf,x:X,high:i=>Y(points[i].h),low:i=>Y(points[i].l)},model,c,held)
+    labels.place({left,cut:clock?now-wide/2:null,now,right,top,bottom,board:[x0,y0,x1,y1],under:()=>(bottom+y1)/2,n,small,width:w,height:h,y:shelf,x:X,high:i=>Y(points[i].h),low:i=>Y(points[i].l)},model,c,held)
   }
   const inside=event=>{
     if(!area)return false

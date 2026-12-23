@@ -2,6 +2,7 @@ import { scrubber } from './scrub.js'
 import { box, slices } from './space.js'
 import { niceScale } from './scale.js'
 import { extent, ranked } from './reference-windows.js'
+import { rail, railTall, post } from './rail.js'
 
 const f=v=>v.toFixed(1)
 export const pct=v=>{const n=Math.round(v*1e4)/100;return (n>0?'+':n<0?'−':'')+Math.abs(n)+'%'}
@@ -51,11 +52,11 @@ export function windowChart(host,knob,handlers){
     const w=host.clientWidth,h=host.clientHeight
     if(!data||w<2||h<2)return
     const small=w<620,left=small?48:60,right=w-(small?10:24),m=data.values.length,slots=data.dates.length
-    const top=30,bottom=h-26,gap=small?0:44,split=small?right:left+(right-left-gap)*.72,ground=small?top+(bottom-top)*.62:bottom
+    const tall=railTall(small),top=30,bottom=h-(small?8:tall),gap=small?0:44,split=small?right:left+(right-left-gap)*.72,ground=small?top+(bottom-top-tall)*.68:bottom
     const r=extent(data.values,data.limit),scale=niceScale(r.lo,r.hi,small?4:6),lo=r.lo,hi=r.hi
     const y=v=>top+(hi-v)/(hi-lo)*(ground-top)
     // On a phone the ranked pane stands under the dated one, on its own scale.
-    const rk=small?{x0:left,x1:right,top:ground+58,bottom}:{x0:split+gap,x1:right,top,bottom:ground}
+    const rk=small?{x0:left,x1:right,top:ground+tall+30,bottom}:{x0:split+gap,x1:right,top,bottom:ground}
     const ry=v=>rk.top+(hi-v)/(hi-lo)*(rk.bottom-rk.top)
     const pitch=(split-left)/slots,x=t=>left+(t+.5)*pitch,rp=(rk.x1-rk.x0)/m,rx=k=>rk.x0+(k+.5)*rp
     const at=hovered>=0?hovered:selected,cut=y(-data.limit)
@@ -71,19 +72,18 @@ export function windowChart(host,knob,handlers){
       return out
     }
     if(at>=0)body+='<rect class="fx-lane" x="'+f(x(at+data.steps)-Math.max(pitch,8)/2)+'" y="'+f(top)+'" width="'+f(Math.max(pitch,8))+'" height="'+f(ground-top)+'"/><rect class="fx-lane" x="'+f(rx(rankOf[at])-Math.max(rp,6)/2)+'" y="'+f(rk.top)+'" width="'+f(Math.max(rp,6))+'" height="'+f(rk.bottom-rk.top)+'"/>'
+    if(at>=0)body+=post(x(at+data.steps),top,ground)
     data.values.forEach((v,i)=>{body+=bar(x(i+data.steps),Math.max(1.5,pitch*.72),v,y,i===at)})
     order.forEach((i,k)=>{body+=bar(rx(k),Math.max(1,rp*.86),data.values[i],ry,i===at)})
     body+='<path class="fx-cut" d="M'+f(left)+' '+f(cut)+'H'+f(split)+(small?'M'+f(rk.x0)+' '+f(ry(-data.limit))+'H'+f(rk.x1):'M'+f(rk.x0)+' '+f(cut)+'H'+f(rk.x1))+'"/>'
     if(rp*order.filter(i=>data.values[i]>=0).length>90)body+=text('fx-cut-name',rk.x0,ry(-data.limit)-6,'Loss limit','start')
     body+=text('sp-pane',left,16,'By end date','start')+text('sp-pane',rk.x0,rk.top-14,rankedTitle,'start')
     // Dates: the first and the last end date, then an even spread between them.
-    const first=data.steps,end=slots-1,many=small?2:4,placed=[]
-    for(const t of [first,end,...Array.from({length:many-1},(_,k)=>Math.round(first+(end-first)*(k+1)/many))]){
-      const px=Math.max(left+24,Math.min(split-24,x(t)))
-      if(placed.some(p=>Math.abs(p-px)<62))continue
-      placed.push(px)
-      body+=text('sp-axis',px,ground+19,month(data.dates[t]))
-    }
+    const first=data.steps,end=slots-1,many=small?2:4,ticks=[]
+    for(const t of [first,end,...Array.from({length:many-1},(_,k)=>Math.round(first+(end-first)*(k+1)/many))])ticks.push({x:x(t),text:month(data.dates[t]),gap:14})
+    // Beside the dates the same rail counts the ranks, best first.
+    if(!small)ticks.push({x:rx(0)+8,text:'1'},{x:rx(m-1)-8,text:String(m)})
+    body+=rail({w,y:ground,small,ticks,cut:at>=0?{x:x(at+data.steps),text:month(data.dates[at+data.steps])}:null,left})
     svg.innerHTML=body
     area={x,y,left,split,top,ground,lo,hi,rk,rp,small}
     knob.style.left=f(left)+'px'

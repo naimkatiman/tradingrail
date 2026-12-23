@@ -41,7 +41,7 @@ test('every SignalProof class the stylesheet names is written by the view, and e
 
 // A phone needs dates too: at least three, clear of one another.
 test('the run dates and the R levels print under and beside the chart at every width',()=>{
-  const dates=svg=>Array.from(svg.matchAll(/<text class="sp-axis"[^>]*>(\d{2} [A-Z][a-z]{2})<\/text>/g),m=>m[1])
+  const dates=svg=>Array.from(svg.matchAll(/<text(?: class="rail-tick")?[^>]*>(\d{2} [A-Z][a-z]{2})(?: \d\d:\d\d)?<\/text>/g),m=>m[1])
   for(const size of [{},{width:350,height:420},{width:800,height:300}]){
     const {svg}=draw(size)
     assert.ok(dates(svg).length>=3,JSON.stringify(size)+' '+dates(svg))

@@ -109,8 +109,8 @@ export function tagLayer(targets){
     let right=-1e9
     targets.times.forEach((node,k)=>{
       const mark=m.times[k],[w,h]=dims(node)
-      const x=mark?Math.max(g.left+w/2,Math.min(g.now-w/2-12,g.x(mark.i))):0
-      const ok=Boolean(mark)&&x-w/2>right+8
+      const end=(g.cut??g.now-6)-w/2-8,x=mark?Math.max(g.left+w/2,g.x(mark.i)):0
+      const ok=Boolean(mark)&&x-w/2>right+8&&x<=end
       if(ok)right=x+w/2
       put(node,x-w/2,(mark?g.under(mark.i):0)-h/2,ok)
     })

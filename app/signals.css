@@ -32,12 +32,11 @@
 .sp-band.fee { fill:var(--charge) }
 .sp-end { font:600 22px var(--figures); fill:var(--brand) }
 .sp-end.fall { fill:var(--loss) }
-.sp-end.cost { fill:var(--cost); font-size:18px }
+.sp-end.cost { fill:var(--charge); font-size:18px }
 .sp-mark.gain { fill:var(--gain-strong) }
 .sp-mark.loss { fill:var(--loss-strong) }
 .sp-mark.dim { opacity:.22 }
 .sp-zero { stroke:#7c879b; stroke-width:1; fill:none }
-.sp-hair { stroke:var(--ink); stroke-width:1; stroke-dasharray:3 3; fill:none }
 .sp-dot { fill:var(--brand); stroke:var(--surface); stroke-width:2 }
 .sp-draw .sp-dot { fill:var(--loss) }
 .sp-value { font-size:15px; font-weight:600; fill:var(--ink); paint-order:stroke; stroke:var(--surface); stroke-width:5px; stroke-linejoin:round }
