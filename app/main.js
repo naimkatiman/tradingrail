@@ -25,7 +25,7 @@ import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
 import { escape, icon, small, button, names, badge, date } from './ui.js'
 import { chartData, plot } from './charts.js'
-import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
+import { ledger, research, resultPanel, strategyControls, compareRandom, randomLine } from './proof-view.js'
 import { risk, trader } from './portfolio-view.js'
 import { replay } from './desk.js'
 import { startDesk } from './replay-model.js'
@@ -462,6 +462,15 @@ function nudge(direction) {
 async function action(btn) {
   const {action:a,key,index}=btn.dataset
   if(a==='menu') return menu(el('backdrop').hidden)
+  if(a==='random-entries'){
+    // Replaced in place, so the open section stays open.
+    const r=current,line=btn.closest('.random-line')
+    btn.disabled=true;btn.textContent='Comparing…'
+    await new Promise(done=>setTimeout(done,20))
+    try{compareRandom(r,ctx.data.market)}catch(problem){btn.textContent='Could not compare: '+problem.message;return}
+    if(line&&r===current)line.outerHTML=randomLine(r)
+    return
+  }
   if(!el('backdrop').hidden) menu(false)
   if(a==='lite'){
     stop()

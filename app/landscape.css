@@ -56,3 +56,5 @@
   .era-summary { font-size:12.5px; gap:7px 14px }
   .era-summary .tag { margin-left:0 }
 }
+.random-line .link-button { background:none; border:0; padding:0; color:var(--jade); font:inherit; font-weight:600; text-decoration:underline; text-underline-offset:3px; cursor:pointer }
+.random-line .link-button:disabled { color:var(--muted); text-decoration:none; cursor:wait }

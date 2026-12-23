@@ -7,6 +7,28 @@ import { icon, option, small, card, metric, tr, statsTable, badge, note, escape,
 import { frame } from './charts.js'
 import { explanations } from '../lib/proof.js'
 import { edgeTest, edgeSentence, asBets } from '../lib/edge.js'
+import { randomEntries, randomSentence } from '../lib/random-entries.js'
+
+// The random-entry comparison replays every signal hundreds of times, so it runs on request and
+// is kept per result. The key names the scored rows and the cost settings.
+const compared=new Map()
+const comparisonKey=r=>{
+  const scored=r.rows.filter(x=>Number.isFinite(x.net))
+  return JSON.stringify([r.settings,scored.length,scored[0]?.id,scored.at(-1)?.id,scored.reduce((s,x)=>s+x.net,0)])
+}
+export function compareRandom(r,market){
+  const key=comparisonKey(r)
+  if(!compared.has(key)){
+    if(compared.size>20)compared.delete(compared.keys().next().value)
+    compared.set(key,randomEntries(r.rows,market,r.settings))
+  }
+  return compared.get(key)
+}
+export function randomLine(r){
+  const e=compared.get(comparisonKey(r))
+  if(e)return `<p class="helper random-line"><b>Random entries.</b> ${randomSentence(e)} Same side, stop, target, time limit and costs, at random moments in the same period.</p>`
+  return `<p class="helper random-line"><b>Random entries.</b> In a market that rose, random buys can pass the luck test. <button type="button" class="link-button" data-action="random-entries">Compare with random entries</button></p>`
+}
 
 export const states = { target:'Target', stop:'Stopped', time:'Time exit', edited:'Edited', missing:'Missing', different:'Other market',
   invalidated:'Invalidated', gap:'Data gap', missed:'Missed entry', overlap:'Overlap', ambiguous:'Ambiguous', expired:'Expired',
@@ -212,7 +234,7 @@ export function research(r) {
   const periods = [['Earlier',split.train],['Later',split.test]].map(([label,x])=>tr([label,x.n,percent(x.rate),multiple(x.avg)])).join('')
   const a=card('Chronological holdout',statsTable(['Period','Scored','Wins','Avg. net'],periods)+
     `<p class="helper">${split.cutoff==null?'No entries.':'Split at '+stamp(split.cutoff)+' UTC.'} ${split.purged} earlier outcomes excluded at the boundary.</p>
-    <p class="helper"><b>Luck test.</b> ${luck} This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.</p>`,
+    <p class="helper"><b>Luck test.</b> ${luck} This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.</p>${randomLine(r)}`,
     badge(split.status,'neutral'))
   const b=card('Execution sensitivity',statsTable(['Costs and delay','Scored','Avg. net','Drawdown'],
     sensitivity.map(x=>tr([x.name,x.n,multiple(x.avg),x.n?multiple(-x.drawdown):'–'])).join(''))+
