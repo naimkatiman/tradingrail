@@ -43,7 +43,7 @@ TradingRail audit · XAUUSD · signals · synthetic data
   Profit factor    2.00
   Holdout (unseen) +14.78 R over 38 signals
   Bootstrap 5th pct +24.7% return over 126 signals
-  Luck test        Unlikely to be luck: no-edge signals look this good at most 0.4% of the time, over 126 signals.
+  Luck test        Unlikely to be luck: no-edge signals look this good at most 0.8% of the time, over 126 signals, with 2 edited or unfinished counted as losses.
 ```
 
 Then point it at your own files (`npx -y github:naimkatiman/tradingrail template signals` prints the column layout):
@@ -56,18 +56,21 @@ Add `--fail-if-net-lte`, `--fail-if-expectancy-lte` or `--fail-if-cost-share-gte
 
 A strategy with no edge at all still ends above zero about half the time, so a positive total is not a pass. Every audit now runs a luck test and says `PASS`, `UNPROVEN` or `LOSES AFTER COSTS`. Add `--require-edge` to fail the build until the result is unlikely to be luck, and `--trials 20` if you tried 20 versions and kept the best one.
 
-How often each check approves a strategy that has **no edge**, out of 4,000 simulated strategies per row:
+How often each check approves a strategy that has **no edge**, out of 4,000 simulated strategies per row (1,000 for the last three, which replay signals on random prices):
 
 | No-edge strategy, 30 signals | Net above 0 | t-test | Luck test |
 |---|---|---|---|
-| Coin flip, 1R each way | 43% | 4.6% | 0.2% |
+| Coin flip, 1R each way | 43% | 4.9% | 0.3% |
 | 95% win rate, rare full loss | 55% | 21% | 0.0% |
-| 99% win rate, rare 2R loss | 74% | 74% | 0.0% |
-| Five signals open at once | 46% | 20% | 0.0% |
+| 99% win rate, rare 2R loss | 73% | 73% | 0.0% |
+| Five signals open at once | 44% | 19% | 0.0% |
+| Tight target, wide stop | 54% | 26% | 0.0% |
+| Entry quoted long after the price ran | 100% | 94% | 0.0% |
+| Coin flip, losing posts edited afterwards | 100% | 98% | 0.0% |
 
-Checked again after every new signal, as a CI gate does, a t-test wrongly approves 32% of coin flips. This test approved 3.3%, and its limit is 5%. Run `npm run calibrate` to reproduce the table.
+Checked again after every new signal, as a CI gate does, a t-test wrongly approves 31% of coin flips and 71% of the tight-target replays. This test approved at most 3.1% of any of them. Its limit is 5%, as long as losses stay within twice the loss at the stop. Signals that were edited, or entered without a known result, count as losses. It cannot see posts that were deleted, or rewritten so they no longer read as signals. Run `npm run calibrate` to reproduce the table.
 
-The price is patience: it approves a real +0.20R edge 43% of the time at 300 signals and 95% at 1,000. `UNPROVEN` means "not enough evidence yet", not "bad". A pass is about the signals you supplied. It cannot promise the next one.
+The price is patience: it approves a real +0.20R edge 37% of the time at 300 signals and 94% at 1,000. `UNPROVEN` means "not enough evidence yet", not "bad". A pass is about the signals you supplied. It cannot promise the next one.
 
 ### Does that Telegram signal channel make money after costs?
 
