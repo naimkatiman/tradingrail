@@ -79,6 +79,7 @@ input[type=range]:hover::-webkit-slider-thumb { background:var(--brand-dark) }
 .brand span { font-size:15px; color:var(--navy-ink); padding-left:16px; margin-left:16px; border-left:1px solid var(--navy-line); line-height:22px }
 #topbar { display:flex; align-items:center; gap:8px; margin-left:auto }
 #topbar .bar-short { display:none }
+.asset b { white-space:nowrap }
 #topbar .btn.quiet { background:none; border-color:var(--navy-line); color:#fff } #topbar .btn.quiet:enabled:hover { background:#1a2a47 }
 #topbar .btn.quiet:disabled { color:#8391ab }
 .lite-switch { display:inline-flex; align-items:center; gap:8px; min-height:max(36px,var(--hit)); padding:0 10px; font-size:15px; color:var(--ink-2) }

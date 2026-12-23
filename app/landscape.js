@@ -184,8 +184,8 @@ export function mountLandscape(ctx,r,apply){
   function settle(x,y,held){
     const w=cells.clientWidth/cols,h=cells.clientHeight/rows
     if(!(w>0&&h>0))return
-    // On a phone the gutter's bps serves the block too, so its neighbours keep their numbers.
-    q('.lab-block').textContent=w<60?mark.cost.toFixed(1):costText(mark.cost)
+    // In narrow columns the gutter's bps serves the block too, so its neighbours keep their numbers.
+    q('.lab-block').textContent=w<90?mark.cost.toFixed(1):costText(mark.cost)
     const block=q('.lab-block'),wait=q('.lab-wait'),mx=x/100*w*cols,my=y/100*h*rows,r=w<60?7:10,span=cells.clientWidth
     const at=Math.max(-20,Math.min(span+20-block.offsetWidth,mx-block.offsetWidth/2))
     block.style.left=at+'px'
@@ -203,9 +203,13 @@ export function mountLandscape(ctx,r,apply){
     const printed=(cost,delay)=>grid.cells.some(c=>c.cost===cost&&c.delay===delay)
     const dots=[...held?[]:[[mx,my]],...use.cost===mark.cost&&use.delay===mark.delay||printed(use.cost,use.delay)?[]:[[(u(use.cost)+.5)*w,(v(use.delay)+.5)*h]]]
     buttons.forEach((b,k)=>{
-      const cx=(k%cols+.5)*w,cy=(Math.floor(k/cols)+.5)*h,reach=b.firstElementChild.offsetWidth/2+r+1
-      const near=dots.find(p=>Math.abs(cx-p[0])<reach&&Math.abs(cy-p[1])<r+9),dy=near?cy-near[1]:0
-      b.firstElementChild.style.transform=near?`translateY(${((dy<0?-1:1)*(r+9)-dy).toFixed(1)}px)`:''
+      const cx=(k%cols+.5)*w,cy=(Math.floor(k/cols)+.5)*h,half=b.firstElementChild.offsetWidth/2,reach=half+r+1
+      // Its own place if that is clear of every mark, else sideways while it stays inside its cell, else down or up.
+      const clear=([x,y])=>dots.every(p=>Math.abs(cx+x-p[0])>=reach-.1||Math.abs(cy+y-p[1])>=r+8.9)
+      const ways=dots.flatMap(([px])=>[[px+reach-cx,0],[px-reach-cx,0]]).filter(([x])=>Math.abs(x)<=w/2-half)
+      const steps=dots.flatMap(([,py])=>[[0,py+r+9-cy],[0,py-r-9-cy]]).sort((m,n)=>Math.abs(m[1])-Math.abs(n[1]))
+      const [x,y]=[[0,0],...ways,...steps].find(clear)??[0,0]
+      b.firstElementChild.style.transform=x||y?`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`:''
     })
   }
   // The map is rebuilt on every render and leaves with a switch to 3D, so an old watcher must stop.
