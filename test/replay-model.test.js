@@ -199,9 +199,13 @@ test('after a gapped fill the level pills measure R in the headline\'s unit',()=
     for(const narrow of [false,true]){
       const html=replay(ctx,r,narrow)
       const pill=kind=>html.match(new RegExp('rp-was-'+kind+'"[^>]*><i></i><span>[^<]*</span><b>[^<]*</b><em[^>]*>([^<]*)</em>'))[1]
-      for(const kind of ['target','stop'])assert.equal(pill(kind),multiple(libR(row.dir,row.planned,row.stop,row.entry,row[kind])),row.state+' '+kind)
+      // A stop the exit open gapped through names where the trade left;
+      // every other pill names its own level.
+      const past=row.state==='stop'&&row.dir*(row.exit-row.stop)<0
+      const at=kind=>kind===row.state&&past?row.exit:row[kind]
+      for(const kind of ['target','stop'])assert.equal(pill(kind),multiple(libR(row.dir,row.planned,row.stop,row.entry,at(kind))),row.state+' '+kind)
       // The level that was hit reads within the trade's costs of the headline.
-      const hit=libR(row.dir,row.planned,row.stop,row.entry,row[row.state])
+      const hit=libR(row.dir,row.planned,row.stop,row.entry,at(row.state))
       assert.ok(Math.abs(hit-row.net)<=row.cost,row.state+': pill '+multiple(hit)+', headline '+multiple(row.net))
     }
   }
@@ -223,6 +227,37 @@ test('after a gapped fill the level pills measure R in the headline\'s unit',()=
   assert.ok(tried>0)
 })
 
+test('a stop that gaps through at the exit open names where the trade left, with that R, not the level\'s own -1R',()=>{
+  // Every open 6 under the close before it: a buy's stop is gapped through.
+  const copy=structuredClone(data),bars=copy.market.bars
+  for(let i=1;i<bars.length;i++){const b=bars[i],o=bars[i-1].c-6;b.o=o;b.h=Math.max(b.h,o);b.l=Math.min(b.l,o)}
+  const ctl={...base,data:copy}
+  let s=begin(copy.market),row=null
+  for(let k=0;k<60&&!row;k++){
+    s=advance(s,copy.market,'buy',control)
+    while(s.position)s=advance(s,copy.market,'next',control)
+    const last=s.history.at(-1)
+    if(last.state==='stop'&&last.exit<last.stop-1)row=last
+  }
+  assert.ok(row,'a buy stopped out through a gap')
+  const ctx={...ctl,practice:s},r=analyze('replay',copy,ctx.controls,s)
+  for(const narrow of [false,true]){
+    const html=replay(ctx,r,narrow)
+    const pill=html.match(/rp-was-stop"[^>]*><i><\/i><span>([^<]*)<\/span><b>([^<]*)<\/b><em[^>]*>([^<]*)<\/em>/)
+    assert.ok(pill,'the stop tag is drawn')
+    const m=deskModel(ctx,r,narrow)
+    assert.equal(pill[1],'Stop gapped')
+    assert.equal(pill[2],m.show(row.exit),'the price the trade left at')
+    assert.equal(pill[3],multiple(libR(row.dir,row.planned,row.stop,row.entry,row.exit)))
+    // Its R is within the trade's costs of the headline, as a level that was hit cleanly is.
+    assert.ok(Math.abs(libR(row.dir,row.planned,row.stop,row.entry,row.exit)-row.net)<=row.cost)
+    assert.equal(m.closed.out,row.exit,'the tag stands at the exit, where its words put it')
+    // The headline's side tag uses the same words as the pill.
+    assert.match(html,/<span class="rp-side-tag">Stop gapped<\/span>/)
+    assert.doesNotMatch(html,/Stop hit/)
+  }
+})
+
 test('the first screen names the sample once, says what to do, and shows the sample\'s own levels',()=>{
   const {practice:state,sample:row}=opening(data.market,defaults)
   for(const narrow of [false,true]){
@@ -234,6 +269,52 @@ test('the first screen names the sample once, says what to do, and shows the sam
     assert.match(html,/rp-was-target[^>]*>[^]*?Target hit/,'the sample hit its target')
     for(const kind of ['target','stop'])assert.match(html,new RegExp('class="rp-pin rp-level rp-handle rp-'+kind+'"[^>]*hidden><i>'),'the draft '+kind+' handle is off the board')
   }
+})
+
+test('the first screen leads with the sample result after costs and says how to try entries in the headline, until a candle is tried',()=>{
+  const {practice:state,sample:row}=opening(data.market,defaults)
+  for(const narrow of [false,true]){
+    const ctx={...base,practice:state,practiceSample:row}
+    const r=analyze('replay',data,ctx.controls,state)
+    const html=replay(ctx,r,narrow)
+    const head=html.match(/<div class="rp-result" data-rp="result">[^]*?<\/div>/)[0]
+    // The result leads, named as a sample, with its cost basis where the
+    // width allows (a phone keeps its first screen inside 50 words).
+    assert.match(head,new RegExp('<strong class="tone" data-tone="gain">'+multiple(row.net).replace(/[+.]/g,'\\$&')+'</strong><span class="rp-side-tag">Sample buy</span>'))
+    assert.match(head,/<p class="rp-line"><span class="rp-wide">After costs\. <\/span>Your turn: Buy or Sell\.<\/p>/)
+    // The hint, both for a pointer and for a finger, lives in the headline.
+    assert.match(head,/<p class="rp-hint"><span class="rp-point">Point at a candle to try an entry<\/span><span class="rp-press">Hold a candle to try an entry<\/span><\/p>/)
+    const labels=html.match(/<div class="rp-labels"[^]*?<\/div>/)[0]
+    assert.doesNotMatch(labels,/rp-hint/,'nothing of the hint is placed over the board')
+    // Once a candle has been tried the hint is gone, on every later render.
+    assert.doesNotMatch(replay({...ctx,replayTried:true},r,narrow),/rp-hint/)
+  }
+  // The visitor's own trade leads without the hint.
+  const control={...defaults,stopBps:30,reward:1.5}
+  let s=advance(state,data.market,'buy',control)
+  for(let k=0;k<40&&!s.history.length;k++)s=advance(s,data.market,'next',control)
+  assert.ok(s.history.length,'the trade closed')
+  const ctx={...base,practice:s,practiceSample:row},r=analyze('replay',data,ctx.controls,s)
+  assert.doesNotMatch(replay(ctx,r,false),/rp-hint/)
+})
+
+test('the desk carries the strip\'s scale and name as labels, and the inspected reading in the headline\'s place',()=>{
+  const {practice:state,sample:row}=opening(data.market,defaults)
+  const ctx={...base,practice:state,practiceSample:row}
+  const r=analyze('replay',data,ctx.controls,state)
+  const html=replay(ctx,r,false)
+  const labels=html.match(/<div class="rp-labels"[^]*?<\/div>/)[0]
+  assert.equal(labels.match(/rp-pin rp-rtick"/g)?.length,2,'-1R and the target; zero is the strip\'s dark line')
+  assert.match(labels,/rp-pin rp-rtitle"/)
+  assert.doesNotMatch(labels,/rp-tag/,'no reading floats over the candles')
+  assert.match(html,/<div class="rp-result rp-reading" aria-hidden="true">/)
+  // The reading and the headline share one slot: only one shows at a time.
+  // The reading is aria-hidden, so the covered headline is only made
+  // transparent: a screen reader keeps hearing the desk's own result.
+  const css=readFileSync(new URL('../app/desk.css',import.meta.url),'utf8')
+  assert.match(css,/^\.rp-stage\[data-reading\] \.rp-result:not\(\.rp-reading\) \{ opacity:0 \}$/m)
+  assert.match(css,/^\.rp-stage:not\(\[data-reading\]\) \.rp-reading \{ visibility:hidden \}$/m)
+  assert.doesNotMatch(css,/\.rp-result:not\(\.rp-reading\)[^{]*\{[^}]*(visibility:hidden|display:none)/,'the headline never leaves the accessibility tree for the reading')
 })
 
 test('the practice review writes every price in the desk format',()=>{

@@ -2,22 +2,35 @@ import { createStage, ease } from './stage-kit.js'
 import { paint, daylight, materials, corners, blocks, ground } from './clay-world.js'
 import { labelLayer } from './journal-labels.js'
 import { flatChart, phone, claims, clearance, scrubbing, wire, levelMarks, writeLevels, keepOf, ruleSpans, TILE } from './journal-flat.js'
-import { FRONT, BACK, FACE, LIP, ROW, CHANNEL, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, pockets, roofOf, baseOf, ROOM } from './journal-layout.js'
+import { FRONT, BACK, FACE, FOOT, LIP, ROW, CHANNEL, CUT, MOST, litTile, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, pockets, roofOf, baseOf, wallFor, ends, wallBox, keptSize, ROOM } from './journal-layout.js'
 import { BoxGeometry, Mesh, Group, ExtrudeGeometry, Shape, SpotLight, Color, MeshBasicMaterial } from '../lib/three.js'
 
 // One Checkup lens as a clay model (see journal-layout.js for where things
 // sit). Every bucket is a solid clay bar at its true value: a gain stands on
 // the plinth, a loss hangs in a well cut into it. The selected bucket keeps
-// its full colour and steps toward you under its own light; the others rest a
-// shade lighter, never hollow. Its trades lie in the tray below. Text states,
-// this places.
+// its full colour under its own light; the others rest a shade lighter,
+// never hollow. Its trades lie in the tray below. Opened in 3D, a wall rises
+// behind the gains and every bucket's trades stand on it, ranked by size
+// with the largest at the back: the depth the camera turns into is the rank.
+// Text states, this places.
 // A tight occlusion radius: a block close to the face darkens only its own
 // crease, never a halo that could be read as a second block.
 const look={...daylight,occlusionRadius:.2,drift:0,orbit:{azimuth:.5,elevation:.16,rest:.8}}
 // One loss hue, deeper than the shared terracotta: the leak is the most saturated thing on the set.
 const LOSS=new Color('#d4704a')
 // A bucket that is not chosen keeps its hue a shade lighter, so the chosen one is the focus.
-const PALE=new Color('#eef1f4'),REST={gain:paint.gain.clone().lerp(PALE,.14),loss:LOSS.clone().lerp(PALE,.08)}
+// Gains as rich as losses: a jade with the same chroma as the loss clay, so
+// good news never reads quieter than bad.
+const GAIN=new Color('#2f9a76')
+const PALE=new Color('#eef1f4'),REST={gain:GAIN.clone().lerp(PALE,.14),loss:LOSS.clone().lerp(PALE,.08)}
+// On the opened wall the other buckets' trades rest lighter still: the chosen rows lead.
+const FAR={gain:GAIN.clone().lerp(PALE,.38),loss:LOSS.clone().lerp(PALE,.32)}
+// Room for every trade on the wall: eight buckets, two rows each.
+const CAP=8*2*MOST
+// The 3D button's name: what the wall holds, no more than it shows, in words
+// true on every lens (a bar is a window, a cap or a charge type; the rank is
+// the trade's amount on that bar, never its position size).
+export const OPEN='Open the trades behind each bar in 3D, up to '+MOST+' a side, ranked by amount'
 
 // Writes one block: y runs from y (default zero) by the signed height, the
 // front face sits at z. tone darkens a block a little where it meets the plate.
@@ -68,6 +81,21 @@ function plinth(form,size,cuts){
   return [frame,floor]
 }
 
+// The opened wall: as wide as the plinth, from the floor to the shelf, from
+// the back of the rows to the plinth's back. Built from y=0 so it can rise
+// out of the floor by its own scale.
+function wallOf(form,size,back){
+  const face=new Shape(),outer=side(form),high=size.shelf-bottom(size),r=.1,bevel=.03
+  face.moveTo(-outer+r,0)
+  face.lineTo(outer-r,0);face.absarc(outer-r,r,r,-Math.PI/2,0,false)
+  face.lineTo(outer,high-r);face.absarc(outer-r,high-r,r,0,Math.PI/2,false)
+  face.lineTo(-outer+r,high);face.absarc(-outer+r,high-r,r,Math.PI/2,Math.PI,false)
+  face.lineTo(-outer,r);face.absarc(-outer+r,r,r,Math.PI,Math.PI*1.5,false)
+  const wall=new ExtrudeGeometry(face,{depth:Math.max(.05,BACK-back-.02-bevel*2),bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelOffset:-bevel,bevelSegments:4,curveSegments:8})
+  wall.translate(0,0,back+bevel)
+  return wall
+}
+
 let fine=null,tiny=null
 function model(host,targets,handlers){
   const {matte,porcelain}=materials()
@@ -75,11 +103,12 @@ function model(host,targets,handlers){
   tiny||=corners(2)
   const layer=labelLayer()
   // The scene as the labels see it: animated bars, the tray, the selection.
-  const state={data:null,form:null,size:null,n:0,bars:[],tray:null,pit:1,pockets:[],marks:[],selected:-1,hovered:null,pinned:-1,grow:1,unit:40,px:0,known:i=>state.data?.values[i]!==null}
-  let stage=null,goal=[],born=0,blocksDue=true,laid=null,held=false,flat=false,chart=null,body=[],cut='',set=null,room=null,extra=0,light=0,rules=null,spoken=''
+  // open runs from 0 (at rest, no wall) to 1 (opened, the wall and its trades up).
+  const state={data:null,form:null,size:null,n:0,bars:[],tray:null,field:null,ends:[],open:0,pit:1,pockets:[],marks:[],selected:-1,hovered:null,pinned:-1,grow:1,unit:40,px:0,known:i=>state.data?.values[i]!==null}
+  let stage=null,goal=[],born=0,blocksDue=true,laid=null,raised=null,held=false,flat=false,chart=null,body=[],cut='',set=null,room=null,extra=0,light=0,rules=null,spoken='',wall=null,built='',kept=null,grounded=false
   // Gains stand in clay and cast on the plinth top. Losses hang in their
   // wells and cast nothing, so no shadow on the face can be read as a second block.
-  const bars=blocks(fine,8),hangs=blocks(fine,8),strip=blocks(tiny,180)
+  const bars=blocks(fine,8),hangs=blocks(fine,8),strip=blocks(tiny,180),trades=blocks(tiny,CAP)
   const root=new Group()
   // The back of the tray is its own porcelain, a shade cooler, so the recess
   // reads as a lit case rather than a hole.
@@ -92,7 +121,7 @@ function model(host,targets,handlers){
   // soft highlight along every top edge and the bars read as lit volumes.
   const solid=matte.clone()
   solid.roughness=.5
-  const parts=[new Mesh(bars,solid),new Mesh(hangs,solid),new Mesh(strip,solid)]
+  const parts=[new Mesh(bars,solid),new Mesh(hangs,solid),new Mesh(strip,solid),new Mesh(trades,solid)]
   for(const mesh of parts){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
   parts[1].castShadow=false
   root.add(...parts)
@@ -123,13 +152,29 @@ function model(host,targets,handlers){
     state.pit=size.pit
     settle()
   }
-  // Grounds the set at the plinth's depth for this lens.
+  // Grounds the set at the plinth's depth for this lens, and the wall behind it while it stands.
   function settle(){
     if(!stage||!state.size)return
     set?.release()
-    const s=side(state.form)
-    set=ground(stage,{boxes:[[-s,bottom(state.size),BACK,s,0,FRONT]],depth:.34})
+    const s=side(state.form),low=bottom(state.size)
+    grounded=Boolean(wall&&state.field&&state.open>.5)
+    set=ground(stage,{boxes:[[-s,low,BACK,s,0,FRONT],...(grounded?[[-s,low,state.field.back,s,state.size.shelf,BACK]]:[])],depth:.34})
     set.floor.frustumCulled=set.shadow.frustumCulled=false
+  }
+  // The opened wall, built for this lens and scale the first time it rises.
+  function raise(){
+    const {form,size,field:f}=state
+    if(!form||!size||!f)return
+    const key=[form.length,size.shelf,bottom(size),f.back].map(v=>v.toFixed(4)).join()
+    if(key===built&&wall)return
+    built=key
+    if(wall){root.remove(wall);wall.geometry.dispose()}
+    wall=new Mesh(wallOf(form,size,f.back),porcelain)
+    wall.castShadow=false
+    wall.receiveShadow=true
+    wall.frustumCulled=false
+    wall.position.y=bottom(size)
+    root.add(wall)
   }
   // Faint level lines at the round gain levels the scale names (see ruleSpans).
   function ruled(){
@@ -144,19 +189,26 @@ function model(host,targets,handlers){
     for(const r of list){
       const line=new Mesh(geometry,rule)
       line.scale.x=r.x1-r.x0
-      line.position.set((r.x0+r.x1)/2,r.y,BACK-.03)
+      // Just in front of the opened wall's face, so the lines lie on it.
+      line.position.set((r.x0+r.x1)/2,r.y,BACK-.012)
       line.frustumCulled=false
       rules.add(line)
     }
     root.add(rules)
   }
   function gauge(view){
-    const form=state.form
-    room=claims(host,targets,form.narrow,stage?.exploring)
+    const form=state.form,exploring=Boolean(stage?.exploring)
+    room=claims(host,targets,form.narrow,exploring)
     const inset={...room.inset,right:room.inset.right+extra}
+    // Opened, the kit names the room clear of Close and its bottom row: each side keeps the larger.
+    if(exploring&&view.room)for(const k of ['top','right','bottom','left'])inset[k]=Math.max(inset[k],view.room[k]??0)
+    const resting=keptSize(kept,form,state.data,exploring)
+    if(resting)return {inset,size:resting}
     const b=budget(view,inset,form)
     state.unit=b.unit
-    return {inset,size:state.data?measure(state.data.level,form,b.value,ROOM/b.unit,6/b.unit,roofOf(b.unit),baseOf(b.unit)):null}
+    const size=state.data?measure(state.data.level,form,b.value,ROOM/b.unit,6/b.unit,roofOf(b.unit),baseOf(b.unit)):null
+    kept=size?{form,data:state.data,size}:null
+    return {inset,size}
   }
   const home=view=>{
     const next=phone(view)?slim:wide,swap=next!==state.form
@@ -171,9 +223,12 @@ function model(host,targets,handlers){
       state.marks=levelMarks(state.data,size,next,next.narrow||room.aside)
       if(writeLevels(targets.levels,state.marks))layer.measure()
     }
+    if(stage?.exploring)raise()
     layer.claim(room.keep)
     const s=side(next),floor=state.size?bottom(state.size):-3
-    const top=state.size?(next.narrow||room.aside||stage?.exploring?state.size.peak:clearance(view,inset,room.readout,next,state.size,goal)):1.6
+    // Opened, the camera fits the plinth, the wall and its tallest trade.
+    if(stage?.exploring&&state.size&&state.field)return {azimuth:0,elevation:next.narrow?.15:.17,box:wallBox(next,state.size,state.field),inset}
+    const top=state.size?(next.narrow||room.aside?state.size.peak:clearance(view,inset,room.readout,next,state.size,goal)):1.6
     return {azimuth:0,elevation:next.narrow?.15:.17,box:[[-s,floor,BACK-.05],[s,top,FRONT+.2]],inset}
   }
   function plan(){
@@ -184,11 +239,16 @@ function model(host,targets,handlers){
     // light; the others rest a shade lighter, solid at their true value.
     goal=list.map((s,i)=>{
       const v=data.values[i],now=i===state.selected,over=state.hovered&&state.hovered.kind==='b'&&state.hovered.i===i
-      const sign=v>0?'gain':'loss',base=v===null||v===0?paint.ground:now||over?(v>0?paint.gain:LOSS):REST[sign],glow=over&&!now?1.04:1
-      return {x:s.x,w:v===null?0:s.w,h:tall(v,size),lift:now?.2:over?.08:0,r:base.r*glow,g:base.g*glow,b:base.b*glow}
+      const sign=v>0?'gain':'loss',base=v===null||v===0?paint.ground:now||over?(v>0?GAIN:LOSS):REST[sign],glow=over&&!now?1.04:1
+      return {x:s.x,w:v===null?0:s.w,h:tall(v,size),lift:v<0?(now?.2:over?.08:0):0,r:base.r*glow,g:base.g*glow,b:base.b*glow}
     })
     state.n=list.length
     state.tray=state.selected>=0&&state.selected<list.length?tray(data.splits[state.selected],form,size,TILE/state.unit,90,keepOf(layer,targets,state.px||state.unit)):null
+    // The opened wall's rows, at this scale: laid out once per lens and scale, raised only in 3D.
+    const f=state.field=wallFor(state.field,data.splits,form,size)
+    const named=ends(f.deep,f.cut),before=state.ends.map(r=>r.text).join()
+    state.ends=named
+    if(named.map(r=>r.text).join()!==before){(targets.ranks||[]).forEach((node,k)=>{node.textContent=named[k]?.text??''});layer.measure()}
   }
   function rebuild(){
     // Only what moved is written and uploaded again.
@@ -198,11 +258,13 @@ function model(host,targets,handlers){
       for(let i=0;i<8;i++){
         const b=state.bars[i]
         const up=b&&b.h>=0
-        seat(bars,fine,i,up&&{x:b.x,w:b.w,h:b.h,d:FACE-BACK-.12,z:FACE+b.lift,r:b.r,g:b.g,b:b.b},.06,true)
+        // A gain stands on the top with its face on the same front plane as the
+        // losses below, so both meet break-even on one edge.
+        seat(bars,fine,i,up&&{x:b.x,w:b.w,h:b.h,d:FOOT-BACK-.01,z:FOOT,r:b.r,g:b.g,b:b.b},.06,true)
         // A loss hangs from the roof of its well to its value, its front nearly
         // flush with the face so it reads as a solid inlay, not a hole.
         const roof=state.size.roof
-        seat(hangs,fine,i,b&&!up&&{x:b.x,w:b.w,h:Math.min(-.004,b.h+roof),y:-roof,d:FRONT-.05-BACK-.01,z:FRONT-.05+b.lift,r:b.r,g:b.g,b:b.b},.05,true)
+        seat(hangs,fine,i,b&&!up&&{x:b.x,w:b.w,h:Math.min(-.004,b.h+roof),y:-roof,d:FOOT-BACK-.01,z:FOOT+b.lift,r:b.r,g:b.g,b:b.b},.05,true)
       }
     }
     // Tiles grow along their row from its start.
@@ -215,12 +277,29 @@ function model(host,targets,handlers){
       for(let k=0;k<180;k++){
         const tile=t?.tiles[k]
         if(!tile||tile.x0>reach){seat(strip,tiny,k,null);continue}
-        const lit=tile.at===state.pinned||tile.at===over
-        const base=tile.v>0?paint.gain:tile.v<0?LOSS:paint.ground
+        const lit=litTile(tile,state.pinned,over)
+        const base=tile.v>0?GAIN:tile.v<0?LOSS:paint.ground
         // The merged tile of the smallest trades is paler: it is not one trade.
         const vary=(tile.at<0?1.12:.95+.1*(((Math.sin(k*12.9898+state.selected*3.1)*43758.5453)%1+1)%1))*(lit?1.16:1)
         seat(strip,tiny,k,{x:(tile.x0+Math.min(tile.x1,reach))/2,y:tile.y-ROW*.42,w:Math.max(.006,Math.min(tile.x1,reach)-tile.x0),h:ROW*.84,d:.13,z:FRONT-CUT+.14+(lit?.05:0),r:base.r*vary,g:base.g*vary,b:base.b*vary},.022,false)
       }
+    }
+    // The trades on the opened wall rise with it and colour with the selection.
+    // Down, every slot is empty whatever is selected: nothing to write again.
+    const f=state.field,mark=[f,state.open,state.open>.001?state.selected:-1]
+    if(!raised||mark.some((v,i)=>v!==raised[i])){
+      raised=mark
+      for(const name of ['position','color'])trades.getAttribute(name).needsUpdate=true
+      for(let k=0;k<CAP;k++){
+        const b=state.open>.001?f?.bars[k]:null
+        if(!b||!b.h){seat(trades,tiny,k,null);continue}
+        const base=b.i===state.selected?(b.row>0?GAIN:LOSS):FAR[b.row>0?'gain':'loss']
+        seat(trades,tiny,k,{x:b.x,y:state.size.shelf,w:b.w,h:b.h*state.open,d:b.d,z:b.z+b.d/2,r:base.r,g:base.g,b:base.b},.03,true)
+      }
+    }
+    if(wall){
+      wall.visible=state.open>.001
+      wall.scale.y=Math.max(.001,state.open)
     }
     const s=state.bars[state.selected]
     if(s&&s.w){
@@ -242,6 +321,10 @@ function model(host,targets,handlers){
     }
     light=reach(light,state.selected>=0?1:0,12)
     state.grow=reach(state.grow,1,10)
+    // Opening raises the wall out of the floor; closing lowers it away.
+    const was=state.open
+    state.open=reach(state.open,stage.exploring&&wall?1:0,7)
+    if((was>.5)!==(state.open>.5)||(state.open>.5)!==grounded)settle()
     while(state.bars.length<goal.length)state.bars.push({...goal[state.bars.length],h:0,lift:0})
     state.bars.forEach((b,i)=>{
       const t=goal[i]||{...b,h:0,w:0,lift:0}
@@ -314,8 +397,11 @@ function model(host,targets,handlers){
         const list=slots(state.n||1,state.form)
         return [[list[0].x,0,FACE],[list[list.length-1].x,0,FACE]]
       },relay:targets.names},
-      // Explore comes after the bar in the tab order, as it sits to its right.
-      explore:{before:host.parentElement.querySelector('.dna-sheet'),frame:host.parentElement},
+      // The 3D button is the bar's last control, under the thumb. Opened, the
+      // camera climbs and turns a little to look down the ranked rows, so every
+      // trade's top stands clear of the one in front of it.
+      explore:{frame:host.parentElement,dock:host.parentElement.querySelector('.dna-bar'),text:'3D',label:OPEN,
+        pose:({width})=>width<700?{azimuth:.2,elevation:.42,zoom:.94}:{azimuth:.26,elevation:.4,zoom:.96}},
       drawn(){if(state.data){scaled();layer.place(stage.project,stage.width,stage.height)}},
       lost(){fallback()},
       restored(){if(flat)revive()}
@@ -417,7 +503,7 @@ function model(host,targets,handlers){
       stage?.dispose()
       stage=null
       rules?.userData.geometry.dispose()
-      for(const item of [bars,hangs,strip,...body.map(mesh=>mesh.geometry)])item.dispose()
+      for(const item of [bars,hangs,strip,trades,...body.map(mesh=>mesh.geometry),...(wall?[wall.geometry]:[])])item.dispose()
       beam.dispose()
       layer.clear()
       host.classList.remove('dna-live')
@@ -430,7 +516,7 @@ function model(host,targets,handlers){
 }
 
 // data: {key, values:(number|null)[], splits:{up,upAt,down,downAt}[], level:{up,down}, worst}
-// targets: {values, names, totals, zero, levels, worst, tag, pin, readout, bar, head, explore()}
+// targets: {values, names, totals, zero, levels, worst, tag, pin, readout, bar, head, crest, ranks}
 // handlers: select(i), tile(rank, open), preview(hit), read(), press(event), quiet(on), current(), count(), label()
 export function journalScene(host,lite,targets,handlers){
   return lite?flatChart(host,targets,handlers):model(host,targets,handlers)

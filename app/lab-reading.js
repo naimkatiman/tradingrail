@@ -1,6 +1,6 @@
 import { verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
-import { amount } from './ui.js'
+import { amount, multiple } from './ui.js'
 
 // Exact results anywhere on the cost map. Every reading is the replay that
 // lib/landscape.js runs for its cells (verifySignals, then summary), at one
@@ -102,8 +102,10 @@ export function answer(value,cost,delay,{noun='spread',at={cost:0,delay:0}}={}){
 // it the marker is. Spans are in the axes' own units (bps, seconds) and are
 // drawn on the map as dimension lines, so their texts match the sentence.
 //   cost:  {from, to, text, tone:'gain'|'loss'} or null
-//   delay: {from, to, text, tone:'gain'} or null (only room is drawn)
-export function spare(mark,cost,delay){
+//   delay: {from, to, text, tone:'gain'} or null (only room is drawn). When
+//          every tested delay makes money it runs to the last one with no
+//          words: the sentence says 'every tested delay' and the path shows it.
+export function spare(mark,cost,delay,rows=[]){
   let c=null,d=null
   if(cost.state==='cross'&&!cost.rising){
     const room=quantize(cost.last-mark.cost),over=quantize(mark.cost-cost.first)
@@ -111,6 +113,7 @@ export function spare(mark,cost,delay){
     else if(mark.cost>=cost.first&&over>0)c={from:mark.cost,to:cost.first,text:costText(over)+' past break-even',tone:'loss'}
   }
   if(delay.state==='cross'&&delay.last>mark.delay)d={from:mark.delay,to:delay.last,text:delayText(delay.last-mark.delay)+' to spare',tone:'gain'}
+  else if(delay.state==='gain'&&rows.length&&rows.at(-1)>mark.delay)d={from:mark.delay,to:rows.at(-1),text:'',tone:'gain'}
   return {cost:c,delay:d}
 }
 
@@ -124,7 +127,35 @@ export function verdict(read,grid,mark,use,{noun='spread'}={}){
   const tone=toneOf(p.avg)
   return {avg:p.avg,n:p.n,tone,here,cost,delay,
     base:base.avg,diff:p.avg!=null&&base.avg!=null&&!here?(printed(p.avg)-printed(base.avg))/100:null,
-    say:answer(p.avg,cost,delay,{noun,at:mark}),spans:p.avg==null?{cost:null,delay:null}:spare(mark,cost,delay)}
+    say:answer(p.avg,cost,delay,{noun,at:mark}),spans:p.avg==null?{cost:null,delay:null}:spare(mark,cost,delay,grid.rows)}
+}
+// The what-if's difference from the result in use, as a change: its size
+// with no sign and the word that says which way ('0.48R below'), so it never
+// reads as a second result beside the headline. null when there is none.
+export function against(diff){
+  if(diff==null)return null
+  if(diff===0)return {amount:'',word:'same as'}
+  return {amount:amount(Math.abs(diff))+'R',word:diff<0?'below':'above'}
+}
+// The what-if as screen readers hear it: the same change the line shows.
+export function spokenWhatIf(diff,base){
+  const way=against(diff)
+  if(!way)return ''
+  return 'What if: '+(way.amount?way.amount+' '+way.word:'the '+way.word)+' '+multiple(rounded(base))+' in use.'
+}
+// The marked delay across the costs, as the flat map's strip draws it: the
+// exact reading at every measured column, at the marker and either side of
+// break-even (limit from costLimit), so the line passes through the headline
+// and crosses zero where the sentence says. Sorted by cost; a cost with no
+// scored signal keeps its place with avg null, a gap in the line.
+export function cutLine(read,columns,mark,limit){
+  const costs=[...columns,mark.cost,...(limit?.state==='cross'?[limit.last,limit.first]:[])]
+  const seen=new Set(),line=[]
+  for(const cost of costs){
+    const p=read.at(cost,mark.delay)
+    if(!seen.has(p.cost)){seen.add(p.cost);line.push({cost:p.cost,avg:p.avg})}
+  }
+  return line.sort((a,b)=>a.cost-b.cost)
 }
 // A result as it is printed, to 0.01R, so a difference of two printed results
 // is the difference a reader gets from them. Scaled to whole hundredths first,

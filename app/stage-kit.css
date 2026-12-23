@@ -48,6 +48,9 @@ html.stage-locked .stage-safe { top:env(safe-area-inset-top,0px); bottom:env(saf
 .stage-explore:hover { background:#fff }
 .stage-explore:focus-visible,.stage-explore-ui button:focus-visible,.stage-close:focus-visible { outline:3px solid #2348d0; outline-offset:2px }
 .stage-explore[hidden] { display:none }
+/* explore:{dock}: the button is one of the view's own bar controls, in flow. */
+html body .stage-explore.stage-explore-docked { position:relative; inset:auto; z-index:auto; flex:none; background:#eef1f6; border-color:transparent; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none }
+html body .stage-explore.stage-explore-docked:hover { background:#e3e8f1 }
 
 html.stage-locked,html.stage-locked body { overflow:hidden }
 html body .stage-exploring { position:fixed; inset:0; z-index:1000; width:auto; height:auto; min-height:0; max-height:none; margin:0;
@@ -76,6 +79,32 @@ html body .stage-exploring .stage-host:active { cursor:grabbing }
 .stage-axis { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden }
 .stage-axis span { position:absolute; left:0; top:0; padding:1px 5px; border-radius:6px; background:#ffffffc4; font-size:12px; line-height:16px; font-weight:620; color:#3a4763; white-space:nowrap; font-variant-numeric:tabular-nums; visibility:hidden }
 .stage-axis span.zero { color:var(--ink,#131f38); font-weight:700 }
+/* An axis title names what runs along it. */
+.stage-axis span.title { color:var(--ink,#131f38); font-weight:650 }
+
+/* Quiet labels: text that names data on the object and is not a control. No
+   pill and no shadow; once the picture rests the kit reads the pixels behind
+   each one and sets data-backed where any of its inks would fall under 4.5:1,
+   which adds a tight opaque backing (4.5:1 or better for every kit ink on any
+   picture, test/stage-depth.test.js). Pills stay for what one can press.
+   Put a quiet label in the stage host's parent and place it with
+   stage.anchor(node,at): the anchor point is its centre, or with data-leader
+   (down, up, left, right) the far end of a hairline drawn from the label in
+   that direction, --leader long (14px). */
+.stage-quiet { position:absolute; left:0; top:0; z-index:2; translate:-50% -50%; padding:1px 4px; border-radius:4px; background:none; border:0; box-shadow:none; font-size:12px; line-height:16px; font-weight:620;
+  color:#3a4763; white-space:nowrap; font-variant-numeric:tabular-nums; pointer-events:none }
+.stage-quiet b,.stage-quiet strong { color:var(--ink,#131f38); font-weight:700 }
+.stage-axis.stage-axis-quiet span { background:none; padding:1px 4px; border-radius:4px }
+.stage-quiet[data-backed],.stage-axis.stage-axis-quiet span[data-backed] { background:#f6f7fa }
+.stage-quiet[data-leader]::after { content:""; position:absolute; background:#3a4763a6 }
+.stage-quiet[data-leader=down] { translate:-50% calc(-100% - var(--leader,14px)) }
+.stage-quiet[data-leader=up] { translate:-50% var(--leader,14px) }
+.stage-quiet[data-leader=left] { translate:var(--leader,14px) -50% }
+.stage-quiet[data-leader=right] { translate:calc(-100% - var(--leader,14px)) -50% }
+.stage-quiet[data-leader=down]::after { left:50%; top:100%; width:1px; height:var(--leader,14px) }
+.stage-quiet[data-leader=up]::after { left:50%; bottom:100%; width:1px; height:var(--leader,14px) }
+.stage-quiet[data-leader=left]::after { right:100%; top:50%; height:1px; width:var(--leader,14px) }
+.stage-quiet[data-leader=right]::after { left:100%; top:50%; height:1px; width:var(--leader,14px) }
 
 @media (prefers-reduced-motion:no-preference) {
   .stage-chip { transition:opacity .14s,scale .16s,box-shadow .16s }

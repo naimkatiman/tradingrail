@@ -30,7 +30,12 @@ body[data-view=risk] #heading .phone-brand,body[data-view=risk] #heading .period
 .vault-line>b { font-weight:660; color:var(--ink); font-variant-numeric:tabular-nums }
 .vault-line>b:empty,.vault-line>i:empty { display:none }
 /* The state of the headline: the worst moment, now, or another selected snapshot. */
-.vault-line>i { font-style:normal; font-size:13px; font-weight:650; line-height:22px; padding:0 9px; border-radius:999px; background:var(--ink); color:#fff; letter-spacing:.01em }
+/* A name, not a control: plain words after a dot, never a pill. */
+.vault-line>i { font-style:normal; font-weight:680; color:var(--ink) }
+.vault-line>i:before,.vault-note:before { content:"·"; margin-right:8px; color:var(--text-3,#56637c); font-weight:400 }
+.vault-line>b:empty+i:before,.vault-line>b:empty+i:empty+span+.vault-note:before { content:none }
+/* What the series can and cannot see, on the first screen. */
+.vault-note { font-style:normal; font-size:14px }
 .vault-result.vault-hovering .vault-line>span { color:var(--ink); font-weight:600 }
 .vault-result.loss .vault-line>b { color:#a83d27 }
 .vault-result.gain .vault-line>b { color:#1c7559 }
@@ -47,23 +52,24 @@ body[data-view=risk] #heading .phone-brand,body[data-view=risk] #heading .period
 .vault-preview .vault-marks button[aria-pressed=true] { background:#fffffff2; border-color:#1b2947; color:var(--text-3,#56637c); box-shadow:none }
 .vault-preview .vault-marks button[aria-pressed=true] b { color:var(--ink) }
 .vault-marks button[hidden] { display:none }
-/* The two lines are named in their own ink beside them: words, not stickers. */
-.vault-stage .vault-name { pointer-events:none; height:22px; padding:0 2px; background:none; border:0; box-shadow:none; font-size:13px; font-weight:680; letter-spacing:.01em; text-shadow:0 0 3px #fff,0 0 6px #fff }
+/* The two lines are named in their own ink beside them, as the kit's quiet labels: words, not stickers.
+   The tag layer places them by transform, so the kit's centring translate is not used. */
+.vault-stage .vault-name { pointer-events:none; translate:none; height:20px; padding:0 4px; background:none; border:0; box-shadow:none; font-size:13px; font-weight:680; letter-spacing:.01em }
 .vault-stage .vault-name.vault-balance { color:#1b2947 }
 .vault-stage .vault-name:not(.vault-balance) { color:#a83d27 }
 /* The cursor's handle: its date, on the cursor's top end. A sideways drag on it scrubs.
    Fixed width, so it is measured once; the 6 px transparent border is its touch margin. */
 .vault-cursor-tag { z-index:5; display:flex; align-items:center; justify-content:center; width:136px; height:44px; padding:0 10px; border:6px solid transparent; background-clip:padding-box; cursor:ew-resize; border-radius:12px; background-color:#1b2947; color:#fff; font-size:13px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; filter:drop-shadow(0 4px 6px #1b294730) }
 .vault-cursor-tag:empty { visibility:hidden }
-/* Wide plots read the value at the cursor too: the date, then the figure in the headline's sign. */
+/* Every plot reads the value at the cursor too: the date, then the figure in the headline's sign,
+   so a finger on a phone reads it where it rests and not only in the headline. */
 .vault-cursor-tag { width:212px; gap:10px }
+/* The hour after its day, set off by a dot that is drawn, not written. */
+.vault-cursor-tag .vault-time { margin-left:-4px }
+.vault-cursor-tag .vault-time:before { content:"·"; margin-right:6px }
 .vault-cursor-tag b { font-weight:700; color:#fff }
 .vault-cursor-tag b.down { color:#ffb3a1 }
 .vault-cursor-tag b.up { color:#9fe3c6 }
-@media screen and (max-width:699px) {
-  .vault-cursor-tag { width:136px }
-  .vault-cursor-tag b { display:none }
-}
 /* The time is on the cursor's handle; the headline keeps it for the live region only. */
 .vault-when { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 /* The headline is the readout here: the kit's finger chip would cover the band it describes. */
@@ -108,8 +114,9 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
 .vault-base { fill:#fdfdfe; stroke:#d8dde7; filter:drop-shadow(0 10px 18px #1b2a4a1f) }
 .vault-grid { stroke:#dde2ea; stroke-width:1; fill:none }
 .vault-notch { stroke:#7d889f; stroke-width:1.25; fill:none }
-/* Adjacent quads share a hairline stroke of the same fill, so no seam shows. */
-.vault-mass { fill:url(#vault-fired); stroke:url(#vault-fired); stroke-width:.6; stroke-linejoin:round }
+/* Adjacent quads share a hairline stroke of the same fill, so no seam shows.
+   Each loss quad carries its own fired gradient (risk-flat.js), so the sheet sets no fill here. */
+.vault-mass { stroke-width:.6; stroke-linejoin:round }
 .vault-mass.gain { fill:#4d9c82; stroke:#4d9c82 }
 .vault-span { fill:#e2f1ea }
 .vault-span.open { fill:#e9ecf2 }
@@ -128,19 +135,26 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
   .risk-below { padding-top:14px }
 }
 @media screen and (max-width:699px) {
-  /* Explore sits on the bar's right edge, one gap above it, as part of the same dock. */
-  .vault-stage { min-height:600px; --stage-explore-bottom:calc(var(--bar-low) + 66px); --stage-explore-right:10px }
+  .vault-stage { min-height:600px }
   .vault-result { left:16px; right:14px; top:calc(var(--top-h) + 8px) }
   .vault-figure { column-gap:9px }
   .vault-figure strong { font-size:clamp(44px,14vw,62px) }
   .vault-figure b { font-size:16px }
   .vault-line { margin-top:6px; font-size:14px }
-  .vault-bar { left:10px; right:10px; translate:none; gap:4px; padding:6px; border-radius:28px }
-  .vault-switch { flex:1 1 0; min-width:0 }
+  /* Two rows in one bar: the measure, then the stepper with the 3D button at its end. */
+  .vault-bar { left:10px; right:10px; translate:none; flex-wrap:wrap; gap:4px; padding:6px; border-radius:26px }
+  .vault-switch { flex:1 1 100%; min-width:0 }
+  .vault-step { flex:1 1 0; min-width:0; justify-content:space-between }
+  /* The 3D button is its icon alone here: the words on the first phone screen go to the readings. */
+  .vault-stage .stage-explore-docked { width:44px; height:44px; padding:0; justify-content:center }
+  .vault-stage .stage-explore-docked span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  /* A phone's cursor tag: the day and the value. */
+  .vault-cursor-tag { width:164px }
+  .vault-cursor-tag .vault-time { display:none }
   .vault-switch button { flex:1; min-width:0; min-height:44px; padding:0 6px }
   .vault-summary { min-width:0; padding:0 6px; gap:5px }
   .vault-step>button[data-earlier],.vault-step>button[data-later] { width:40px }
-  .vault-marks button,.vault-name { height:30px; padding:0 11px 1px; gap:6px }
+  .vault-marks button { height:30px; padding:0 11px 1px; gap:6px }
   .vault-marks button:before { inset:-8px -3px }
   /* The recovery chip folds to two lines, so it fits beside the climb without covering it. */
   .vault-marks button.vault-recover { height:auto; padding:5px 11px; border-radius:14px }
@@ -155,19 +169,12 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
   .vault-marks button { flex-direction:column; align-items:flex-start; gap:0; height:auto; padding:4px 10px 5px; border-radius:14px; line-height:17px }
   /* In Drawdown the deposit sits on the peak line under a low roof, so it stays on one line. */
   .vault-peak .vault-marks button.vault-flow { flex-direction:row; align-items:center; gap:6px; height:30px; padding:0 10px 1px; border-radius:999px }
-  /* Two rows: the measure, then the stepper with the explore button at its end. */
-  .vault-bar { flex-wrap:wrap; border-radius:26px }
-  .vault-switch,.vault-step { flex:1 1 100% }
-  .vault-step { padding-right:50px }
-  .vault-summary { flex:1 }
-  .vault-stage { --stage-explore-bottom:calc(var(--bar-low) + 6px); --stage-explore-right:16px }
-  .vault-stage .stage-explore { width:44px; padding:0; justify-content:center; background:#e9edf5; border-color:#e9edf5; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; z-index:5 }
-  .vault-stage .stage-explore span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .vault-summary .icon { display:none }
 }
 /* A landscape phone: no dock at the bottom, so the bar sits on the first screen;
    the headline keeps the left column and the model takes the rest. */
 @media screen and (max-height:610px) and (orientation:landscape) {
-  .vault-stage { min-height:0; --bar-low:10px; --stage-explore-bottom:13px; --stage-explore-right:12px }
+  .vault-stage { min-height:0; --bar-low:10px }
   body[data-view=risk] #heading { display:none }
   .vault-result { top:calc(var(--top-h) + 2px); right:auto; max-width:38%; left:16px }
   .vault-figure strong { font-size:clamp(36px,6.4vw,52px) }

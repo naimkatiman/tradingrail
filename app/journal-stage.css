@@ -14,7 +14,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-table tr.now td { background:#eef2fb }
 .dna-table tr.now td:first-child { box-shadow:inset 3px 0 var(--ink) }
 
-.dna-stage { --lead:0px; --bar-bottom:calc(var(--dock-h,0px) + clamp(16px,3svh,30px)); --stage-explore-bottom:calc(var(--bar-bottom) + 6px); --stage-explore-right:var(--gutter);
+.dna-stage { --lead:0px; --bar-bottom:calc(var(--dock-h,0px) + clamp(16px,3svh,30px));
   position:relative; height:100svh; min-height:600px; overflow:hidden; isolation:isolate; color:var(--ink); background:linear-gradient(#f3f5f9 50%,#e8ecf2) }
 .dna-scene { position:absolute; inset:0; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; cursor:ew-resize }
 .dna-scene canvas,.dna-scene>svg { position:absolute; inset:0; width:100%; height:100%; display:block }
@@ -27,11 +27,12 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-pocket { fill:#dde2ec; stroke:#cbd2df }
 .dna-rule { stroke:#c3cad8; stroke-width:1.4 }
 .dna-col { transition:fill .16s }
-/* Every bucket solid at its true value; the others rest a shade lighter than the chosen one. */
-.dna-col.gain { fill:#4d9c82 }
-.dna-col.gain:not(.now):not(.over):not(.tile) { fill:#6fae99 }
-.dna-col.loss { fill:#cc6a45 }
-.dna-col.loss:not(.now):not(.over):not(.tile) { fill:#d27a59 }
+/* Every bucket solid at its true value; the others rest a shade lighter than the chosen one.
+   Gains carry the same chroma as losses: good news never reads quieter than bad. */
+.dna-col.gain { fill:#2f9a76 }
+.dna-col.gain:not(.now):not(.over):not(.tile) { fill:#4fab8b }
+.dna-col.loss { fill:#d4704a }
+.dna-col.loss:not(.now):not(.over):not(.tile) { fill:#da8261 }
 .dna-col.none { fill:#b9c2d1 }
 .dna-col.rest { fill-opacity:.7 }
 .dna-col.now { filter:brightness(1.06) }
@@ -55,7 +56,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-figure small { font-size:var(--fs-control,14px); font-weight:600; color:var(--text-3) }
 .dna-figure.negative strong { color:#b4472c }
 .dna-figure.positive strong { color:#1f7a5e }
-.dna-line { margin-top:8px; max-width:380px; font-size:16px; line-height:1.4; color:var(--text-2); font-weight:480 }
+.dna-line { margin-top:8px; max-width:450px; font-size:16px; line-height:1.4; color:var(--text-2); font-weight:480 }
 .dna-line b { color:var(--ink); font-weight:650 }
 .dna-line span { color:var(--ink); font-weight:600; white-space:nowrap }
 .dna-line b.tone { white-space:nowrap }
@@ -73,14 +74,20 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-value { padding:1px 4px; border-radius:6px; font-size:13px; line-height:18px; font-weight:650; font-variant-numeric:tabular-nums; background:#f6f7faeb; pointer-events:none }
 .dna-value.now,.dna-value.over { background:#fff; box-shadow:0 3px 10px #131f3824 }
 .dna-value span { color:var(--text-3); font-weight:560 }
-/* Break-even, named on the face under the plinth's top edge. */
-.dna-zero { font-size:13px; line-height:18px; font-weight:620; color:var(--text-2); pointer-events:none }
+/* Break-even, hanging from the plinth's top edge: its own rule lies on the edge it names. */
+.dna-zero { padding:2px 3px 0; border-top:2px solid #6d7890; font-size:13px; line-height:17px; font-weight:640; color:var(--text-2); pointer-events:none }
 /* Each tray row's total, past the row's end. */
 .dna-total { font-size:14px; line-height:20px; color:var(--text-2); font-variant-numeric:tabular-nums; pointer-events:none }
 .dna-total b { font-weight:680 }
 /* The trades that prove the bucket, named on their tiles in a white chip so the amount reads on any tile. */
 .dna-worst { padding:0 5px; border-radius:5px; font-size:12px; line-height:17px; font-weight:680; font-variant-numeric:tabular-nums; background:#fffffff0; box-shadow:0 1px 2px #131f382e; pointer-events:none }
 .dna-worst .tone::before { display:none }
+/* Opened in 3D: the selected window's largest won and lost trade, over its bar at the back of the wall. */
+.dna-crest { padding:1px 5px; border-radius:6px; font-size:12px; line-height:16px; font-weight:680; font-variant-numeric:tabular-nums; background:#fff; box-shadow:0 1px 3px #131f3833; pointer-events:none }
+.dna-crest .tone::before { display:none }
+/* Opened in 3D: the depth's two names at the wall's left end. */
+.dna-rank { padding:1px 6px; border-radius:6px; font-size:12px; line-height:16px; font-weight:620; color:var(--text-2); background:#ffffffd0; pointer-events:none }
+.dna-crest:empty,.dna-rank:empty { display:none }
 /* The scale's round levels, on their faint lines behind the gains. */
 .dna-level { padding:1px 5px; border-radius:6px; background:#ffffffc4; font-size:12px; line-height:16px; font-weight:620; color:var(--text-2); font-variant-numeric:tabular-nums; pointer-events:none }
 .dna-level:empty,.dna-value:empty,.dna-total:empty,.dna-worst:empty { display:none }
@@ -145,23 +152,24 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 @media screen and (max-width:1180px) {
   body.staged[data-view=journal] #heading .period { display:none }
 }
+/* The 3D button is the bar's last control, under the thumb: its icon and "3D", its accessible name says the rest. */
+.dna-bar .stage-explore-docked { min-height:48px; padding:0 14px 0 12px; gap:6px; border-radius:999px; font-size:var(--fs-control,14px); font-weight:640 }
 @media screen and (min-width:700px) and (max-width:1000px) {
-  /* A tablet: the bar starts at the gutter and Explore waits round at the far end, clear of it. */
-  .dna-bar { left:var(--gutter); translate:none; max-width:calc(100% - 2 * var(--gutter) - 56px) }
+  /* A tablet: the bar starts at the gutter; the 3D button is a round one at its end. */
+  .dna-bar { left:var(--gutter); translate:none; max-width:calc(100% - 2 * var(--gutter)) }
   .dna-stage .stage-explore { width:44px; height:44px; min-height:0; padding:0; justify-content:center; border-radius:50% }
   .dna-stage .stage-explore span { display:none }
 }
 @media screen and (max-width:699px) {
-  /* Explore waits as a round button at the end of the tabs, out of the model's way. */
-  .dna-stage { --bar-bottom:calc(var(--dock-h,0px) + 8px); --stage-explore-bottom:calc(max(100svh,620px) - var(--top-h) - 46px - var(--lead)); min-height:620px }
-  /* A short labelled pill: the icon and "3D" say what it opens (its accessible name says the rest). */
-  .dna-stage .stage-explore { width:auto; height:44px; min-height:0; padding:0 12px 0 10px; gap:5px; justify-content:center; border-radius:999px }
-  .dna-stage .stage-explore span { display:none }
-  .dna-stage .stage-explore::after { content:"3D"; font-size:14px; font-weight:680; color:var(--ink) }
+  .dna-stage { --bar-bottom:calc(var(--dock-h,0px) + 8px); min-height:620px }
+  /* In the hand the 3D button is narrow: "3D" over its icon, so the three lenses keep equal room. */
+  .dna-bar .stage-explore-docked { flex-direction:column; justify-content:center; gap:0; width:52px; min-height:56px; padding:0; border-radius:24px; font-size:13px; line-height:16px }
+  .dna-bar .stage-explore-docked span { display:none }
+  .dna-bar .stage-explore-docked::after { content:"3D"; font-size:13px; font-weight:680; color:var(--ink) }
   body.staged[data-view=journal] #heading { left:var(--gutter); top:calc(var(--top-h) + 2px) }
   body.staged[data-view=journal] #heading .view-tools { display:none }
   .dna-stage.dna-hosted { --lead:56px }
-  .dna-stage .journal-modes { top:calc(var(--top-h) + 2px + var(--lead)); right:calc(var(--gutter) + 72px); gap:18px; display:flex }
+  .dna-stage .journal-modes { top:calc(var(--top-h) + 2px + var(--lead)); right:var(--gutter); gap:18px; display:flex }
   .dna-stage .journal-modes button { min-width:0; min-height:44px }
   .dna-readout { top:calc(var(--top-h) + 50px + var(--lead)) }
   .dna-figure strong { font-size:min(clamp(44px,14.4vw,58px),calc((100vw - 2 * var(--gutter) - 96px) / var(--chars,6) / .58)) }
@@ -178,6 +186,8 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
   .dna-switch button svg { display:none }
   .dna-summary { min-height:56px; padding:0 8px 0 12px; gap:4px; border-radius:24px }
   .dna-summary span:first-child { display:none }
+  /* The count says what opens: no chevron, so the three lenses keep their room. */
+  .dna-summary svg { display:none }
   #dna-drawer { left:8px; right:8px; top:auto; width:auto; bottom:calc(var(--dock-h,0px) + 4px); max-height:min(62svh,calc(100% - var(--dock-h,0px) - 160px)); z-index:8 }
 }
 @media screen and (max-width:360px) {
@@ -188,7 +198,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 }
 /* Landscape phones: the dock is a rail on the left, the stage fits the screen. */
 @media screen and (max-width:959px) and (max-height:610px) and (orientation:landscape) {
-  .dna-stage { min-height:0; --bar-bottom:10px; --stage-explore-bottom:10px }
+  .dna-stage { min-height:0; --bar-bottom:10px }
   .dna-stage .journal-modes { top:calc(var(--top-h) + 0px + var(--lead)) }
   .dna-readout { top:calc(var(--top-h) + 44px + var(--lead)); max-width:34% }
   .dna-figure strong { font-size:min(40px,calc(34vw / var(--chars,6) / .58)) }
@@ -198,9 +208,9 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
   .dna-value { padding:1px 2px; font-size:12px; line-height:16px }
   .dna-total,.dna-zero { font-size:12px; line-height:16px }
   .dna-line { font-size:14px }
-  /* The bar starts under the headline; Explore waits round at the far end, clear of it. */
-  .dna-bar { padding:4px; left:var(--gutter); translate:none; max-width:calc(100% - 2 * var(--gutter) - 56px) }
-  .dna-stage .stage-explore { width:44px; height:44px; min-height:0; padding:0; justify-content:center; border-radius:50% }
+  /* The bar starts under the headline and ends with the round 3D button. */
+  .dna-bar { padding:4px; left:var(--gutter); translate:none; max-width:calc(100% - 2 * var(--gutter)) }
+  .dna-bar .stage-explore-docked { flex-direction:row; width:44px; height:44px; min-height:0; padding:0; justify-content:center; border-radius:50% }
   .dna-stage .stage-explore span { display:none }
   .dna-switch button { min-height:44px; padding:0 10px; flex-direction:row; gap:6px }
   .dna-summary { min-height:44px }

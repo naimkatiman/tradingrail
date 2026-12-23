@@ -1,8 +1,9 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, phone, daylight, materials, corners, blocks, block, ground, SheetMaterial } from './clay-world.js'
 import { Mesh, BoxGeometry, CylinderGeometry, MeshStandardMaterial, DataTexture, RGBAFormat, RepeatWrapping, LinearFilter } from '../lib/three.js'
-import { flatDesk, scrubbing, frameOf } from './replay-flat.js'
+import { flatDesk, scrubbing, frameOf, stripHeight } from './replay-flat.js'
 import { tagLayer } from './replay-tags.js'
+import { stripAt } from './replay-model.js'
 
 // The revealed candles stand on a porcelain board, newest at the right. Past
 // "now" the board is covered by a frosted pane: the hidden history. A step
@@ -10,7 +11,12 @@ import { tagLayer } from './replay-tags.js'
 // data, and the scale and framing come from revealed candles only. The trade
 // is drawn where it lives: the plan over the hidden part, an open position
 // from its fill candle onward, a closed one between its fill and its exit.
-const RISE=6,EDGE=.34,TOP=RISE+EDGE*2,BOARD=.22,LIP=.2,BODY=.2,THIN=.12,PANE=.04,SHELF=.7,SLOTS=56,TICKS=10,TRAY=.08,STUD=BODY+.07,LEVEL=TRAY+.012
+// Under the times, on the same board and under its own candle, a strip shows
+// for every revealed close what the plan would have made had it been placed
+// there, in R after costs (outcomes() in replay-model.js): a bar rises for a
+// gain and hangs for a loss, between lines at -1R, zero and the target. It
+// ends at now; the newest close has no bar, it is the live order.
+const RISE=6,EDGE=.34,TOP=RISE+EDGE*2,BOARD=.22,LIP=.2,BODY=.2,PANE=.04,SHELF=.7,SLOTS=56,TICKS=10,TRAY=.08,STUD=BODY+.07,LEVEL=TRAY+.012,FIN=.1
 const hash=t=>((Math.sin(t*.0001+12.9898)*43758.5453)%1+1)%1
 const none={r:0,g:0,b:0,x:0,y:0,z:0,hx:0,hy:0,hz:0}
 
@@ -37,7 +43,7 @@ function model(host,targets,handlers){
   const labels=tagLayer(targets)
   let stage=null,set=null,data=null,now=[],goal=[],lay=null,hovered=-1,picked=-1,born=0,held=null,flat=false,chart=null,pitch=.3,framed='',tried=null,aside=false
   const view={min:0,max:1},aim={min:0,max:1},lv={},lg={}
-  const row=blocks(rough,SLOTS*2),marks=blocks(rough,TICKS+6),board=blocks(fine,3)
+  const row=blocks(rough,SLOTS*2),marks=blocks(rough,TICKS+6),board=blocks(fine,3),field=blocks(rough,SLOTS+3)
   const pane=new BoxGeometry(1,1,1),rod=new CylinderGeometry(1,1,1,14),post=new CylinderGeometry(1,1,1,14)
   rod.rotateZ(Math.PI/2)
   const tint=(color,opacity)=>new SheetMaterial({color,roughness:.75,metalness:0,transparent:true,opacity,depthWrite:false,envMapIntensity:.3,rimColor:'#ffffff',rimStrength:.35})
@@ -64,8 +70,8 @@ function model(host,targets,handlers){
   const latest=new Mesh(rod,glaze),edge=new Mesh(post,glaze),path=new Mesh(rod,new MeshStandardMaterial({color:paint.gain,roughness:.7,metalness:0,transparent:true,opacity:.5}))
   const curtain=new Mesh(pane,veil)
   curtain.renderOrder=2
-  const setPieces=new Mesh(board,porcelain),data3d=new Mesh(row,matte),bits=new Mesh(marks,matte)
-  for(const mesh of [setPieces,data3d,bits]){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
+  const setPieces=new Mesh(board,porcelain),data3d=new Mesh(row,matte),bits=new Mesh(marks,matte),fins=new Mesh(field,matte)
+  for(const mesh of [setPieces,data3d,bits,fins]){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
   bits.castShadow=false
   made.push(path.material)
   const lines=[...Object.values(rods),latest,edge,path]
@@ -76,6 +82,9 @@ function model(host,targets,handlers){
   // A level beyond the scale waits on the edge of the well.
   const shelf=value=>Math.max(.06,Math.min(TOP-.06,Y(value)))
   const nowX=()=>lay.wide/2-lay.future
+  // The strip: its top under the times, a result of v R at ys(v).
+  const scored=()=>Boolean(data?.floor?.some(row=>Number.isFinite(row?.net)))
+  const ys=v=>-lay.base-stripAt(data.depth,v,lay.strip)
 
   // The board takes the shape of the free part of the canvas, so a phone gets
   // a taller board with fewer candles instead of a shrunken wide one.
@@ -84,23 +93,27 @@ function model(host,targets,handlers){
     const inset=frameOf(host,targets,size,narrow||size.height<=610&&size.width>size.height,exploring)
     const roomW=Math.max(40,size.width-inset.left-inset.right),roomH=Math.max(40,size.height-inset.top-inset.bottom)
     // The margins carry the labels: the left one the prices, the bottom one
-    // the times. Both are sized in screen pixels, so no label leaves the board.
-    let base=.6,label=.9,wide=10,unit=40
+    // the times, then the strip. All are sized in screen pixels, as the flat
+    // chart's are, so no label leaves the board.
+    const S=scored()?stripHeight(narrow,roomH):0
+    let base=.6,label=.9,wide=10,unit=40,strip=0,foot=.6
     for(let pass=0;pass<4;pass++){
-      wide=Math.max(4.6,Math.min(24,roomW/roomH*(TOP+LIP+base)*.97-label-LIP))
+      wide=Math.max(4.6,Math.min(24,roomW/roomH*(TOP+LIP+foot)*.97-label-LIP))
       unit=roomW/(wide+label+LIP)
       label=Math.max(.4,Math.min(1.8,labels.gutter(narrow)/unit))
       base=Math.max(.36,Math.min(1.2,(narrow?30:34)/unit))
+      strip=S/unit
+      foot=base+(S?strip+14/unit:0)
     }
     const future=Math.max(narrow?wide*.24:wide*.13,labels.rail(narrow)/unit)
-    const next={wide,label,base,small:narrow,future,unit,gutter:labels.gutter(narrow),rail:labels.rail(narrow)}
-    if(!lay||['wide','label','base','future'].some(key=>Math.abs(next[key]-lay[key])>.01)||next.small!==lay.small){lay=next;relay()}
-    return {azimuth:0,elevation:.035,box:[[-wide/2-label,-base,-BOARD],[wide/2+LIP,TOP+LIP,SHELF]],inset}
+    const next={wide,label,base,strip,foot,small:narrow,future,unit,gutter:labels.gutter(narrow),rail:labels.rail(narrow)}
+    if(!lay||['wide','label','base','strip','foot','future'].some(key=>Math.abs(next[key]-lay[key])>.01)||next.small!==lay.small){lay=next;relay()}
+    return {azimuth:0,elevation:.035,box:[[-wide/2-label,-foot,-BOARD],[wide/2+LIP,TOP+LIP,SHELF]],inset}
   }
   function relay(){
     if(!stage||!lay)return
     const x0=-lay.wide/2-lay.label,x1=lay.wide/2+LIP
-    block(board,fine,0,{x:(x0+x1)/2,y:(TOP+LIP-lay.base)/2,z:-BOARD/2,hx:(x1-x0)/2,hy:(TOP+LIP+lay.base)/2,hz:BOARD/2,r:1,g:1,b:1},.17)
+    block(board,fine,0,{x:(x0+x1)/2,y:(TOP+LIP-lay.foot)/2,z:-BOARD/2,hx:(x1-x0)/2,hy:(TOP+LIP+lay.foot)/2,hz:BOARD/2,r:1,g:1,b:1},.17)
     block(board,fine,1,none,0)
     block(board,fine,2,none,0)
     board.getAttribute('position').needsUpdate=true
@@ -110,14 +123,14 @@ function model(host,targets,handlers){
     curtain.position.set((n+right)/2,TOP/2,SHELF-.08)
     edge.position.set(n,TOP/2,SHELF+.05)
     set?.release()
-    set=ground(stage,{boxes:[[x0,-lay.base,-BOARD,x1,TOP+LIP,0]],depth:.5})
+    set=ground(stage,{boxes:[[x0,-lay.foot,-BOARD,x1,TOP+LIP,0]],depth:.5})
     if(data)aims()
   }
   function aims(){
     const n=data.points.length,start=-lay.wide/2+.12,end=nowX()-.1
     pitch=(end-start)/Math.max(n,6)
     flutes.repeat.x=Math.max(1,Math.round((lay.wide/2-nowX())/pitch))
-    goal=data.points.map((p,i)=>({t:p.t,x:end-(n-i-.5)*pitch,o:p.o,h:p.h,l:p.l,c:p.c,lift:i===chosen()?1:0}))
+    goal=data.points.map((p,i)=>({t:p.t,x:end-(n-i-.5)*pitch,o:p.o,h:p.h,l:p.l,c:p.c,lift:i===chosen()?1:0,fin:Number.isFinite(data.floor?.[i]?.net)?data.floor[i].net:0}))
     aim.min=data.min
     aim.max=data.max
     const plan=data.plan,closed=data.closed
@@ -152,10 +165,31 @@ function model(host,targets,handlers){
       if(!c){block(row,rough,i*2,none,.02);block(row,rough,i*2+1,none,.02);continue}
       const up=c.c>=c.o,base=up?paint.gain:paint.loss,lit=(.95+.08*hash(c.t))*(1+c.lift*.16)
       const top=Y(Math.max(c.o,c.c)),low=Y(Math.min(c.o,c.c)),hy=Math.max((top-low)/2,at*1.2,.02)
-      // A rising candle stands proud of the board; a falling one sits back.
-      const deep=(up?BODY:THIN)+c.lift*.16,grow=c.grow
+      // Every candle stands the same depth proud of the board: depth on the
+      // board would say nothing, so it shows nothing. No deeper than its
+      // body is wide, so a turned board never shows side faces wider than
+      // the candles themselves.
+      const deep=Math.min(BODY,body*1.6)+c.lift*.1,grow=c.grow
       block(row,rough,i*2,{x:c.x,y:(Y(c.h)+Y(c.l))/2,z:deep/2,hx:wick*grow,hy:Math.max((Y(c.h)-Y(c.l))/2,hy),hz:Math.min(.05,deep/2),r:base.r*.7,g:base.g*.7,b:base.b*.7},.012)
       block(row,rough,i*2+1,{x:c.x,y:(top+low)/2,z:deep/2,hx:body*grow,hy,hz:deep/2,r:base.r*lit,g:base.g*lit,b:base.b*lit},Math.min(.05,body*.3))
+    }
+    // The strip: one bar per scored close, from zero to its result, under
+    // its candle and as wide as its body, in one ink per sign. The read one
+    // is deeper in tone and stands further out.
+    const live=Boolean(lay.strip)&&Boolean(data.depth)&&scored()
+    for(let i=0;i<SLOTS;i++){
+      const c=now[i],o=data.floor?.[i]
+      if(!live||!c||!Number.isFinite(o?.net)){block(field,rough,i,none,.02);continue}
+      const a=ys(0),b=ys(c.fin),base=c.fin>=0?paint.gain:paint.loss,lit=1-c.lift*.22
+      block(field,rough,i,{x:c.x,y:(a+b)/2,z:(FIN+c.lift*.1)/2,hx:body*c.grow,hy:Math.max(at*.9,Math.abs(b-a)/2),hz:(FIN+c.lift*.1)/2,r:base.r*lit,g:base.g*lit,b:base.b*lit},Math.min(.04,body*.3))
+    }
+    // Its lines: the stop's -1R and the target in their colours, zero darker.
+    {
+      const xa=-lay.wide/2+.04,xb=nowX()-.04,ink=[paint.deep,paint.cord,paint.gain]
+      for(let k=0;k<3;k++){
+        const tick=live?data.depth.ticks[k]:null,col=ink[k],dim=k===1?1:.9
+        block(field,rough,SLOTS+k,tick?{x:(xa+xb)/2,y:ys(tick.r),z:.003,hx:(xb-xa)/2,hy:Math.max(at*(k===1?.7:.55),.008),hz:.004,r:col.r*dim,g:col.g*dim,b:col.b*dim}:none,.004)
+      }
     }
     const groove=paint.ground
     for(let k=0;k<TICKS;k++){
@@ -164,8 +198,9 @@ function model(host,targets,handlers){
     }
     const c=now[chosen()]
     // The inspected candle: a crisp cobalt hairline through it, from the top
-    // of the well to the time margin, behind the candle.
-    block(marks,rough,TICKS,c?{x:c.x,y:TOP/2,z:.003,hx:Math.max(.006,at*.75),hy:TOP/2-.02,hz:.004,r:.42,g:.52,b:.92}:none,.002)
+    // of the well down through its bar on the strip, behind both.
+    const low=live?-lay.base-lay.strip:.02
+    block(marks,rough,TICKS,c?{x:c.x,y:(TOP+low)/2,z:.003,hx:Math.max(.006,at*.75),hy:(TOP-low)/2-.02,hz:.004,r:.42,g:.52,b:.92}:none,.002)
     const n=nowX(),right=lay.wide/2-.06,last=now.at(-1)
     const fill=now[data.filled],closed=data.closed&&now[data.closed.from]&&now[data.closed.to]?data.closed:null
     // Fills and exits are short ticks beside their candle, as an OHLC bar
@@ -242,7 +277,7 @@ function model(host,targets,handlers){
     // The now line is a hairline of light, not the heaviest stroke on the board.
     const px=stage.pixels(n,TOP/2,SHELF+.05)
     edge.scale.set(px*1.15,TOP+.04,px*1.15)
-    for(const g of [row,marks]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
+    for(const g of [row,marks,field]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
   }
   function step(dt,time){
     if(!data)return false
@@ -258,7 +293,7 @@ function model(host,targets,handlers){
     for(let i=0;i<goal.length;i++){
       const c=now[i],t=goal[i]
       if(!snap&&time<born+i/goal.length*420){moving=true;continue}
-      c.x=reach(c.x,t.x,11);c.grow=reach(c.grow,1,12);c.lift=reach(c.lift,t.lift,16)
+      c.x=reach(c.x,t.x,11);c.grow=reach(c.grow,1,12);c.lift=reach(c.lift,t.lift,16);c.fin=reach(c.fin??0,t.fin,10,.001)
       c.o=reach(c.o,t.o,10,near);c.h=reach(c.h,t.h,8,near);c.l=reach(c.l,t.l,8,near);c.c=reach(c.c,t.c,10,near)
     }
     for(const key of Object.keys(lg))lv[key]=held||!Number.isFinite(lg[key])?lg[key]:reach(lv[key],lg[key],12,near)
@@ -272,15 +307,18 @@ function model(host,targets,handlers){
     const left=p(-lay.wide/2,TOP/2,0)[0],now0=p(n,TOP/2,SHELF)[0],right=p(lay.wide/2-.06,TOP/2,SHELF)[0]
     // The band labels may use: where the front of the pane and the board overlap on screen.
     const top=Math.max(p(n,TOP,SHELF)[1],p(n,TOP,0)[1]),bottom=Math.min(p(n,0,SHELF)[1],p(n,0,0)[1])
-    const a=p(-lay.wide/2-lay.label,TOP+LIP,0),b=p(lay.wide/2+LIP,-lay.base,0)
-    return {left,now:now0,right,top,bottom,n:now.length,board:[a[0],a[1],b[0],b[1]],edge:v=>p(-lay.wide/2,Y(v),0)[1],under:i=>(p(now[i].x,0,0)[1]+p(now[i].x,-lay.base,0)[1])/2,small:lay.small,width:stage.width,height:stage.height,
+    const a=p(-lay.wide/2-lay.label,TOP+LIP,0),b=p(lay.wide/2+LIP,-lay.foot,0)
+    const mid=-lay.base-lay.strip/2
+    const strip=lay.strip&&data.depth&&scored()?{at:v=>p(-lay.wide/2,ys(v),0),name:p(n,mid,0),end:p(lay.wide/2+LIP,mid,0)[0]}:null
+    return {left,now:now0,right,top,bottom,n:now.length,board:[a[0],a[1],b[0],b[1]],strip,edge:v=>p(-lay.wide/2,Y(v),0)[1],edgeX:v=>p(-lay.wide/2,Y(v),0)[0],under:i=>(p(now[i].x,0,0)[1]+p(now[i].x,-lay.base,0)[1])/2,small:lay.small,width:stage.width,height:stage.height,
       y:v=>p(n,shelf(v),SHELF)[1],back:v=>p(n,shelf(v),LEVEL)[1],x:i=>p(now[i].x,TOP/2,BODY)[0],high:i=>p(now[i].x,Y(now[i].h),BODY)[1],low:i=>p(now[i].x,Y(now[i].l),BODY)[1]}
   }
   const inWell=event=>{
     const r=stage.ray(event),o=r.origin,v=r.direction
     if(!data||Math.abs(v.z)<1e-9)return false
     const t=(BODY-o.z)/v.z,x=o.x+v.x*t,y=o.y+v.y*t
-    return x>=-lay.wide/2&&x<=nowX()&&y>=-.1&&y<=TOP+.1
+    // The strip under a candle reads that candle, as its body does.
+    return x>=-lay.wide/2&&x<=nowX()&&y>=-(lay.strip?lay.foot:.1)&&y<=TOP+.1
   }
   function hover(i){
     const next=i??-1
@@ -300,14 +338,16 @@ function model(host,targets,handlers){
       scrub:{...scrubbing(handlers,()=>now.length,(i,event)=>hover(i!==null&&inWell(event)?i:null)),axis:()=>{
         const a=now[0]?.x??-1,b=now.at(-1)?.x??1
         return [[a,TOP/2,BODY],[b,TOP/2,BODY]]
-      },claim:event=>inWell(event),relay:[targets.tag]},
-      explore:{before:targets.bar},
+      },claim:event=>inWell(event)},
+      // Opened, the camera steps back a little, so a turned board and the
+      // strip at its foot stay clear of Close and the bottom row.
+      explore:{before:targets.bar,pose:({width})=>({azimuth:0,elevation:0,zoom:width<700?1.08:1.16})},
       drawn(){labels.place(geometry(),data,chosen(),held)},
       lost(){fallback()},
       restored(){if(flat)revive()}
     })
     if(!stage)return false
-    stage.add(setPieces,data3d,bits,...lines,...Object.values(zones),curtain)
+    stage.add(setPieces,data3d,bits,fins,...lines,...Object.values(zones),curtain)
     relay()
     stage.animate(step)
     host.classList.add('rp-live')
@@ -326,6 +366,8 @@ function model(host,targets,handlers){
     const had=host.ownerDocument.activeElement===host
     chart?.destroy()
     chart=null
+    // The flat desk moved the shared tags: this layer places every one again.
+    labels.forget()
     stage?.dispose()
     stage=null
     flat=false
@@ -350,9 +392,10 @@ function model(host,targets,handlers){
       labels.measure()
       // A headline that grew or shrank (a result chip wrapping on a phone)
       // moves the board's top: frame it again so no text sits on the board.
-      const room=targets.result.offsetHeight+'/'+targets.bar.offsetHeight+'/'+(targets.corner?.offsetHeight||0)+'/'+labels.gutter(true)+'/'+labels.rail(Boolean(lay?.small))
+      // A strip that appears or goes (a finished session) also reframes.
+      const room=targets.result.offsetHeight+'/'+targets.bar.offsetHeight+'/'+(targets.corner?.offsetHeight||0)+'/'+labels.gutter(true)+'/'+labels.rail(Boolean(lay?.small))+'/'+scored()
       // The first set also refits when the measured price ticks need another margin.
-      if(stage&&room!==framed){const again=framed!==''||Boolean(lay)&&(lay.gutter!==labels.gutter(lay.small)||lay.rail!==labels.rail(lay.small));framed=room;if(again)stage.refit(true)}
+      if(stage&&room!==framed){const again=framed!==''||Boolean(lay)&&(lay.gutter!==labels.gutter(lay.small)||lay.rail!==labels.rail(lay.small)||Boolean(lay.strip)!==scored());framed=room;if(again)stage.refit(true)}
       touch()
     },
     pick(i){
@@ -389,7 +432,7 @@ function model(host,targets,handlers){
       set?.release()
       stage?.dispose()
       stage=null
-      for(const item of [row,marks,board,pane,rod,post,flutes,...made])item.dispose()
+      for(const item of [row,marks,board,field,pane,rod,post,flutes,...made])item.dispose()
       host.classList.remove('rp-live')
       host.style.cursor=''
     }

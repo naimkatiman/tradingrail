@@ -75,10 +75,10 @@ export function clear(g,x,w,h,side='above',gap=8){
   return pick?[left,pick[1]]:null
 }
 
-// The DOM side. targets: {ticks,times,tag,now,entry,exit,wasTarget,wasStop,tryTarget,tryStop,hidden,hint,stop,target}.
+// The DOM side. targets: {ticks,times,rticks,rtitle,now,entry,exit,wasTarget,wasStop,tryTarget,tryStop,hidden,stop,target}.
 export function tagLayer(targets){
   const size=new Map(),seen=new Map()
-  const all=()=>[...targets.ticks,...targets.times,targets.tag,targets.now,targets.entry,targets.exit,targets.wasTarget,targets.wasStop,targets.tryTarget,targets.tryStop,targets.hidden,targets.hint,targets.stop,targets.target].filter(Boolean)
+  const all=()=>[...targets.ticks,...targets.times,...targets.rticks||[],targets.rtitle,targets.now,targets.entry,targets.exit,targets.wasTarget,targets.wasStop,targets.tryTarget,targets.tryStop,targets.hidden,targets.stop,targets.target].filter(Boolean)
   let band=''
   function measure(){
     for(const node of all())if(!node.hidden)size.set(node,[node.offsetWidth,node.offsetHeight])
@@ -116,7 +116,8 @@ export function tagLayer(targets){
     node.style.transform=text
   }
   const dims=node=>size.get(node)||[0,0]
-  // g: {left,now,right,top,bottom,y(price),x(i),high(i),n,small,width,height}
+  // g: {left,now,right,top,bottom,y(price),x(i),high(i),n,small,width,height,
+  //   strip: {at(R): the strip's left end at a result, name:[x,y], end} or null}
   // m: the desk model; chosen: the inspected candle or -1; held: the dragged level.
   function place(g,m,chosen,held){
     if(!g||!m)return
@@ -136,8 +137,10 @@ export function tagLayer(targets){
     const every=g.small&&m.ticks.length>4?2:1
     targets.ticks.forEach((node,k)=>{
       const tick=m.ticks[k],[w,h]=dims(node)
-      const y=tick?(g.edge??g.y)(tick.v):0
-      put(node,g.left-8-w,y-h/2,Boolean(tick)&&inside(y)&&k%every===0)
+      // In a turned view the board's left edge slants: each price stands at
+      // its own groove's end, not on one screen column.
+      const y=tick?(g.edge??g.y)(tick.v):0,x=tick&&g.edgeX?g.edgeX(tick.v):g.left
+      put(node,x-8-w,y-h/2,Boolean(tick)&&inside(y)&&k%every===0)
     })
     // Times sit centred in the board's bottom margin, under their candles,
     // and keep clear of the now line so the scale ends on a word, not on it.
@@ -149,27 +152,23 @@ export function tagLayer(targets){
       if(ok)right=x+w/2
       put(node,x-w/2,(mark?g.under(mark.i):0)-h/2,ok)
     })
-    // The inspected candle: its tag stands clear of every candle under it,
-    // left of now; it is hidden rather than laid over a candle.
+    // The strip under the chart: its scale in the left margin, under the
+    // prices and right-aligned with them; its name right of now, where the
+    // strip ends, since nothing is scored past the newest close.
     {
-      const node=targets.tag,[w,h]=dims(node),on=chosen>=0&&chosen<g.n
-      const spot=on?clear(g,g.x(chosen),w,h,'above'):null
-      put(node,spot?spot[0]:0,spot?spot[1]:0,Boolean(spot))
-    }
-    // Until a candle is tried, a quiet line says the past answers what-ifs,
-    // over the early candles where it covers none of them.
-    {
-      const node=targets.hint
+      const s=g.strip,names=m.depth?.ticks.filter(t=>t.r!==0)||[]
+      ;(targets.rticks||[]).forEach((node,k)=>{
+        const tick=names[k],[w,h]=dims(node),at=s&&tick?s.at(tick.r):[0,0]
+        put(node,at[0]-8-w,at[1]-h/2,Boolean(s&&tick))
+      })
+      // s.name is where the strip ends at its middle, s.end the board's edge there.
+      const node=targets.rtitle
       if(node){
-        // It stays left of any trade box, so it never lies on a level.
-        const pitch=g.n>1?Math.abs(g.x(1)-g.x(0)):0
-        const from=[m.closed?.fresh?m.closed.from:-1,m.since??-1].filter(i=>i>=0&&i<g.n)
-        const edge=Math.min(g.now,...from.map(i=>g.x(i)-pitch))
-        const [w,h]=dims(node),on=!node.hidden&&chosen<0&&g.n>5
-        const found=on?clear({...g,now:edge},g.x(Math.floor(g.n*.2)),w,h,'above',12):null
-        // Wholly on the board, or not at all.
-        const spot=found&&(!g.board||found[1]>=g.board[1]+6&&found[1]+h<=g.board[3]-6)?found:null
-        put(node,spot?spot[0]:0,spot?spot[1]:0,Boolean(spot))
+        const [w,h]=dims(node)
+        // A turned board narrows that end on screen: the name may then run
+        // past the board's edge, never past the picture's.
+        const x=s?s.name[0]+8:0
+        put(node,x,s?s.name[1]-h/2:0,Boolean(s)&&(w<=s.end-x-4||x+w<=g.width-12))
       }
     }
     // The trade column over the hidden part.
@@ -188,8 +187,9 @@ export function tagLayer(targets){
       [targets.now,m.last.c,!m.rest,'left'],
       [targets.entry,entry,false,'left'],
       // The trade that closed this step, at its own levels, where its box ends.
-      [targets.wasTarget,m.rest&&!m.trial?m.closed?.target:NaN,true,'left'],
-      [targets.wasStop,m.rest&&!m.trial?m.closed?.stop:NaN,true,'left']
+      // A stop the exit gapped through stands at the exit, the price it names.
+      [targets.wasTarget,m.rest&&!m.trial?(m.closed?.state==='target'?m.closed.out:m.closed?.target):NaN,true,'left'],
+      [targets.wasStop,m.rest&&!m.trial?(m.closed?.state==='stop'?m.closed.out:m.closed?.stop):NaN,true,'left']
     ]
     // A tried or closed trade's levels lie on the board, not at the front of the
     // glass, so their tags take the height their rods have on screen.
@@ -241,7 +241,7 @@ export function tagLayer(targets){
   // The left margin holds the price ticks: as wide as the widest one measured.
   function gutter(small){
     let w=0
-    for(const node of targets.ticks)w=Math.max(w,size.get(node)?.[0]||0)
+    for(const node of [...targets.ticks,...targets.rticks||[]])w=Math.max(w,size.get(node)?.[0]||0)
     return w?Math.max(40,Math.ceil(w)+22):small?70:80
   }
   // The hidden part is at least as wide as its widest tag, so no tag hangs

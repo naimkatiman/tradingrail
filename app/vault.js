@@ -53,6 +53,7 @@ export function timeAxis(times){
     const picked=list.filter((i,j)=>(j+1)%stride===0||list.length<most).filter(i=>i>=near)
     const out=[0,...picked]
     const order=[out[0],...(out.length>1?[out.at(-1)]:[]),...out.slice(1,-1)]
+    // Every label names its month ("12 Jan"), so a date is read without looking back to the first.
     return order.map(i=>({i,text:periods[p].text(times[i])}))
   }
   const wide=labels(8),narrow=labels(4),major=new Set(wide.map(l=>l.i))
@@ -80,13 +81,14 @@ const chevron=d=>'<svg class="icon" aria-hidden="true" width="20" height="20" vi
 export function reading(mode,point,row){
   if(mode==='recovery'){
     const dd=settled(row.dd)
-    if(dd==null)return {figure:'–',unit:'below peak',rate:'',sign:0}
+    if(dd==null)return {figure:'–',unit:'below peak',rate:'',share:'',sign:0}
     const figure=dd?share(-dd):'0.0%'
-    return {figure,unit:printed(figure)?'below peak':'at peak',rate:'',sign:printed(figure)?-dd:0}
+    return {figure,unit:printed(figure)?'below peak':'at peak',rate:'',share:'',sign:printed(figure)?-dd:0}
   }
   const gap=point.equity-point.balance,figure=signed(gap),zero=!printed(figure)
+  const part=point.balance>0&&!zero?share(gap/point.balance):''
   return {figure,unit:zero?'equity = balance':gap<0?'below balance':'above balance',
-    rate:point.balance>0&&!zero?share(gap/point.balance)+' of balance':'',sign:zero?0:gap}
+    rate:part&&part+' of balance',share:part,sign:zero?0:gap}
 }
 
 // The cursor's own reading: its time and the value it reads, so a hover is read at the cursor.
@@ -106,15 +108,15 @@ export function vaultPanel(ctx,r) {
     <svg class="vault-ties" aria-hidden="true" width="100%" height="100%"></svg>
     <div class="vault-result" role="status" aria-live="polite" aria-atomic="true">
       <p class="vault-figure"><strong id="floating"></strong><b data-unit></b></p>
-      <p class="vault-line"><b data-rate></b><i data-state></i><span class="vault-when" data-when></span></p>
+      <p class="vault-line"><b data-rate></b><i data-state></i><span class="vault-when" data-when></span><em class="vault-note">Seen at snapshots only.</em></p>
     </div>
     <div class="vault-marks">
       <button type="button" class="vault-pin" data-mark="worst"></button>
       <button type="button" class="vault-pin vault-recover" data-mark="recover"></button>
       <button type="button" class="vault-pin vault-flow" data-mark="flow"></button>
     </div>
-    <span class="vault-pin vault-name vault-balance" data-tag="balance" aria-hidden="true">Balance</span>
-    <span class="vault-pin vault-name" data-tag="equity" aria-hidden="true">Equity</span>
+    <span class="vault-pin vault-name stage-quiet vault-balance" data-tag="balance" aria-hidden="true">Balance</span>
+    <span class="vault-pin vault-name stage-quiet" data-tag="equity" aria-hidden="true">Equity</span>
     <span class="vault-pin vault-cursor-tag" aria-hidden="true"></span>
     <div class="vault-bar">
       <div class="vault-switch" role="group" aria-label="Measure">${modes}</div>
@@ -129,7 +131,7 @@ export function vaultPanel(ctx,r) {
       <dl>${row('Time','time')+row('Balance','balance')+row('Equity','equity')+row('Equity minus balance','float')+row('Share of balance','share')+row('Below peak equity','dd')+row('Cash flow','flow')}</dl>
       <div class="vault-episode"></div>
       <details class="vault-how"><summary>${icon('info',16)}How to read</summary>
-        <p>The navy cord is the balance. The lower edge of the terracotta band is equity. The band between them is the open loss, balance minus equity: the wider it is, the deeper the clay is fired. Levels on the left are in account currency.</p>
+        <p>The navy cord is the balance. The lower edge of the terracotta band is equity. The band between them is the open loss, balance minus equity: the wider it is, the deeper the clay is fired and, turned in 3D, the taller it stands. Levels on the left are in account currency.</p>
         <p>The jade stretch on the equity edge is the chosen decline's climb back, from its low to the snapshot where equity is back at its earlier peak. Cash flows are excluded: a deposit lifts the balance cord and never counts as recovery. Drawdown shows the same decline as a fall below that peak.</p>
         <p>Drag sideways across the model, or use the arrow keys, to move through time. Gaps between snapshots are not drawn. Snapshots can miss losses between observations.</p>
       </details>
@@ -239,7 +241,8 @@ export function connectVault(ctx,r) {
       if(key===dated)return
       dated=key
       const c=cursorTag(mode,points[i],series[i])
-      chips.cursor.innerHTML='<span>'+c.when+'</span><b'+(c.sign<0?' class="down"':c.sign>0?' class="up"':'')+'>'+c.figure+'</b>'
+      const [date,hour]=c.when.split(' · ')
+      chips.cursor.innerHTML='<span>'+date+'</span><span class="vault-time">'+hour+'</span><b'+(c.sign<0?' class="down"':c.sign>0?' class="up"':'')+'>'+c.figure+'</b>'
     },
     quiet:on=>{hushed.scrub=on;speak()},
     clear:()=>scene.clear(),
@@ -250,7 +253,7 @@ export function connectVault(ctx,r) {
   }
   const scene=vaultScene(host,ctx.lite,targets,handlers)
   const episode=()=>selectedEpisode(r,ctx.episode)
-  const narrow=matchMedia('(max-width:360px)')
+  const narrow=matchMedia('(max-width:360px)'),phone=matchMedia('(max-width:699px)')
   const refit=()=>{frame(true);select(index)}
   // What the model shows: balance over equity, or the peak over the
   // drawdown, with the chosen decline's climb back drawn on the equity edge.
@@ -265,7 +268,8 @@ export function connectVault(ctx,r) {
     const floor=recovery?Math.min(low,0)-span*.16:low-span*.17
     // Headroom over the peak in Drawdown, so the deposit chip has a place on the peak line;
     // a narrow plot stacks its chips, so it gets more.
-    const roomy=narrow.matches?(recovery?2.6:1.8):1
+    // A phone's Drawdown gets more too: the cursor's date rides above the peak line, beside the deposit chip.
+    const roomy=narrow.matches?(recovery?2.6:1.8):recovery&&phone.matches?2.2:1
     const top=recovery?span*.15*roomy:high+span*.09*roomy
     const format=recovery?v=>Math.abs(v)<1e-12?'Peak':(v*100).toFixed(span<.05?1:0)+'%':v=>(span<10?fraction:whole).format(v)
     const e=episode().selected,worst=pick()
@@ -283,8 +287,9 @@ export function connectVault(ctx,r) {
     root.classList.toggle('vault-peak',recovery)
     for(const b of modes)b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
     shown={recovery,worst,e}
-    scene.set({n:points.length,hi,lo,values,floor,top,anchor:recovery?0:points[0].balance,format,ticks:axis.ticks,labels:axis.labels,
-      episode:e?{trough:e.trough,end:e.end,recovered:e.recovered}:null,worst,flow,named:nameAt(values,worst)},regrow)
+    // cash: the deposit's step, drawn in cash grey on both lines so it never reads as a gain.
+    scene.set({n:points.length,hi,lo,values,floor,top,anchor:recovery?0:points[0].balance,format,
+      ticks:axis.ticks,labels:axis.labels,episode:e?{trough:e.trough,end:e.end,recovered:e.recovered}:null,worst,flow,cash:recovery?null:flow,named:nameAt(values,worst)},regrow)
   }
   // The headline: the selected snapshot, or the hovered one while a pointer rests on the model.
   function headline(i,hovering){
@@ -295,7 +300,7 @@ export function connectVault(ctx,r) {
     result.classList.toggle('gain',s.sign>0)
     result.classList.toggle('vault-hovering',Boolean(hovering))
     write('unit',s.unit)
-    write('rate',s.rate)
+    write('rate',s.share)
     const flow=domain.flow
     write('state',moment(i,{worst:shown?.worst,e:shown?.e,flow,flowSign:flow==null?0:points[flow].flow,last,recovery:mode==='recovery'}))
     write('when',day(p.t)+' '+time(p.t))
@@ -309,8 +314,7 @@ export function connectVault(ctx,r) {
     earlier.disabled=index===0
     later.disabled=index===last
     goto.value=String(index+1)
-    write('count',tally(index,points.length))
-    summary.setAttribute('aria-label','Snapshot '+counter(index,points.length)+', details')
+    step(index)
     const rows=sheetRows(points[index],series[index])
     for(const key of ['time','balance','equity','float','share','dd','flow'])write(key,rows[key])
     const e=shown?.e
@@ -326,6 +330,13 @@ export function connectVault(ctx,r) {
     // While a preview leads the headline, a pressed mark steps back so it does not claim the number.
     root.classList.toggle('vault-preview',on)
     headline(on?i:index,on)
+    // The stepper reads the snapshot the headline reads, so the two never disagree.
+    step(on?i:index)
+  }
+  // The stepper's count and its spoken name, always for the same snapshot.
+  function step(i){
+    write('count',tally(i,points.length))
+    summary.setAttribute('aria-label','Snapshot '+counter(i,points.length)+', details')
   }
   // The decline chooser lives in the sheet and is rebuilt in place, so the stage never reloads.
   function list(){
@@ -414,8 +425,10 @@ export function connectVault(ctx,r) {
   addEventListener('touchcancel',rest,{passive:true})
   addEventListener('scroll',rest,{passive:true})
   narrow.addEventListener('change',refit)
+  phone.addEventListener('change',refit)
   close=()=>{
     narrow.removeEventListener('change',refit)
+    phone.removeEventListener('change',refit)
     document.removeEventListener('pointerdown',outside,true)
     for(const b of rows)b.removeEventListener('click',jump)
     removeEventListener('touchend',rest)

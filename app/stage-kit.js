@@ -1,7 +1,8 @@
 import { WebGLRenderer, PerspectiveCamera, OrthographicCamera, Scene, Color, Vector2, Vector3, Vector4, Raycaster, DirectionalLight, HemisphereLight, PMREMGenerator, Mesh, SphereGeometry, PlaneGeometry, MeshBasicMaterial, ShaderMaterial, BackSide, DoubleSide, VSMShadowMap, NeutralToneMapping, WebGLRenderTarget, HalfFloatType, EffectComposer, RenderPass, GTAOPass, BokehPass, BufferGeometry, Float32BufferAttribute, Fog } from '../lib/three.js'
 import { studioLight, studioKey } from './studio-light.js'
 import { restSample, reveal, pace, spread, footprint, keepInFrame, bearing, worldPerPixel, minHalf, tapped, approach } from '../lib/stage-math.js'
-import { clampView } from '../lib/gesture.js'
+import { clampView, opened } from '../lib/gesture.js'
+import { colour, backing } from '../lib/legible.js'
 import { scrubber } from './scrub.js'
 import { explorer } from './explore.js'
 import { axisLayer } from './stage-axes.js'
@@ -331,8 +332,12 @@ export function createStage(host,options={}){
   const pose={azimuth:0,elevation:.3,distance:0,shiftX:0,shiftY:0,target:new Vector3()}
   const turn={azimuth:0,elevation:0,va:0,ve:0,held:false,rest:0,drift:motion.matches?0:look.drift,age:0}
   // Explore mode's offsets from the home camera, and the home Reset glides to.
-  const view={azimuth:0,elevation:0,zoom:1},homeView={azimuth:0,elevation:0,zoom:1}
-  let exploring=false,busy=false,coarse=false,gliding=false
+  // homeView is the pose explore opens on (explore.pose), resting otherwise;
+  // fitView the offsets the home box is fitted at (the pose's angles at zoom
+  // 1, unless pose.fit is false).
+  const RESTING={azimuth:0,elevation:0,zoom:1}
+  const view={...RESTING},homeView={...RESTING},fitView={...RESTING}
+  let exploring=false,busy=false,coarse=false,gliding=false,posedFit=false
   // The shadow coverage is also where the subject is: floors read it from
   // scene.userData.cover to centre their pool of light.
   const coverage={x:0,y:0,z:0,radius:10}
@@ -409,8 +414,13 @@ export function createStage(host,options={}){
   // every resize land at once; later calls glide there (the camera follows).
   function rest(glide){
     if(!width||!height||!options.home)return
-    const home=options.home({width,height})
-    const inset={top:0,right:0,bottom:0,left:0,...home.inset}
+    // In explore the view also learns the room clear of Close and the bottom
+    // row; with explore.fill the kit fits the box into exactly that room.
+    const size={width,height}
+    const clear=exploring?explore?.room():null
+    if(clear)size.room=clear
+    const home=options.home(size)
+    const inset={top:0,right:0,bottom:0,left:0,...home.inset,...(clear&&options.explore?.fill?clear:null)}
     const [a,b]=home.box
     const keep={azimuth:pose.azimuth,elevation:pose.elevation,distance:pose.distance,x:pose.target.x,y:pose.target.y,z:pose.target.z,shiftX:pose.shiftX,shiftY:pose.shiftY}
     pose.azimuth=home.azimuth
@@ -423,7 +433,7 @@ export function createStage(host,options={}){
     const tan=Math.tan(camera.fov*Math.PI/360)
     const saved=[turn.azimuth,turn.elevation],explored={...view}
     turn.azimuth=turn.elevation=0
-    Object.assign(view,homeView)
+    Object.assign(view,fitView)
     let low=1,high=400,bounds
     const measure=distance=>{
       pose.distance=distance
@@ -450,7 +460,9 @@ export function createStage(host,options={}){
       shiftX:inset.left+roomW/2-(width/2+(bounds[0]+bounds[1])/2*scale),shiftY:inset.top+roomH/2-(height/2-(bounds[2]+bounds[3])/2*scale)}
     // Keep the key light's shadow of the home box inside the frame.
     // A shadow may run past the frame only where the subject itself does.
-    if(look.keepShadow){
+    // A fit at an opened pose keeps the key as it is: turning the camera
+    // must not move the light (or rebake a floor's shadow).
+    if(look.keepShadow&&!posedFit){
       camera.setViewOffset(width,height,-want.shiftX,-want.shiftY,width,height)
       let x0=-.985,x1=.985,y0=-.985,y1=.985
       for(let i=0;i<8;i++){
@@ -573,6 +585,36 @@ export function createStage(host,options={}){
     if(l<1e-4){dx=0;dy=1}else{dx/=l;dy/=l}
     return keyed.set(.5+.6*dx/aspect,.5+.6*dy,look.falloff,aspect)
   }
+  // Quiet labels (.stage-quiet, and the labels of a quiet axis) carry no pill.
+  // Once the picture is still, the pixels behind each one are read back from
+  // the frame just drawn, and a label whose text would read under 4.5:1
+  // against them gets data-backed, a tight backing (stage-kit.css). Nothing is
+  // read while anything moves; a view without quiet labels never reads.
+  let sample=new Uint8Array(4)
+  function legible(){
+    const scope=host.parentElement||host
+    const nodes=scope.querySelectorAll('.stage-quiet,.stage-axis-quiet>span')
+    if(!nodes.length)return
+    const gl=renderer.getContext(),box=canvas.getBoundingClientRect()
+    if(!box.width||!box.height)return
+    const sx=canvas.width/box.width,sy=canvas.height/box.height
+    for(const node of nodes){
+      const style=getComputedStyle(node),r=node.getBoundingClientRect()
+      if(style.visibility==='hidden'||style.display==='none'||!r.width||!r.height)continue
+      const x0=Math.max(0,Math.floor((r.left-box.left)*sx)),x1=Math.min(canvas.width,Math.ceil((r.right-box.left)*sx))
+      const y0=Math.max(0,Math.floor((r.top-box.top)*sy)),y1=Math.min(canvas.height,Math.ceil((r.bottom-box.top)*sy))
+      if(x1<=x0||y1<=y0)continue
+      const w=x1-x0,h=y1-y0
+      if(sample.length<w*h*4)sample=new Uint8Array(w*h*4)
+      const pixels=sample.subarray(0,w*h*4)
+      try{gl.readPixels(x0,canvas.height-y1,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels)}catch{continue}
+      // Every ink the label holds (a <b> value, a tone) must read, not only its own.
+      const inks=[style.color]
+      for(const inner of node.querySelectorAll('*'))inks.push(getComputedStyle(inner).color)
+      const need=inks.some(ink=>{const text=colour(ink);return Boolean(text)&&backing(text,pixels)})
+      if(need!==node.hasAttribute('data-backed'))node.toggleAttribute('data-backed',need)
+    }
+  }
   function rested(state){
     const next=lean?'lean':state
     if(canvas.dataset.rest!==next)canvas.dataset.rest=next
@@ -619,6 +661,7 @@ export function createStage(host,options={}){
     quad(g,null,1,{base:base.texture,previous:store.latest.texture,fade:reveal(samples),falloff:keySide(),rise:look.skyFall})
     placed()
     rested(samples>=look.samples?'still':'converging')
+    if(samples>=look.samples)legible()
   }
   // Orbit: velocity while held, glide on release, then a spring to rest. A
   // drift is one slow arrival move that ends in the home pose.
@@ -676,7 +719,27 @@ export function createStage(host,options={}){
       if(width){width=0;resize()}
       invalidate(false)
     },
-    open(on){exploring=on;if(width){width=0;resize()}invalidate(false)},
+    // Opening glides to the view's declared pose (a jump under reduced
+    // motion), fitted at that angle unless pose.fit is false; closing puts
+    // the resting camera back. Without a pose nothing changes.
+    open(on){
+      exploring=on
+      const declared=on?options.explore?.pose:null
+      const asked=typeof declared==='function'?declared({width:stage.width,height:stage.height,room:explore?.room()??null}):declared
+      Object.assign(homeView,opened(asked,viewLimits()))
+      posedFit=Boolean(asked)&&asked.fit!==false
+      Object.assign(fitView,posedFit?{azimuth:homeView.azimuth,elevation:homeView.elevation,zoom:1}:RESTING)
+      if(!on){gliding=false;Object.assign(view,RESTING)}
+      if(width){width=0;resize()}
+      if(on&&asked){
+        // The limits follow the resting elevation, which the open fit may change.
+        Object.assign(homeView,opened(asked,viewLimits()))
+        if(motion.matches){gliding=false;Object.assign(view,homeView);seat()}
+        else gliding=true
+        nudged=true
+      }
+      invalidate(false)
+    },
     get limits(){return viewLimits()}
   }
 
@@ -763,14 +826,16 @@ export function createStage(host,options={}){
           if(!lean&&heavy>5)degrade()
         }
       }else{streak=0;speed=0}
-      if(lean&&!moving){polished=true;last=0;return}
+      if(lean&&!moving){polished=true;last=0;legible();return}
       frame=requestAnimationFrame(tick)
       return
     }
     streak=0
     speed=0
     if(lean){
+      // Every arrival at rest rechecks the quiet labels: the picture behind them may have moved.
       if(!polished||shadowsDue){draw();polished=true}
+      legible()
       rested('lean')
       last=0
       return
@@ -906,7 +971,7 @@ export function createStage(host,options={}){
     host.classList.add('stage-host')
     if(options.explore!==false){
       const e=options.explore||{}
-      explore=explorer({host,frame:e.frame||host.parentElement,before:e.before,label:e.label,scrub:s,paused:scrubs,camera:steering})
+      explore=explorer({host,frame:e.frame||host.parentElement,before:e.before,label:e.label,text:e.text,dock:e.dock,lift:e.lift,scrub:s,paused:scrubs,camera:steering})
     }
   }else{
     host.addEventListener('pointerdown',down)

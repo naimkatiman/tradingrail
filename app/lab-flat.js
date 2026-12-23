@@ -6,10 +6,15 @@ import { markScrub, heldChip } from './lab-gesture.js'
 
 // The cost map without depth, for Lite, browsers without WebGL and after a
 // lost context: the same map seen from above, the same colours shaded as if
-// lit from the front left, the same contours, break-even line, marker,
-// labels and gestures. Spread cost runs left to right, delay bottom to top.
-// Both sides start saturated at zero, as on the model.
-const RIM=10
+// lit from the front left, the same break-even line, marker, labels and
+// gestures, and thin contour lines every data.step (named in the sheet) that
+// the model, which shows height as height, does not draw. Spread cost runs
+// left to right, delay bottom to top.
+// Both sides start saturated at zero, as on the model. The height the model
+// stands up is read in the strip under the map: every tested delay's result
+// across the costs, numbered in R, with the marked delay drawn bold through
+// exact readings, so the flat map loses no number the model shows.
+const RIM=10,GAP=14
 const ramp=[[0,[134,199,169]],[.6,[79,158,128]],[1,[35,97,76]]],sink=[[0,[230,152,122]],[.6,[204,114,83]],[1,[146,56,40]]]
 function tone(list,t){
   for(let k=1;k<list.length;k++)if(t<=list[k][0]){
@@ -47,6 +52,8 @@ export function flatBoard(host,targets,handlers){
   let held=false,frame=0,finger=null,recheck=0,seen=''
   const px=u=>area.left+u/(field.cols-1)*(area.right-area.left)
   const py=v=>area.bottom-v/(field.rows-1)*(area.bottom-area.top)
+  // The strip's R scale: zero and every round level inside the results.
+  const ry=r=>area.cut.bottom-6-(r-area.cut.lo)/(area.cut.hi-area.cut.lo)*(area.cut.bottom-area.cut.top-12)
   function room(width,height){
     const rect=host.getBoundingClientRect()
     const near=node=>{
@@ -59,7 +66,7 @@ export function flatBoard(host,targets,handlers){
     const top=result?result.y+result.h:80,below=bar?bar.y:height
     if(result&&bar&&bar.x+bar.w<width*.5&&width>height*1.5)return {top:104,bottom:48,left:Math.max(result.x+result.w,bar.x+bar.w)+28,right:96}
     // Room for the 0 tick under the left edge and the delay numbers beside the right one.
-    if(phone({width}))return {top:top+40,bottom:height-below+66,left:28,right:62}
+    if(phone({width}))return {top:top+50,bottom:height-below+66,left:28,right:62}
     return {top:top+64,bottom:height-below+74,left:Math.max(48,width*.05),right:Math.max(120,width*.09)}
   }
   function layout(){
@@ -68,13 +75,21 @@ export function flatBoard(host,targets,handlers){
     const inset=room(width,height),small=phone({width})
     const roomW=Math.max(0,width-inset.left-inset.right),roomH=Math.max(0,height-inset.top-inset.bottom)
     // The map keeps the model's proportions: deeper than wide on a phone, half as deep on a wide screen.
-    const ratio=small?1.15:.5
+    const ratio=small?.95:.42,strip=small?92:104,mapH=Math.max(0,roomH-strip-GAP-RIM*2)
     let w=roomW,h=w*ratio
-    if(h>roomH){h=roomH;w=h/ratio}
-    const left=inset.left+(roomW-w)/2,top=inset.top+(roomH-h)/2
-    area={left,top,right:left+Math.max(0,w),bottom:top+Math.max(0,h),width,height}
+    if(h>mapH){h=mapH;w=h/ratio}
+    const left=inset.left+(roomW-w)/2,top=inset.top+(roomH-h-strip-GAP-RIM*2)/2
+    const bottom=top+Math.max(0,h),[lo,hi]=reach()
+    area={left,top,right:left+Math.max(0,w),bottom,width,height,cut:{top:bottom+RIM+GAP,bottom:bottom+RIM+GAP+strip,lo,hi}}
     labels.reset()
     draw()
+  }
+  // The strip's R range: zero, every measured result and every exact reading
+  // of the marked delay, which between rows may lie past them all, padded.
+  function reach(){
+    const r=(view.cut||[]).map(p=>p.r).filter(n=>n!=null)
+    const lo=Math.min(0,field.low,...r),hi=Math.max(0,field.high,...r),pad=(hi-lo||1)*.06
+    return [lo-pad,hi+pad]
   }
   const path=list=>list.map(s=>'M'+px(s[0]).toFixed(1)+' '+py(s[1]).toFixed(1)+'L'+px(s[2]).toFixed(1)+' '+py(s[3]).toFixed(1)).join('')
   function draw(){
@@ -88,10 +103,83 @@ export function flatBoard(host,targets,handlers){
     out+='<path class="lab-contour" d="'+levels.map(level=>path(shore(field,6,level))).join('')+'"/>'
     const zero=path(shore(field,8,0))
     out+='<path class="lab-shore-case" d="'+zero+'"/><path class="lab-shore" d="'+zero+'"/>'
+    out+=strip()
     out+='<g class="lab-moving"></g>'
     svg.innerHTML=out
     frame=0
     moving()
+  }
+  // Every tested delay as a faint line of its measured results; zero and the
+  // round levels numbered on whichever end of the strip the lines leave clear.
+  function strip(){
+    const {left,right,cut}=area,{cols,rows,value,known}=field
+    let out='<rect class="lab-plinth" x="'+(left-RIM)+'" y="'+(cut.top-RIM+4)+'" width="'+(right-left+RIM*2)+'" height="'+(cut.bottom-cut.top+RIM*2-8)+'" rx="10"/>'
+    const lines=[]
+    for(let j=0;j<rows;j++){
+      let d='',pen='M'
+      for(let i=0;i<cols;i++){
+        if(!known[j*cols+i]){pen='M';continue}
+        d+=pen+px(i).toFixed(1)+' '+ry(value[j*cols+i]).toFixed(1);pen='L'
+      }
+      lines.push(d)
+    }
+    out+='<path class="lab-rows" d="'+lines.join('')+'"/>'
+    const shown=(data.levels||[]).filter(l=>l.value>=cut.lo&&l.value<=cut.hi)
+    for(const l of shown)if(l.value)out+='<path class="lab-level" d="M'+left.toFixed(1)+' '+ry(l.value).toFixed(1)+'H'+right.toFixed(1)+'"/>'
+    out+='<path class="lab-zero" d="M'+left.toFixed(1)+' '+ry(0).toFixed(1)+'H'+right.toFixed(1)+'"/>'
+    return out
+  }
+  // The levels the strip numbers: zero first, then the largest, as on the
+  // wall; two on a phone. Each sits beside its line where no drawn line, the
+  // marker or another number passes; one with no clear place is left out.
+  function numbers(){
+    const {left,right,cut}=area,small=phone({width:area.width}),{cols,rows,value,known}=field
+    const shown=(data.levels||[]).filter(l=>l.value>=cut.lo&&l.value<=cut.hi&&(l.value===0||ry(l.value)-ry(cut.hi)>8)&&ry(cut.lo)-ry(l.value)>14)
+    const order=[...shown].sort((a,b)=>(a.value!==0)-(b.value!==0)||Math.abs(b.value)-Math.abs(a.value)||b.value-a.value).slice(0,small?2:4)
+    const lines=[]
+    for(let j=0;j<rows;j++)lines.push(Array.from({length:cols},(_,i)=>known[j*cols+i]?[px(i),ry(value[j*cols+i])]:null))
+    lines.push((view.cut||[]).map(p=>p.r==null?null:[px(p.u),ry(p.r)]))
+    const x0=px(mark.u),taken=[]
+    const clear=(x,y,w,h)=>{
+      if(x0>x-4&&x0<x+w+4)return false
+      if(taken.some(t=>x<t.x+t.w+6&&t.x<x+w+6&&y<t.y+t.h+2&&t.y<y+h+2))return false
+      for(const line of lines)for(let k=1;k<line.length;k++){
+        const p=line[k-1],q=line[k]
+        if(!p||!q||q[0]<x-2||p[0]>x+w+2)continue
+        // The segment's y range across the box, padded by the stroke.
+        const ya=p[1]+(q[1]-p[1])*Math.max(0,Math.min(1,(x-2-p[0])/((q[0]-p[0])||1))),yb=p[1]+(q[1]-p[1])*Math.max(0,Math.min(1,(x+w+2-p[0])/((q[0]-p[0])||1)))
+        if(Math.max(ya,yb)>y-2&&Math.min(ya,yb)<y+h+2)return false
+      }
+      return true
+    }
+    let out=''
+    for(const l of order){
+      const y=ry(l.value),w=l.text.length*7.2+2,h=12
+      const spots=[[left+4,y-h-3],[right-4-w,y-h-3],[left+4,y+3],[right-4-w,y+3],[left+(right-left)*.3,y-h-3],[left+(right-left)*.55,y-h-3],[left+(right-left)*.3,y+3],[left+(right-left)*.55,y+3]]
+      const at=spots.find(([x,top])=>top>cut.top-RIM+6&&top+h<cut.bottom+RIM-6&&clear(x,top,w,h))
+      if(!at)continue
+      taken.push({x:at[0],y:at[1],w,h})
+      out+='<text class="lab-cut-num" x="'+at[0].toFixed(1)+'" y="'+(at[1]+h-1).toFixed(1)+'">'+l.text+'</text>'
+    }
+    return out
+  }
+  // The marked delay through exact readings: green above zero, terracotta below.
+  function bold(){
+    const c=view.cut||[],{cut}=area
+    if(!c.length)return ''
+    let d='',fill='',pen='M',run=[]
+    const close=()=>{if(run.length>1)fill+='M'+run[0][0].toFixed(1)+' '+ry(0).toFixed(1)+run.map(p=>'L'+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('')+'L'+run.at(-1)[0].toFixed(1)+' '+ry(0).toFixed(1)+'Z';run=[]}
+    for(const p of c){
+      if(p.r==null){pen='M';close();continue}
+      const q=[px(p.u),ry(p.r)]
+      d+=pen+q[0].toFixed(1)+' '+q[1].toFixed(1);pen='L';run.push(q)
+    }
+    close()
+    const z=ry(0).toFixed(1),w=(area.right-area.left+2*RIM).toFixed(1),x=(area.left-RIM).toFixed(1)
+    return '<clipPath id="lab-cut-up"><rect x="'+x+'" y="'+(cut.top-RIM)+'" width="'+w+'" height="'+(z-cut.top+RIM).toFixed(1)+'"/></clipPath>'
+      +'<clipPath id="lab-cut-down"><rect x="'+x+'" y="'+z+'" width="'+w+'" height="'+(cut.bottom-z+RIM).toFixed(1)+'"/></clipPath>'
+      +'<path class="lab-cut-gain" clip-path="url(#lab-cut-up)" d="'+fill+'"/><path class="lab-cut-loss" clip-path="url(#lab-cut-down)" d="'+fill+'"/>'
+      +'<path class="lab-cut" d="'+d+'"/>'
   }
   // The marker, the costs in use, the bead and the hover dot: redrawn on change.
   function moving(){
@@ -99,14 +187,17 @@ export function flatBoard(host,targets,handlers){
     const g=svg.querySelector('.lab-moving')
     if(!g)return
     const x=px(mark.u),y=py(mark.v),{left,top,right,bottom}=area
-    let out='<path class="lab-cross" d="M'+x.toFixed(1)+' '+(top-RIM+2)+'V'+(bottom+RIM-2)+'M'+(left-RIM+2)+' '+y.toFixed(1)+'H'+(right+RIM-2)+'"/>'
+    let out=bold()+numbers()
+    out+='<path class="lab-cross" d="M'+x.toFixed(1)+' '+(top-RIM+2)+'V'+(bottom+RIM-2)+'M'+(left-RIM+2)+' '+y.toFixed(1)+'H'+(right+RIM-2)+'"/>'
+    const r=(view.cut||[]).find(p=>Math.abs(p.u-mark.u)<.026&&p.r!=null)
+    if(r)out+='<circle class="lab-cut-dot" cx="'+x.toFixed(1)+'" cy="'+ry(r.r).toFixed(1)+'" r="4.5"/>'
     if(view.bead!=null)out+='<circle class="lab-bead" cx="'+px(view.bead).toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5.5"/>'
     if(view.ghost)out+='<circle class="lab-ghost" cx="'+px(view.ghost.u).toFixed(1)+'" cy="'+py(view.ghost.v).toFixed(1)+'" r="6.5"/>'
     if(view.hover)out+='<circle class="lab-dot" cx="'+px(view.hover.u).toFixed(1)+'" cy="'+py(view.hover.v).toFixed(1)+'" r="5"/>'
     out+='<circle class="lab-pin'+(held?' held':'')+'" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(held?11:9)+'"/>'
     g.innerHTML=out
     // The pin is kept clear of every label, as on the model.
-    const keep=[...avoid,{x:x-14,y:y-14,w:28,h:28,soft:true}]
+    const keep=[...avoid,{x:x-14,y:y-14,w:28,h:28,soft:true},...(view.ghost?[{x:px(view.ghost.u)-10,y:py(view.ghost.v)-10,w:20,h:20,soft:true}]:[]),{x:left-RIM,y:area.cut.top-RIM,w:right-left+RIM*2,h:area.cut.bottom-area.cut.top+RIM*2}]
     // The tags keep out of the kit's reading chip while it shows, and come back after.
     // A key moves the marker with no finger down: the kit floats the chip over the pin then.
     const from=finger||[x,y]
@@ -122,7 +213,7 @@ export function flatBoard(host,targets,handlers){
   const later=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;moving()})}
   function spot(u,v,where){
     if(!area||where==='level')return null
-    if(where==='front')return [px(u),area.bottom+RIM]
+    if(where==='front')return [px(u),area.cut.bottom+RIM-4]
     if(where==='foot')return [px(u),area.bottom]
     if(where==='back')return [px(u),area.top-RIM]
     if(where==='left')return [area.left-RIM,py(v)]
@@ -134,7 +225,10 @@ export function flatBoard(host,targets,handlers){
     if(strict||!box)box=host.getBoundingClientRect()
     const x=event.clientX-box.left,y=event.clientY-box.top
     if(held||event.type!=='pointermove')finger=[x,y]
-    const u=(x-area.left)/(area.right-area.left)*(field.cols-1),v=(area.bottom-y)/(area.bottom-area.top)*(field.rows-1)
+    const u=(x-area.left)/(area.right-area.left)*(field.cols-1)
+    // A finger on the strip reads along the marked delay's line: it moves the cost only.
+    const strip=y>=area.cut.top-RIM&&y<=area.cut.bottom+RIM
+    const v=strip?mark.v:(area.bottom-y)/(area.bottom-area.top)*(field.rows-1)
     if(!Number.isFinite(u)||!Number.isFinite(v))return null
     const pad=.45
     if(strict&&(u<-pad||u>field.cols-1+pad||v<-pad||v>field.rows-1+pad))return null
@@ -158,7 +252,13 @@ export function flatBoard(host,targets,handlers){
       layout()
     },
     mark(at){mark.u=at.u;mark.v=at.v;later()},
-    show(next){Object.assign(view,next);later()},
+    // A marked delay whose readings change the strip's range redraws the strip on the new scale.
+    show(next){
+      Object.assign(view,next)
+      const [lo,hi]=area&&next.cut?reach():[]
+      if(area&&next.cut&&(lo!==area.cut.lo||hi!==area.cut.hi))layout()
+      else later()
+    },
     grip(on){held=on;later()},
     sync(){scrub.sync()},
     destroy(){

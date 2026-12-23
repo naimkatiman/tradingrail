@@ -181,6 +181,41 @@ test('date ticks name the first and the last exit first, and never repeat a day'
   assert.equal(dateTicks(Float64Array.from([0,1,2]),2).length,1)
 })
 
+// Round 05 review: on the phone the held exit's '-1.08R stopped' pill sat on the curve over the very point it names.
+test('the held exit tag rises clear of the run under its whole width, never past the roof',async()=>{
+  const {liftOver}=await import('../app/signals-shape.js')
+  const spans=[]
+  // The run's highest point under the tag's span: 250 px (screen y grows downward).
+  const high=(a,b)=>{spans.push([a,b]);return 250}
+  // The tag's bottom (foot less its 10 px stem less the lift) stands 6 px over the run's highest point.
+  assert.equal(liftOver({side:'',lift:0,top:200,shift:0},[200,300],176,high),46)
+  assert.deepEqual(spans.at(-1),[112,288])
+  // Leaning left or right, the span is the card's own.
+  liftOver({side:'sp-left',lift:0,top:200,shift:0},[200,300],176,high)
+  assert.deepEqual(spans.at(-1),[48,224])
+  liftOver({side:'sp-right',lift:0,top:200,shift:6},[200,300],176,high)
+  assert.deepEqual(spans.at(-1),[182,358])
+  // Never above the roof: the foot may rise at most to place.top.
+  assert.equal(liftOver({side:'',lift:0,top:200,shift:0},[200,300],176,()=>150),100)
+  // A foot already held at the roof does not rise; a lift over the cost card is kept.
+  assert.equal(liftOver({side:'',lift:0,top:320,shift:0},[200,300],176,high),0)
+  assert.equal(liftOver({side:'',lift:120,top:100,shift:0},[200,300],176,high),120)
+  // Nothing under the tag reaches it: no lift.
+  assert.equal(liftOver({side:'',lift:0,top:200,shift:0},[200,300],176,()=>400),0)
+})
+
+// Round 05 review: on the phone '11–12' stood alone beside '20 bps' with no unit and no axis name.
+test('the opened 3D names every depth tick with its unit, the break-even band too, on any screen',async()=>{
+  const {depthTicks}=await import('../app/signals-shape.js')
+  assert.deepEqual(depthTicks(20,[11,12]).map(t=>t.text),['20 bps','11–12 bps','0 bps'])
+  assert.deepEqual(depthTicks(20,null).map(t=>t.text),['20 bps','0 bps'])
+  // Evidence (Round 05 repair): at 19.6 bps the chosen ridge hides the 20 bps ridge, yet '20 bps' stood at
+  // that hidden ridge's final height beside the 19.6 run. A name stands only at a ridge that is drawn.
+  const drawn=v=>v!==20
+  assert.deepEqual(depthTicks(20,[11,12],drawn).map(t=>t.text),['11–12 bps','0 bps'])
+  assert.deepEqual(depthTicks(20,[11,12],v=>v!==0).map(t=>t.text),['20 bps','11–12 bps'])
+})
+
 test('exit group buttons keep their rows when roomy and fan apart, never overlapping, when rows are short', () => {
   // World heights: the top row first, each row's top above its bottom.
   const rows=[{top:0,bottom:-1},{top:-1.2,bottom:-2},{top:-2.2,bottom:-3}]
@@ -210,6 +245,76 @@ test('a long run is drawn whole: the triangle list grows instead of dropping the
   assert.equal(where[7*9],7)
   assert.equal(where[29999*9],29999)
   assert.equal(s.geometry.getAttribute('color').array[29999*9],1)
+})
+
+// Evidence (Round 05 repair): the axes and the dates each asked for these boxes on every drawn frame, right
+// after the kit wrote the pinned nodes' transforms, so arrival, a scrub, an orbit and every converging sample
+// forced a synchronous layout twice a frame (2 x (1 + up to 6) reads). A node that only moved costs nothing.
+test('the boxes the 3D names keep clear of are read from layout only when a pinned control changes shape, not when it moves',async()=>{
+  const {pinBoxes}=await import('../app/signals-scene.js')
+  let reads=0
+  const read=box=>()=>{reads++;return box()}
+  const host={getBoundingClientRect:read(()=>({left:100,top:50,width:800,height:600}))}
+  // A pinned node: the kit translates it to a point; its box stands around that point as its CSS says.
+  const pin=(w,h,dx,dy)=>{
+    const node={hidden:false,isConnected:true,className:'sp-kind sp-pin',textContent:'Target +68.58R',dataset:{},
+      style:{visibility:'',transform:'translate(0px,0px)',cssText:'--dx: -120px;'}}
+    node.getBoundingClientRect=read(()=>{
+      const [,x,y]=/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(node.style.transform).map(Number)
+      const wide=w+(node.textContent.length>14?20:0)
+      return {left:100+x+dx,top:50+y+dy,width:wide,height:h,right:100+x+dx+wide,bottom:50+y+dy+h}
+    })
+    return node
+  }
+  const tag=pin(176,44,-88,-54),kind=pin(150,40,-75,8),gone={...pin(1,1,0,0),hidden:true}
+  const boxes=pinBoxes(host)
+  const first=boxes([null,tag,kind,gone])
+  assert.deepEqual(first,[null,{x:-92,y:-58,w:184,h:52},{x:-79,y:4,w:158,h:48},null])
+  // Frames that only move the nodes: the boxes follow and nothing is read from layout.
+  const before=reads
+  for(let f=1;f<=60;f++){
+    tag.style.transform='translate('+f*3+'px,'+(200-f)+'.5px)'
+    kind.style.transform='translate(400px,'+f+'px)'
+    const now=boxes([null,tag,kind,gone])
+    assert.deepEqual(now[1],{x:f*3-92,y:200-f+.5-58,w:184,h:52})
+    assert.deepEqual(now[2],{x:400-79,y:f+4,w:158,h:48})
+  }
+  assert.equal(reads,before,'a moving pin forced '+(reads-before)+' layout reads')
+  // A new shape (its text, a lean, a CSS offset) is measured once, then reused.
+  tag.textContent='Closed 26 Jan · −13.24R'
+  assert.equal(boxes([null,tag,kind,gone])[1].w,204)
+  const once=reads
+  boxes([null,tag,kind,gone])
+  assert.equal(reads,once)
+  kind.style.cssText='--dx: -90px; transform: translate(400px, 60px);'
+  boxes([null,tag,kind,gone])
+  assert.ok(reads>once,'a changed CSS offset is measured again')
+  // A node hidden by its own style is not avoided.
+  tag.style.visibility='hidden'
+  assert.equal(boxes([null,tag,kind,gone])[1],null)
+})
+
+// Evidence (Round 05 repair): the 3D button always said "All spreads", also on the drawdown chart (no sweep),
+// without a market (no curves) and on recorded quotes, where the ridges in depth are slippage. Opened, it
+// showed the same single run, or another cost than the one it named.
+test('the 3D button names the cost the opened ridges vary, and only promises depth when there is depth to show',async()=>{
+  const {exploreWords}=await import('../app/signals-shape.js')
+  const {depthRows,breakEven}=await import('../app/signals-even.js')
+  const {named}=await import('../app/explore.js')
+  const {defaults}=await import('../lib/proof.js')
+  const points=chartData(ctx,r).points,rows=depthRows(breakEven(data.market,data.signals,defaults))
+  assert.equal(rows.axis,'spread')
+  assert.deepEqual(exploreWords(signalModel(points,false,rows).depth),{label:'Explore every spread in 3D',text:'All spreads'})
+  assert.deepEqual(exploreWords({...rows,axis:'slip'}),{label:'Explore every slippage in 3D',text:'All slippage'})
+  // The drawdown chart and a run without a market have no ridges in depth.
+  assert.deepEqual(exploreWords(signalModel(points,true,rows).depth),{label:'Explore in 3D',text:'Explore'})
+  assert.deepEqual(exploreWords(signalModel(points,false,depthRows(breakEven(null,data.signals,defaults))).depth),{label:'Explore in 3D',text:'Explore'})
+  // The words land on the button the kit made: its name, its hint and its visible text.
+  const button={attrs:{},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},lastChild:{textContent:'All spreads'},title:''}
+  named(button,'Explore in 3D','Explore')
+  assert.equal(button.attrs['aria-label'],'Explore in 3D')
+  assert.equal(button.lastChild.textContent,'Explore')
+  assert.match(button.title,/^Explore in 3D: /)
 })
 
 test('the cost layer splits into spread and fee plus slippage that add up to the costs at every exit',async()=>{
@@ -331,7 +436,7 @@ test('the exit groups row check reads one query list made once, not a new one pe
 })
 
 test('holding the run rewrites every scoped word of the headline, and the whole-history comparison steps aside',async()=>{
-  const {followInto}=await import('../app/signals-stage.js')
+  const {followInto}=await import('../app/signals-hold.js')
   const {heldReading}=await import('../app/signals-shape.js')
   const fake=()=>{
     const nodes={},classes=new Set(['sp-result','gain'])
@@ -353,4 +458,108 @@ test('holding the run rewrites every scoped word of the headline, and the whole-
   // The comparison (netNote, the Down/Up chip) is whole history: hidden while the board follows a finger.
   const {readFileSync}=await import('node:fs')
   assert.match(readFileSync(new URL('../app/signals-stage.css',import.meta.url),'utf8'),/\.sp-following \.sp-compare \{ visibility:hidden \}/)
+})
+
+// Evidence (Round 05 review): while a run was held the exit-group buttons still showed whole-history totals.
+test('a held exit scopes each exit group to the exits so far, and they add up to the held figure',async()=>{
+  const {kindsAt,heldReading}=await import('../app/signals-shape.js')
+  const m=signalModel(chartData(ctx,r).points)
+  // At the last exit the groups are the whole history's.
+  assert.deepEqual(kindsAt(m,m.n).map(g=>[g.key,g.n]),m.kinds.map(g=>[g.key,g.n]))
+  for(const [a,b] of kindsAt(m,m.n).map((g,k)=>[g.net,m.kinds[k].net]))assert.ok(Math.abs(a-b)<1e-9)
+  for(const i of [0,1,43,90]){
+    const groups=kindsAt(m,i)
+    assert.deepEqual(groups.map(g=>g.key),m.kinds.map(g=>g.key),'same buttons, same order at exit '+i)
+    assert.equal(groups.reduce((s,g)=>s+g.n,0),i)
+    assert.ok(Math.abs(groups.reduce((s,g)=>s+g.net,0)-m.net[i])<1e-9,'exit '+i)
+    for(const g of groups){
+      let n=0,net=0
+      for(let k=0;k<i;k++)if(m.kind[k]===g.key){n++;net+=m.trade[k]}
+      assert.equal(g.n,n);assert.ok(Math.abs(g.net-net)<1e-12)
+    }
+  }
+  assert.deepEqual(heldReading(m,43,multiple,'126 trades').kinds,kindsAt(m,43))
+})
+
+// A fake board: the headline's scoped words and the exit-group buttons, as signals-view.js and signals-stage.js write them.
+function board(m){
+  const nodes={},classes=new Set()
+  for(const q of ['.sp-figure strong','.sp-scope','.sp-verdict','.sp-gross b','.sp-spread b','.sp-fee b'])nodes[q]={textContent:'rest '+q}
+  nodes['.sp-scope'].textContent='126 trades'
+  const result={nodes,className:'sp-result gain',classes:new Set(['sp-result','gain']),querySelector:q=>nodes[q]||null,
+    classList:{toggle(c,on){on?result.classes.add(c):result.classes.delete(c)}},
+    get innerHTML(){return JSON.stringify(Object.fromEntries(Object.entries(nodes).map(([k,v])=>[k,v.textContent])))},
+    set innerHTML(html){for(const [k,v] of Object.entries(JSON.parse(html)))nodes[k].textContent=v}}
+  const chips=m.kinds.map(g=>{
+    const b={textContent:multiple(g.net),dataset:{tone:g.net>0?'gain':'loss'}},attrs={'aria-label':'whole '+g.key}
+    return {dataset:{kind:g.key},b,querySelector:q=>q==='b'?b:null,getAttribute:k=>attrs[k],setAttribute:(k,v)=>{attrs[k]=v},attrs}
+  })
+  return {result,chips,classes,classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c)},
+    querySelector:q=>q==='.sp-result'?result:null,querySelectorAll:q=>q==='.sp-kind[data-kind]'?chips:[]}
+}
+
+// Evidence (Round 05 review): no test drove a press through to the held headline, and after release the
+// headline read the whole history while the flag still read the held exit.
+test('a press on the run, a slide and a release read the held exit into the headline and the groups, then the whole history comes back with the flag veiled',async()=>{
+  const {holding}=await import('../app/signals-hold.js')
+  const {scrubbing}=await import('../app/signals-flat.js')
+  const {heldReading,kindsAt}=await import('../app/signals-shape.js')
+  const m=signalModel(chartData(ctx,r).points),b=board(m)
+  let timer=null,veiled=0,current=m.n
+  const hold=holding({board:()=>b,model:()=>m,what:i=>'exit '+i,format:multiple,phone:()=>true,
+    later:(fn,ms)=>{timer={fn,ms};return 1},cancel:()=>{timer=null},released:()=>{veiled++}})
+  // Wired the way signals-stage.js wires its handlers to the scrub.
+  const scrub=scrubbing({current:()=>current,select(i){current=i;hold.move(i)},quiet:on=>hold.quiet(on,current),read:()=>null},()=>m.n,()=>{},()=>null)
+  const rest=JSON.parse(b.result.innerHTML),chipsAtRest=b.chips.map(c=>c.b.textContent)
+  const at=p=>exitAt(p,m.n)
+  scrub.start(.34)
+  const first=heldReading(m,at(.34),multiple,'126 trades')
+  assert.ok(b.classes.has('sp-following'))
+  assert.equal(b.result.nodes['.sp-figure strong'].textContent,first.figure)
+  assert.equal(b.result.nodes['.sp-scope'].textContent,at(.34)+' of 126 trades')
+  assert.deepEqual(b.chips.map(c=>c.b.textContent),kindsAt(m,at(.34)).map(g=>multiple(g.net)))
+  assert.match(b.chips[0].attrs['aria-label'],new RegExp('to exit '+at(.34)))
+  scrub.move(.7)
+  assert.equal(b.result.nodes['.sp-figure strong'].textContent,heldReading(m,at(.7),multiple,'').figure)
+  assert.deepEqual(b.chips.map(c=>c.b.textContent),kindsAt(m,at(.7)).map(g=>multiple(g.net)))
+  scrub.end(.7)
+  // Still held for a moment after the finger lifts, then everything is whole history again.
+  assert.equal(b.result.nodes['.sp-figure strong'].textContent,heldReading(m,at(.7),multiple,'').figure)
+  assert.ok(timer&&timer.ms>=1000)
+  timer.fn()
+  assert.deepEqual(JSON.parse(b.result.innerHTML),rest)
+  assert.deepEqual(b.chips.map(c=>c.b.textContent),chipsAtRest)
+  assert.equal(b.chips[0].attrs['aria-label'],'whole '+m.kinds[0].key)
+  assert.ok(!b.classes.has('sp-following'))
+  assert.equal(veiled,1,'the flag and hairline are veiled with the headline back on the whole history')
+  // A second press before the pause ends keeps holding: no restore in between.
+  scrub.start(.2);scrub.end(.2);scrub.start(.5)
+  assert.equal(timer,null)
+  assert.equal(b.result.nodes['.sp-figure strong'].textContent,heldReading(m,at(.5),multiple,'').figure)
+  // A wide screen does not follow: the reading stands on the hairline.
+  const wide=board(m),still=holding({board:()=>wide,model:()=>m,what:()=>'',format:multiple,phone:()=>false,later:()=>1,cancel:()=>{},released:()=>{}})
+  still.quiet(true,43);still.move(44)
+  assert.equal(wide.result.nodes['.sp-figure strong'].textContent,'rest .sp-figure strong')
+})
+
+// Evidence (Round 05 repair): on a phone, hold, lift, tap the flag within 2 s: the exit's dialog opened, the
+// pause ran out behind it and veiled the flag, so on close focus could not return to it (probe: the flag read
+// visibility hidden behind the dialog and focus landed on the stage).
+test('a pause that ends behind the exit dialog opened from the flag brings the headline back but leaves the flag standing',async()=>{
+  const {holding}=await import('../app/signals-hold.js')
+  const m=signalModel(chartData(ctx,r).points),b=board(m)
+  let dialog=null,timer=null,veiled=0
+  b.ownerDocument={querySelector:q=>q==='dialog[open]'?dialog:null}
+  const hold=holding({board:()=>b,model:()=>m,what:i=>'exit '+i,format:multiple,phone:()=>true,
+    later:(fn,ms)=>{timer={fn,ms};return 1},cancel:()=>{timer=null},released:()=>{veiled++}})
+  const rest=JSON.parse(b.result.innerHTML)
+  hold.quiet(true,40);hold.quiet(false,40)
+  dialog={open:true}
+  timer.fn()
+  assert.deepEqual(JSON.parse(b.result.innerHTML),rest,'the headline reads the whole history again')
+  assert.equal(veiled,0,'the flag the dialog returns focus to is not veiled')
+  // Without a dialog the pause veils the flag as before.
+  dialog=null
+  hold.quiet(true,40);hold.quiet(false,40);timer.fn()
+  assert.equal(veiled,1)
 })

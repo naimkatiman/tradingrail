@@ -1,12 +1,12 @@
 import { landscape } from '../lib/landscape.js'
 import { terrainScene } from './terrain.js'
 import { relief, shore, exitOf, bandStep, delayUnit } from './lab-relief.js'
-import { reader, verdict, costText, delayText, quantize, rounded, toneOf } from './lab-reading.js'
-import { levelsOf } from './lab-labels.js'
+import { reader, verdict, costText, delayText, quantize, rounded, toneOf, cutLine, against, spokenWhatIf } from './lab-reading.js'
+import { wallLevels } from './lab-labels.js'
 import { KEY_STEP } from './lab-gesture.js'
 import { readout } from './readout.js'
 import { strategyControls } from './proof-view.js'
-import { multiple, amount, escape, icon, date } from './ui.js'
+import { multiple, escape, icon, date } from './ui.js'
 
 // The cost map: how much spread (or slippage) and entry delay the strategy
 // absorbs before it stops making money. Every point of the map replays all
@@ -49,6 +49,8 @@ export function mountLandscape(ctx,r,apply){
   const cols=grid.columns.length,rows=grid.rows.length
   const colStep=grid.columns[1]-grid.columns[0],rowStep=grid.rows[1]-grid.rows[0],most=grid.columns.at(-1)
   const field=relief(grid.cells,cols,rows)
+  // The flat map's contour step, named in the sheet.
+  const step=bandStep(Math.max(0,field.high)-Math.min(0,field.low))
   const zero=shore(field,8,0)
   const known=field.value.filter((_,k)=>field.known[k])
   const exit=exitOf(field,zero)
@@ -70,7 +72,7 @@ export function mountLandscape(ctx,r,apply){
         <p class="lab-spoken" id="lab-spoken"></p>
         <p class="lab-note" id="lab-note" hidden></p>
       </div>
-      <div class="lab-what" id="lab-what"><span class="lab-if">what if</span><b id="lab-diff" class="tone" aria-hidden="true"></b><span class="lab-vs" aria-hidden="true">vs <b id="lab-base"></b> in use</span><button class="lab-apply" id="lab-apply" type="button"><span>Use</span>${icon('arrow',17)}</button></div>
+      <div class="lab-what" id="lab-what"><span class="lab-if">what if</span><b id="lab-diff" class="tone" aria-hidden="true"></b><span class="lab-vs" aria-hidden="true"><i id="lab-way">vs</i> <b id="lab-base"></b> in use</span><button class="lab-apply" id="lab-apply" type="button"><span>Use</span>${icon('arrow',17)}</button></div>
     </div>
     <div class="lab-scene" id="lab-probe" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"><svg class="lab-board" width="100%" height="100%" aria-hidden="true"></svg></div>
     <div class="lab-bar">
@@ -97,8 +99,7 @@ export function mountLandscape(ctx,r,apply){
       </div>
       <p class="lab-facts">${r.inputs.length} signals, ${r.rows.length} candidates on ${feed}<span>${date(bars[0].t)} to ${date(bars.at(-1).t)} · UTC</span></p>
       <details><summary>How this map works</summary>
-        <p>Each point replays every signal at one ${noun} and one entry delay. Height and colour are the average result per signal in R, where 1R is the planned risk of one trade. Green ground made money, terracotta ground lost it, and the white line between them is break-even. The front wall is the cut at no delay, numbered in R. The thin lines are steps of ${multiple(bandStep(Math.max(0,field.high)-Math.min(0,field.low)),false)}.</p>
-        <p>The marker is the costs being tested. Its result is an exact replay, not a blend of the points around it. Each limit in the sentence is measured along one axis through the marker, with the other cost held. Use copies its ${noun} and delay into the results below. Fills are modeled from quotes; broker fills are unverified. Tuning costs or rules after seeing a result makes it exploratory.</p>
+        ${mapHelp(noun,step)}
       </details>
     </div>
   </section>`
@@ -107,7 +108,8 @@ export function mountLandscape(ctx,r,apply){
   const commit=q('#lab-apply'),down=q('#lab-wait-down'),up=q('#lab-wait-up'),less=q('#lab-cost-down'),more=q('#lab-cost-up'),rules=q('#lab-rules'),live=q('.lab-read')
   const u=cost=>Math.min(cols-1,Math.max(0,cost/colStep)),v=delay=>Math.min(rows-1,Math.max(0,delay/rowStep))
   const row=()=>{const k=grid.rows.indexOf(mark.delay);return k>=0?k:Math.round(v(mark.delay))}
-  const levels=levelsOf(field.low,field.high,multiple)
+  // The levels engraved on the walls, down to the round level the block stands on.
+  const levels=wallLevels(field.low,field.high,multiple)
   let scrubbing=false,hover=null,scene=null,limit=null
   const name=axis==='spread'?'spread':'slippage'
   const names=[name+' (bps)','delay ('+wait+')'],short=[name,'delay']
@@ -135,11 +137,13 @@ export function mountLandscape(ctx,r,apply){
     // room when empty, so the map below is fitted once and nothing moves.
     const what=q('#lab-what'),diff=q('#lab-diff'),on=!(s.here||s.base==null)
     what.classList.toggle('on',on)
-    const sign=s.diff==null?'flat':s.diff>0?'gain':s.diff<0?'loss':'flat'
-    diff.textContent=s.diff==null?'':s.diff===0?amount(0)+'R':multiple(s.diff)
+    // The change as a size and a direction ('0.48R below +0.36R in use'), never a signed second result.
+    const sign=s.diff==null?'flat':s.diff>0?'gain':s.diff<0?'loss':'flat',way=against(s.diff)
+    diff.textContent=way?way.amount:''
     diff.dataset.tone=sign
+    q('#lab-way').textContent=way?way.word:'vs'
     q('#lab-base').textContent=s.base==null?'':multiple(rounded(s.base))
-    q('#lab-spoken').textContent=on&&s.diff!=null?'What if: '+(s.diff===0?'the same as':multiple(s.diff)+' against')+' '+multiple(rounded(s.base))+' in use.':''
+    q('#lab-spoken').textContent=on?spokenWhatIf(s.diff,s.base):''
     const note=q('#lab-note'),few=s.n>0&&s.n<30
     note.hidden=!few
     note.textContent=few?'Small sample: '+s.n+' scored signals':''
@@ -157,9 +161,11 @@ export function mountLandscape(ctx,r,apply){
     const c=s.spans.cost,d=s.spans.delay
     const spans={cost:c&&{a:u(c.from),b:u(c.to),text:c.text,tone:c.tone},delay:d&&{a:v(d.from),b:v(d.to),text:d.text,tone:d.tone}}
     scene?.mark({u:u(mark.cost),v:v(mark.delay)})
-    scene?.show({bead,spans,ghost:s.here?null:{u:u(use.cost),v:v(use.delay)},text:words()})
+    scene?.show({bead,spans,cut:cutOf(),ghost:s.here?null:{u:u(use.cost),v:v(use.delay)},text:words()})
     if(full&&!scrubbing)scene?.sync?.()
   }
+  // The marked delay across the costs, for the flat map's strip.
+  const cutOf=()=>cutLine(read,grid.columns,mark,limit).map(p=>({u:u(p.cost),r:p.avg}))
   // The marked delay's measured row, or null between rows with its exact value for its own tick.
   function words(){
     const k=grid.rows.indexOf(mark.delay)
@@ -204,7 +210,7 @@ export function mountLandscape(ctx,r,apply){
   // under the words it will show, whichever way the view was opened.
   refresh(false)
   scene=terrainScene(host,ctx.lite,{result,bar:q('.lab-bar')},handlers)
-  scene.set({field,levels,step:bandStep(Math.max(0,field.high)-Math.min(0,field.low))})
+  scene.set({field,levels,step})
   refresh(true)
 
   // Delay steps through the measured rows; the marker keeps its cost. A step
@@ -277,6 +283,13 @@ function reach(target){
   if(!node)return
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
   node.scrollIntoView({block:target==='.lab-below'?'start':'center',behavior:calm?'auto':'smooth'})
+}
+
+// The sheet's 'How this map works': what every mark on either map means.
+// step is the flat map's contour step in R.
+export function mapHelp(noun,step){
+  return `<p>Each point replays every signal at one ${noun} and one entry delay. Height and colour are the average result per signal in R, where 1R is the planned risk of one trade. Green ground made money, terracotta ground lost it, and the white line between them is break-even. In 3D the front wall is the cut at no delay, numbered in R, and each dark line across the ground is one tested delay. The flat map draws the same heights in the strip under it: every tested delay across the costs, numbered in R, with the marked delay bold. Its thin lines on the ground join equal results, ${multiple(step,false)} apart.</p>
+        <p>The marker is the costs being tested. Its result is an exact replay, not a blend of the points around it. Each limit in the sentence is measured along one axis through the marker, with the other cost held. Use copies its ${noun} and delay into the results below. Fills are modeled from quotes; broker fills are unverified. Tuning costs or rules after seeing a result makes it exploratory.</p>`
 }
 
 export function landscapeSlot(){

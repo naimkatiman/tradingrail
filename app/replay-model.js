@@ -1,7 +1,7 @@
 import { chartData } from './charts.js'
 import { halfSpread, result, settings, verifySignals } from '../lib/proof.js'
 import { begin, advance } from '../lib/practice.js'
-import { time, day } from './ui.js'
+import { time, day, multiple } from './ui.js'
 
 export const STOP={min:5,max:150,step:1},REWARD={min:.5,max:5,step:.1}
 // Candles on the desk unless the reader chooses a window. A phone shows
@@ -146,6 +146,50 @@ export function trial(ctx,r,model,i){
   return {...base,entry:row.entry,exit:row.exit,net:row.net,to:to<0?model.points.length-1:to,open:false}
 }
 
+// The strip under the chart: for every revealed close but the newest, what
+// the desk's plan would have scored had it been placed there, in R after
+// costs (trial() above, lib/proof.js's own scoring over revealed candles).
+// The newest close is the live order, so its row is null; a plan that never
+// filled has net null.
+export function outcomes(ctx,r,model){
+  return model.points.map((p,i)=>{
+    const t=trial(ctx,r,model,i)
+    return t?{i,net:t.entry==null?null:t.net,state:t.state,open:t.open,to:t.to}:null
+  })
+}
+// The strip's scale in R: one loss of the planned risk under zero, the
+// planned target over it, widened only to hold every row.
+export function resultAxis(reward,rows){
+  let lo=-1.25,hi=reward+.25
+  for(const row of rows)if(Number.isFinite(row?.net)){lo=Math.min(lo,row.net-.1);hi=Math.max(hi,row.net+.1)}
+  return {lo,hi,ticks:[{r:-1},{r:0},{r:reward}]}
+}
+// Distance down a strip of height H for a result of v R: hi at 0, lo at H,
+// so a gain rises over the zero line and a loss hangs under it.
+export const stripAt=(axis,v,H)=>(axis.hi-v)/(axis.hi-axis.lo)*H
+// Each scored close is a bar from the zero line to its result, under its own
+// candle. a and b are screen y.
+export function stripBars(rows,axis,top,height){
+  const y=v=>top+stripAt(axis,v,height),zero=y(0)
+  return rows.filter(row=>Number.isFinite(row?.net)).map(row=>({i:row.i,a:zero,b:y(row.net),tone:row.net<0?'loss':'gain'}))
+}
+// The strip in words, for a screen reader, counted from the same rows.
+// Empty when nothing is scored. Each close is counted once: a row still open
+// (marked at the newest close) is only "still open", and best and worst are
+// finished results.
+export function floorSummary(rows,title){
+  const scored=rows.filter(row=>Number.isFinite(row?.net))
+  if(!scored.length)return ''
+  const ended=scored.filter(row=>!row.open),open=scored.length-ended.length
+  const count=test=>ended.filter(test).length,nets=ended.map(row=>row.net),even=count(row=>row.net===0)
+  const parts=[...ended.length?[count(row=>row.net>0)+' ahead',count(row=>row.net<0)+' behind']:[],...even?[even+' even']:[],...open?[open+' still open']:[]]
+  return title+', at '+scored.length+' revealed close'+(scored.length===1?'':'s')+': '+parts.join(', ')+
+    (ended.length?', after costs. Best '+multiple(Math.max(...nets))+', worst '+multiple(Math.min(...nets))+'.':'.')
+}
+// The ticks named in words: the stop's -1R and the target. Zero is the
+// strip's dark line between them.
+export const stripNames=axis=>axis.ticks.filter(t=>t.r!==0)
+
 // Everything the desk draws, from revealed observations only.
 export function deskModel(ctx,r,narrow=false) {
   const {market}=ctx.data,data=chartData(ctx,r)
@@ -175,7 +219,12 @@ export function deskModel(ctx,r,narrow=false) {
     // A fill already off the desk starts the zones at its left edge.
     const at=points.findIndex(p=>p.t===row.entryAt),from=at>=0?at:row.entryAt<points[0].t?0:-1
     const to=row.state==='time'?candleAt(points,row.at-1):points.findIndex(p=>p.t===seen)
-    if(from>=0&&to>=from)closed={dir:row.dir,planned:row.planned,entry:row.entry,exit:row.exit,stop:row.stop,target:row.target,state:row.state,net:row.net,from,to,cut:at<0,fresh:row.observedCount===r.cursor}
+    // A stop the exit open gapped through: the trade left at a worse price
+    // than the level, and its tag names that price (out) rather than the
+    // stop's. A target filled past its level keeps the level's name.
+    const level=row.state==='stop'||row.state==='target'?row[row.state]:null
+    const gapped=row.state==='stop'&&row.dir*(row.exit-level)<-1e-9
+    if(from>=0&&to>=from)closed={dir:row.dir,planned:row.planned,entry:row.entry,exit:row.exit,stop:row.stop,target:row.target,state:row.state,net:row.net,from,to,cut:at<0,fresh:row.observedCount===r.cursor,gapped,out:level==null?null:gapped?row.exit:level}
   }
   let low=Infinity,high=-Infinity
   for(const p of points){low=Math.min(low,p.l);high=Math.max(high,p.h)}
@@ -190,7 +239,7 @@ export function deskModel(ctx,r,narrow=false) {
   // shows that trade with its own stop and target, and the next order rests
   // until the next step or until its settings are touched on this one.
   const rest=Boolean(closed?.fresh)&&!position&&Boolean(plan)&&ctx.practicePlan!==ctx.practice
-  const range=rest?scale(low,high,[closed.stop,closed.target,closed.entry]):
+  const range=rest?scale(low,high,[closed.stop,closed.target,closed.entry,closed.out]):
     scale(low,high,[plan?.stop,plan?.target,entry],closed?.fresh?[closed.stop,closed.target]:[])
   // Axis ticks are round numbers: they carry only the decimals that tell
   // them apart, so the gutter stays narrow. Prices keep the full format.

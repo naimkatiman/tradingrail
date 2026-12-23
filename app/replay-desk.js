@@ -1,5 +1,5 @@
 import { replay, ending } from './desk.js'
-import { deskModel, fromStop, fromTarget, levelLines, levelR, trial, STOP, REWARD } from './replay-model.js'
+import { deskModel, fromStop, fromTarget, levelLines, levelR, trial, outcomes, resultAxis, stripNames, floorSummary, STOP, REWARD } from './replay-model.js'
 import { candleScene } from './candle-scene.js'
 import { readout } from './readout.js'
 import { states } from './proof-view.js'
@@ -33,10 +33,11 @@ export const outcome=t=>t.entry==null?states[t.state]:t.open?'Still open '+multi
 export function mountDesk(el,ctx,first){
   const board=el.querySelector('.rp-stage')
   const q=s=>board.querySelector(s)
-  const host=q('.rp-scene'),say=q('.rp-say')
+  const host=q('.rp-scene'),say=q('.rp-say'),summed=q('.rp-floor-sum')
   const targets={
     ticks:Array.from(board.querySelectorAll('.rp-tick')),times:Array.from(board.querySelectorAll('.rp-time')),
-    tag:q('.rp-tag'),now:q('.rp-now'),entry:q('.rp-entry'),exit:q('.rp-exit'),wasTarget:q('.rp-was-target'),wasStop:q('.rp-was-stop'),tryTarget:q('.rp-try-target'),tryStop:q('.rp-try-stop'),hidden:q('.rp-hidden'),hint:q('.rp-hint'),
+    rticks:Array.from(board.querySelectorAll('.rp-rtick')),rtitle:q('.rp-rtitle'),
+    now:q('.rp-now'),entry:q('.rp-entry'),exit:q('.rp-exit'),wasTarget:q('.rp-was-target'),wasStop:q('.rp-was-stop'),tryTarget:q('.rp-try-target'),tryStop:q('.rp-try-stop'),hidden:q('.rp-hidden'),
     stop:q('.rp-stop'),target:q('.rp-target'),result:q('.rp-result'),bar:q('.rp-bar'),corner:q('.rp-corner'),ring:q('.rp-ring'),host
   }
   // An upright phone draws fewest and widest candles; a phone on its side,
@@ -73,20 +74,33 @@ export function mountDesk(el,ctx,first){
   }
   const scene=candleScene(host,ctx.lite,targets,handlers)
 
-  // The tag over the inspected candle (hover first, else the selection): the
-  // plan tried from its close and how it ended, from revealed candles only.
+  // The inspected candle (hover first, else the selection) takes the
+  // headline's place: the plan tried from its close and how it ended, from
+  // revealed candles only, or the newest candle itself. It never lies over
+  // the candles and never under the finger.
+  const reading=q(".rp-reading"),[big,small,said]=[reading.querySelector("strong"),reading.querySelector(".rp-side-tag"),reading.querySelector(".rp-line")]
   function tag(){
     const i=hovered>=0?hovered:current(),p=model?.points[i]
-    const node=targets.tag
-    // The hint that the past answers what-ifs goes once a candle has been tried.
-    if(p&&targets.hint&&!targets.hint.hidden){targets.hint.hidden=true;scene.measure()}
     const t=p?trial(ctx,r,model,i):null
     const live=Boolean(t)&&(quiet||hovered>=0)
     if(live!==trying||t!==tried&&JSON.stringify(t)!==JSON.stringify(tried)){tried=t;trying=live;tryLevels(t);scene.trial(t,live);scene.measure();board.toggleAttribute('data-trial',Boolean(t))}
-    if(!p){if(node.dataset.on){delete node.dataset.on;node.textContent=''}return}
-    const text=t?'<span>'+(t.dir===1?'If bought at ':'If sold at ')+clock(p.t)+'</span><b class="tone" data-tone="'+polar(t.net??0)+'">'+escape(outcome(t))+'</b>':
-      '<span>'+clock(p.t)+' · now</span><b class="tone" data-tone="'+polar(p.c-p.o)+'">'+model.show(p.c)+'</b>'
-    if(node.innerHTML!==text){node.innerHTML=text;node.dataset.on='1';scene.measure()}
+    board.toggleAttribute('data-reading',Boolean(p))
+    if(!p)return
+    // The hint under the headline goes once a candle has been tried.
+    if(!ctx.replayTried){ctx.replayTried=true;q('.rp-hint')?.remove()}
+    const scored=Boolean(t)&&t.entry!=null
+    const text=[
+      t?(scored?multiple(t.net):states[t.state]):model.show(p.c),
+      t?(t.dir===1?'If bought ':'If sold ')+clock(p.t):clock(p.t)+' close',
+      t?(scored?(t.open?'Still open':ending(t))+', after costs · filled <b>'+model.show(t.entry)+'</b>':'The order did not fill'):
+        'O <b>'+model.show(p.o)+'</b> · H <b>'+model.show(p.h)+'</b> · L <b>'+model.show(p.l)+'</b>'
+    ]
+    const tone=t?(scored?polar(t.net):'flat'):''
+    if(big.textContent!==text[0])big.textContent=text[0]
+    if(big.className!==(t?'tone':'rp-price'))big.className=t?'tone':'rp-price'
+    if((big.dataset.tone||'')!==tone){if(tone)big.dataset.tone=tone;else delete big.dataset.tone}
+    if(small.textContent!==text[1])small.textContent=text[1]
+    if(said.innerHTML!==text[2])said.innerHTML=text[2]
   }
   // The tried plan's own stop and target, named on the rail at their levels
   // while it is on the board; its R is measured from its fill in the unit
@@ -140,11 +154,21 @@ export function mountDesk(el,ctx,first){
     targets.exit.innerHTML=closed&&!named?'<b class="tone" data-tone="'+polar(closed.net??0)+'">'+ending(closed)+'</b>':''
     targets.ticks.forEach((node,k)=>{node.textContent=model.ticks[k]?.label??''})
     targets.times.forEach((node,k)=>{node.textContent=model.times[k]?.label??''})
+    // The strip's scale: the stop's -1R and the target, in the headline's unit.
+    const names=stripNames(model.depth)
+    targets.rticks.forEach((node,k)=>{const t=names[k];node.textContent=t?multiple(t.r):'';node.dataset.r=t?polar(t.r):''})
+    targets.rtitle.textContent=model.floorTitle
   }
   function draw(live=false){
     model=deskModel(ctx,r,narrow.matches)
     if(hold)Object.assign(model,hold)
     model.live=live
+    // The strip under the chart: the plan's result from every revealed close.
+    model.floor=outcomes(ctx,r,model)
+    model.depth=resultAxis(ctx.practiceReward,model.floor)
+    model.floorTitle=model.plan?.dir===-1?'If sold here':'If bought here'
+    const sum=floorSummary(model.floor,model.floorTitle)
+    if(summed.textContent!==sum)summed.textContent=sum
     label()
     const at=current()
     if(at<0)pinned=null
@@ -301,6 +325,9 @@ export function mountDesk(el,ctx,first){
       r=next
       // A reading from before the step no longer describes the desk.
       if(!chip.held)chip.hide()
+      // The step lets go of the inspected candle, unless a finger or a key
+      // burst still holds it, so the headline shows the desk again.
+      if(!quiet){pinned=null;hovered=-1;board.removeAttribute('data-hover')}
       sync(board,replay(ctx,r,narrow.matches))
       draw()
       const row=r.history.at(-1)

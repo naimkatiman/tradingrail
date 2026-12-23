@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs'
 import { extremes, settled, reading, timeAxis, nameAt, detent, moment, recoverChip, sheetRows, counter, tally, cursorTag } from '../app/vault.js'
 import { risk } from '../app/portfolio-view.js'
 import { analyze } from '../lib/workspace.js'
-import { bandRuns, edgeRuns, anchored, tagItems, scrubbing } from '../app/risk-flat.js'
+import { bandRuns, edgeRuns, anchored, tagItems, scrubbing, firedQuads, cashCords } from '../app/risk-flat.js'
 import { levels } from '../lib/levels.js'
 import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
 import { tagLayer } from '../app/risk-labels.js'
-import { relief, profile } from '../app/risk-relief.js'
+import { inlay, firing } from '../app/risk-inlay.js'
 import { copyRisk } from '../lib/portfolio.js'
 import { recoveryEpisodes } from '../lib/recovery.js'
 import { example } from '../lib/examples.js'
@@ -54,8 +54,12 @@ test('the open loss carries one sign and one named percentage everywhere',()=>{
  assert.equal(s.unit,'below balance')
  assert.equal(s.rate,'-18.6% of balance')
  assert.equal(s.rate.slice(0,5),'-'+(r.floatRate*100).toFixed(1))
+ // The headline prints the share bare under "below balance", so "of balance" is not said twice.
+ assert.equal(s.share,'-18.6%')
  const even=reading('balance',{balance:100,equity:100},r.series[0])
  assert.equal(even.rate,'')
+ assert.equal(even.share,'')
+ assert.equal(reading('recovery',points[worst],r.series[worst]).share,'')
  assert.equal(even.unit,'equity = balance')
 })
 
@@ -70,6 +74,8 @@ test('the time axis labels whole periods from the first snapshot, notches stay u
    const at=list.map(l=>l.i).sort((a,b)=>a-b)
    assert.equal(new Set(at).size,at.length)
  }
+ // Every day label carries its month ("12 Jan", never a bare "12"), so a date is read without the first label.
+ for(const list of [axis.labels.narrow,axis.labels.wide])for(const l of list)assert.match(l.text,/^\d\d [A-Z][a-z]{2}$/,l.text)
  // A year of daily snapshots steps up to months.
  const year=Array.from({length:365},(_,i)=>Date.UTC(2025,0,1)+i*86400000)
  const long=timeAxis(year)
@@ -122,7 +128,12 @@ test('chips claim space in a fixed order: the cursor date first, the equity name
  assert.deepEqual(items.map(x=>x.node),['c','w','r','f','b','e'])
  assert.equal(items[0].at,null)
  assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[1].at,[6,9])
- assert.equal(items[3].at,null)
+ assert.deepEqual(items[3].ats,[])
+ // The climb offers three places along its middle, so a narrow plot still finds one.
+ assert.equal(items[2].ats.length,3)
+ // A cash flow is named at the top of its step, else on equity at the same snapshot: never on the snapshot before it.
+ assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[4].ats,[[4,1],[4,0]])
+ assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:0,named:2,n:9},spot,6)[4].ats,[[0,1],[0,0]])
  assert.deepEqual(items[5].sides[0],'left')
  // The balance name tries places along the balance cord, early in the file first.
  assert.deepEqual(items[4].ats,[[0,1],[1,1],[2,1],[2,1],[5,1],[6,1]])
@@ -182,7 +193,8 @@ test('a chip never covers the drawn data or leaves the panel: it moves out along
  const hit=(a,b)=>a[0]<b[0]+b[2]&&a[0]+a[2]>b[0]&&a[1]<b[1]+b[3]&&a[1]+a[3]>b[1]
  // The data: a steep line just right of the anchor and a band under it.
  const data=[[208,40,6,200],[150,180,120,40]]
- layer.place([{node:chip,at:[200,150],sides:['right','below','left']}],frame,[],data)
+ // Placing writes the chips and returns nothing: no caller reads a result.
+ assert.equal(layer.place([{node:chip,at:[200,150],sides:['right','below','left']}],frame,[],data),undefined)
  assert.equal(chip.style.visibility,'')
  const b=box(chip)
  for(const d of data)assert.ok(!hit(b,d),'clear of the data '+d)
@@ -207,20 +219,81 @@ test('a chip stepping out past a line is pulled back inside the panel rather tha
  delete globalThis.document
 })
 
-test('the relief stands out in proportion to the gap, faces the viewer and keeps both edges true',()=>{
- // Balance 10 throughout; equity dips to 9, 6 and back.
- const runs=bandRuns([10,10,10,10,10],[10,9,6,9,10],i=>i,v=>v)
- const r=relief(runs,4,{wall:0,thin:.03,full:.6,ink:.05})
- const rows=r.rows,col=k=>Array.from({length:rows},(_,j)=>k*rows+j)
- const z=v=>r.position[v*3+2],y=v=>r.position[v*3+1]
- const most=k=>Math.max(...col(k).map(z))
- assert.ok(most(2)>most(1)*2,'the deepest moment stands out most')
- for(let v=0;v<r.position.length/3;v++)assert.ok(r.normal[v*3+2]>=-1e-9||Math.abs(r.normal[v*3+1])>.99,'faces the viewer or is the shelf')
- // The first row is on the balance against the wall, the last on equity.
- assert.equal(y(col(2)[0]),10);assert.equal(z(col(2)[0]),0)
- assert.equal(y(col(2).at(-1)),6)
- assert.equal(profile(1),0)
- assert.ok(profile(0)>.5&&profile(.5)>profile(0))
+test('the open loss stands off the face as far as equity fell there, so in 3D its height reads the gap',()=>{
+ const points=example().equity,r=copyRisk(points)
+ const runs=bandRuns(points.map(p=>p.balance),points.map(p=>p.equity),i=>i*.1,v=>v*.002)
+ let widest=0
+ for(const run of runs)for(const p of run)widest=Math.max(widest,Math.abs(p[2]-p[1]))
+ const o={wall:.03,lift:.012,rise:.2},face=.042
+ const b=inlay(runs,widest,o)
+ const n=b.position.length/3
+ assert.ok(n>0)
+ let base=0,tallest=null
+ for(const run of runs){
+  run.forEach((p,k)=>{
+   const col=Array.from({length:b.rows},(_,j)=>b.position[(base+k*b.rows+j)*3+2])
+   // Both edges lie on the plane the cords run on, so the balance and equity lines stay on the band's rim.
+   assert.ok(Math.abs(col[0]-face)<1e-9&&Math.abs(col.at(-1)-face)<1e-9,'edges of column '+k)
+   // The crown stands out in proportion to the gap: the widest gap the full rise, a sliver hardly at all.
+   const crown=Math.max(...col)-face,want=o.rise*Math.abs(p[2]-p[1])/widest
+   assert.ok(Math.abs(crown-want)<1e-6,'snapshot '+p[3]+': crown '+crown+' against '+want)
+   if(Number.isInteger(p[3])&&(!tallest||crown>tallest[1]))tallest=[p[3],crown]
+   // Each column runs from the balance (first row) to equity (last row), so both edges stay true.
+   assert.ok(Math.abs(b.position[(base+k*b.rows)*3+1]-p[1])<1e-4)
+   assert.ok(Math.abs(b.position[(base+(k*b.rows+b.rows-1))*3+1]-p[2])<1e-4)
+  })
+  base+=run.length*b.rows
+ }
+ // The tallest place on the band is the largest open loss lib/portfolio.js reports.
+ assert.equal(r.series[tallest[0]].floating,r.worstFloat)
+ // Every normal faces the viewer's side, so one key light models the crown as a solid.
+ for(let v=0;v<n;v++)assert.ok(b.normal[v*3+2]>0,'normal '+v)
+ // It grows from the balance edge.
+ for(let v=0;v<n;v++)assert.ok(Math.abs(b.rest[v*3+2]-.03)<.002)
+ // Each vertex's tone carries what the colouring reads and nothing more: gap share, place across, sign.
+ assert.equal(b.tone.length,n*3)
+})
+
+test('the band is fired by how far equity is below balance there: never a white rim, darkest at the worst gap',()=>{
+ // At the widest gap the shade under the balance line is already well into the red, so the boundary stays sharp.
+ assert.ok(firing(1,0)>=.6,'lip at the widest gap: '+firing(1,0))
+ // A sliver stays a pale wash all the way across.
+ assert.ok(firing(.05,1)<.1)
+ // Deeper (more of the widest gap) is never paler, at every place across the band.
+ for(const s of [0,.5,1])for(let t=0;t<1;t+=.1)assert.ok(firing(t+.1,s)>=firing(t,s))
+ assert.equal(firing(1,1),1)
+})
+
+test('Lite fires each part of the loss band by its own gap, as the model does, never by where it sits on screen',()=>{
+ // Balance 10,000 over equity 8,000 is the worst; later a 100 sliver lies wholly below the worst gap's equity.
+ const hi=[10000,10000,7000,7000],lo=[8000,8000,6900,6900]
+ const quads=firedQuads(bandRuns(hi,lo,i=>i*50,v=>(10000-v)/10))
+ assert.equal(quads.length,3)
+ const worst=quads[0],sliver=quads[2]
+ // The worst gap: already in the red under the balance, deepest at equity, as firing() gives the model.
+ assert.ok(Math.abs(worst.top-firing(1,0))<1e-9&&Math.abs(worst.low-firing(1,1))<1e-9,'worst '+worst.top+' to '+worst.low)
+ // The sliver is a pale wash at both edges, paler than the worst gap's lip.
+ assert.ok(sliver.low<.1&&sliver.low<worst.top,'sliver '+sliver.top+' to '+sliver.low)
+ // Gains are not part of the fired band.
+ assert.equal(firedQuads(bandRuns([10,10],[12,12],i=>i,v=>-v)).length,0)
+})
+
+test('a deposit leaves no hole in either line: each line\'s step is drawn in cash grey',()=>{
+ // Balance and equity both step up by 1,250 at snapshot 2.
+ const hi=[1000,1000,2250,2250],lo=[900,900,2150,2150]
+ const c=cashCords(hi,lo,2,i=>i,v=>v)
+ const drawn=runs=>new Set(runs.flatMap(run=>run.slice(1).map((p,k)=>run[k][2]+'-'+p[2])))
+ const steps=c.steps.map(s=>s.map(p=>p[1]))
+ for(const [line,values] of [[c.balance,hi],[c.equity,lo]]){
+  const segs=drawn(line)
+  for(let i=0;i+1<values.length;i++){
+   const as=segs.has(i+'-'+(i+1)),cash=steps.some(s=>s[0]===values[i]&&s[1]===values[i+1])
+   assert.ok(as!==cash,'segment '+i+'-'+(i+1)+' of '+values+' drawn once: as the line '+as+', as cash '+cash)
+  }
+ }
+ // With no cash flow both lines are whole and nothing is grey.
+ const none=cashCords(hi,lo,null,i=>i,v=>v)
+ assert.deepEqual([none.balance[0].length,none.equity[0].length,none.steps.length],[4,4,0])
 })
 
 test('every snapshot of a file whose snapshots stand apart on screen can be picked with a pointer',()=>{
@@ -359,6 +432,14 @@ test('the cursor tag reads its own value, signed like the headline, so a hover i
  assert.deepEqual(cursorTag('recovery',{t,balance:10000,equity:8148.88},{dd:.196}),{when:'13 Jan · 16:00',figure:'-19.6%',sign:-1})
  // At the balance the value is a plain zero: no sign, no loss colour.
  assert.deepEqual(cursorTag('balance',{t,balance:10000,equity:10000},{dd:0}),{when:'13 Jan · 16:00',figure:'0.00',sign:0})
+ // A phone reads the value at the cursor too: no width hides it.
+ const css=readFileSync(new URL('../app/vault.css',import.meta.url),'utf8')
+ assert.doesNotMatch(css,/\.vault-cursor-tag b\s*\{\s*display:\s*none/)
+ // To keep the first phone screen inside its words, a phone's tag gives the day and the value; the hour stays in the live headline.
+ const phone=css.slice(css.indexOf('@media screen and (max-width:699px)'))
+ assert.match(phone,/\.vault-cursor-tag \.vault-time\s*\{\s*display:none/)
+ const src=readFileSync(new URL('../app/vault.js',import.meta.url),'utf8')
+ assert.match(src,/<span class="vault-time">/)
 })
 
 test('the stepper names the snapshot it is on, so its arrows plainly step snapshots',()=>{

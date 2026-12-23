@@ -4,8 +4,9 @@ import { deskModel, lastClosed, levelR, sampleOf, windows, STOP, REWARD } from '
 
 const TICKS=10,TIMES=5
 const shape=n=>n>0?'gain':n<0?'loss':'flat'
-// What closed a trade, in plain words.
-export const ending=row=>row.state==='target'?'Target hit':row.state==='stop'?'Stop hit':row.state==='manual'?'Closed':states[row.state]
+// What closed a trade, in plain words. A stop the exit open gapped through
+// reads as the level's pill does (deskModel's gapped).
+export const ending=row=>row.state==='target'?'Target hit':row.state==='stop'?(row.dir*(row.exit-row.stop)<-1e-9?'Stop gapped':'Stop hit'):row.state==='manual'?'Closed':states[row.state]
 
 // The whole practice desk as markup. Parts tagged data-rp are swapped in place
 // after each step, so the stage and the focused control survive. Nothing here
@@ -29,10 +30,13 @@ export function replay(ctx,r,narrow=false) {
   const state=done?'done':signal?'open':closed?'closed':'flat'
   // The headline is what is being practised: the open result, a trade that
   // just closed, or else the price coloured by the last move.
+  // Until a candle is tried, a quiet line under it says the past answers
+  // what-ifs: in the headline, never over the candles.
+  const hint='<p class="rp-hint"><span class="rp-point">Point at a candle to try an entry</span><span class="rp-press">Hold a candle to try an entry</span></p>'
   const figure=open?`<p class="rp-figure"><strong class="tone" data-tone="${shape(open.net)}">${multiple(open.net)}</strong><span class="rp-side-tag">${signal.dir===1?'Buy':'Sell'} open</span></p>
       <p class="rp-line">Step to see how it ends.</p>`:
     closed?`<p class="rp-figure"><strong class="tone" data-tone="${shape(closed.net)}">${multiple(closed.net)}</strong><span class="rp-side-tag">${closed.sample?(closed.dir===1?'Sample buy':'Sample sell'):escape(ending(closed))}</span></p>
-      <p class="rp-line">${closed.sample?'<span class="rp-wide">After costs. </span>Your turn: Buy or Sell.':(closed.dir===1?'Buy ':'Sell ')+'<b>'+show(closed.entry)+'</b> → <b>'+show(closed.exit)+'</b>'}</p>`:
+      <p class="rp-line">${closed.sample?'<span class="rp-wide">After costs. </span>Your turn: Buy or Sell.':(closed.dir===1?'Buy ':'Sell ')+'<b>'+show(closed.entry)+'</b> → <b>'+show(closed.exit)+'</b>'}</p>${closed.sample&&!ctx.replayTried?hint:''}`:
     `<p class="rp-figure"><strong class="rp-price">${show(last.c)}</strong><span class="tone" data-tone="${shape(model.change)}">${signed(model.change)}</span></p>
       <p class="rp-line">${done?'Session complete. Every candle is revealed.':'<b>No position.</b> Buy or Sell, then Step.'}</p>`
   const orders=done?`<button type="button" class="rp-go" data-action="restart" id="desk-restart">${icon('reset')}Start again</button>`:
@@ -55,18 +59,21 @@ export function replay(ctx,r,narrow=false) {
   // box ends; the R beside each is its distance from the fill in the
   // headline's unit of risk.
   const was=model.rest?model.closed:null
+  // A stop the exit open gapped through names the price the trade left at,
+  // with that R, so it never reads -1R beside a worse headline.
   const level=(key,label,value)=>{const r=was?levelR(was,value):NaN
     return `<span class="rp-pin rp-level rp-was rp-was-${key}" data-rp="was-${key}"${was?'':' hidden'}>${was?`<i></i><span>${label}</span><b>${show(value)}</b><em class="tone" data-tone="${shape(r)}">${multiple(r)}</em>`:''}</span>`}
-  const wasLevels=level('target',was?.state==='target'?'Target hit':'Target',was?.target)+
-    level('stop',was?.state==='stop'?'Stop hit':'Stop',was?.stop)
+  const hit=(key,name)=>was?.state!==key?[name,was?.[key]]:was.gapped?[name+' gapped',was.out]:[name+' hit',was[key]]
+  const wasLevels=level('target',...hit('target','Target'))+level('stop',...hit('stop','Stop'))
   return `<section class="rp-stage practice-desk${ctx.lite?' rp-plain':''}" data-rpa="stage" data-state="${state}" data-tone="${tone(open?open.net:closed?closed.net:model.change)}">
     <div class="rp-scene" id="desk-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
     <div class="rp-result" data-rp="result">${figure}</div>
-    <div class="rp-labels" aria-hidden="true">${pin('rp-tick').repeat(TICKS)}${pin('rp-time').repeat(TIMES)}${pin('rp-tag')}
+    <div class="rp-result rp-reading" aria-hidden="true"><p class="rp-figure"><strong></strong><span class="rp-side-tag"></span></p><p class="rp-line"></p></div>
+    <div class="rp-labels" aria-hidden="true">${pin('rp-tick').repeat(TICKS)}${pin('rp-time').repeat(TIMES)}${pin('rp-rtick').repeat(2)}${pin('rp-rtitle')}
       ${pin('rp-level rp-now','<i></i><b></b><small></small>')}${pin('rp-level rp-entry','<i></i><span>Entry</span><b></b>')}
-      ${wasLevels}${pin('rp-level rp-was rp-try rp-try-target')}${pin('rp-level rp-was rp-try rp-try-stop')}${pin('rp-hidden','<b>Hidden</b>')}${pin('rp-hint','<span class="rp-point">Point at a candle to try an entry</span><span class="rp-press">Hold to try entries</span>')}${pin('rp-exit')}<span class="rp-ring"></span></div>
+      ${wasLevels}${pin('rp-level rp-was rp-try rp-try-target')}${pin('rp-level rp-was rp-try rp-try-stop')}${pin('rp-hidden','<b>Hidden</b>')}${pin('rp-exit')}<span class="rp-ring"></span></div>
     ${handle('target','Target',REWARD)}${handle('stop','Stop',STOP)}
-    <p class="rp-say" aria-live="polite"></p>
+    <p class="rp-say" aria-live="polite"></p><p class="rp-say rp-floor-sum"></p>
     <div class="rp-bar" role="group" aria-label="Practice controls">
       <div class="rp-orders" data-rp="orders">${orders}</div>
       <div class="rp-transport">
