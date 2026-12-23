@@ -45,3 +45,15 @@ test('MT4 statements without closed trades or in another layout fail with a way 
   // An MT5 report is not mistaken for MT4.
   assert.equal(isMt4Statement('<table><tr><td>Positions</td></tr><tr><td>Time</td><td>Position</td></tr></table>'), false)
 })
+
+test('an MT4 statement saved as Windows ANSI decodes and reads', async () => {
+  const { decode } = await import('../lib/files.js')
+  // "Soci\xe9t\xe9" is Société in Windows-1252 and is not valid UTF-8.
+  const ansi = statement.replace('Demo Broker Ltd.', 'Soci\u00e9t\u00e9 Demo')
+  const bytes = Uint8Array.from(ansi, c => c.charCodeAt(0))
+  const text = decode(bytes.buffer)
+  assert.match(text, /Société Demo/)
+  assert.equal(readTrades(text, 120).length, 2)
+  // A CSV that is not UTF-8 still asks for a clean export.
+  assert.throws(() => decode(Uint8Array.from('id,profit\n1,caf\xe9', c => c.charCodeAt(0)).buffer), /UTF-8/)
+})
