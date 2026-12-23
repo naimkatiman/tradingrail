@@ -3,6 +3,8 @@
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { launch } from './cdp.mjs'
 import { template } from '../lib/examples.js'
+import { readFileSync } from 'node:fs'
+const mt4 = readFileSync(new URL('../test/fixtures/mt4-statement.htm', import.meta.url), 'utf8')
 
 const [chrome, out = 'shots'] = process.argv.slice(2)
 mkdirSync(out, { recursive: true })
@@ -13,14 +15,14 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
 // The dataset chip (its name, Synthetic or Local files) stands in the view heading.
 const heading = `document.querySelector('#heading')?.innerText ?? ''`
 // Opens the import form, attaches the trades template and submits it.
-const importTrades = remember => `(async () => {
+const importTrades = (remember, text = template('trades'), name = 'my-trades.csv') => `(async () => {
   document.querySelector('[data-action="import"]').click()
   await new Promise(r => setTimeout(r, 400))
   const form = document.getElementById('import-form')
   form.querySelector('#use-case').value = 'journal'
   form.querySelector('#use-case').dispatchEvent(new Event('change', { bubbles: true }))
   const dt = new DataTransfer()
-  dt.items.add(new File([${JSON.stringify(template('trades'))}], 'my-trades.csv', { type: 'text/csv' }))
+  dt.items.add(new File([${JSON.stringify(text)}], ${JSON.stringify(name)}, { type: 'text/plain' }))
   const input = document.getElementById('file-trades')
   input.files = dt.files
   input.dispatchEvent(new Event('change', { bubbles: true }))
@@ -39,6 +41,35 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     const ready = () => b.until(`document.readyState === 'complete' && Boolean(document.querySelector('#topbar [data-action="import"]'))`, 15000)
     await b.goto(url)
     await ready()
+    // A first visit to the bare address opens the welcome once.
+    await b.until(`document.getElementById('dialog').open`, 5000).catch(() => {})
+    const welcome = await b.evaluate(`document.getElementById('dialog').open ? document.getElementById('dialog-title').textContent : ''`)
+    check(`${tag}: first visit shows the welcome`, /What do your trades say/.test(welcome), welcome)
+    writeFileSync(`${out}/e2e-${tag}-welcome.png`, await b.shot())
+    await b.evaluate(`document.querySelector('#dialog [data-action="review-file"]')?.click()`)
+    await b.wait(300)
+    const route = await b.evaluate(`document.querySelector('#use-case')?.value ?? ''`)
+    check(`${tag}: Check my trades opens the trade import`, route === 'journal', route)
+    await b.evaluate(`document.getElementById('dialog').close()`)
+    await b.reload()
+    await ready()
+    await b.wait(1500)
+    check(`${tag}: welcome shows only once`, !(await b.evaluate(`document.getElementById('dialog').open`)))
+    // Strategy Lab compares the sample signals with random entries on request.
+    await b.evaluate(`location.hash='#lab'`)
+    await b.wait(2500)
+    const compared = await b.evaluate(`(async () => {
+      const box = document.querySelector('.lab-extra'); if (!box) return 'no section'
+      box.open = true
+      const go = box.querySelector('[data-action="random-entries"]'); if (!go) return 'no button'
+      const t = performance.now(); go.click()
+      for (let i = 0; i < 150 && !/made/.test(box.querySelector('.random-line')?.textContent ?? ''); i++) await new Promise(r => setTimeout(r, 100))
+      return Math.round(performance.now() - t) + 'ms ' + box.querySelector('.random-line').textContent
+    })()`)
+    check(`${tag}: Lab compares signals with random entries`, /Random entries in the same market made/.test(compared), compared.slice(0, 220))
+    await b.evaluate(`document.querySelector('.random-line')?.scrollIntoView({block:'center'})`)
+    await b.wait(400)
+    writeFileSync(`${out}/e2e-${tag}-random.png`, await b.shot())
     // The daily P&L calendar sits under the Checkup on the synthetic account.
     await b.evaluate(`location.hash='#journal'`)
     await b.wait(2500)
@@ -75,6 +106,26 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     await b.wait(900)
     const switched = await b.evaluate(`(async()=>{const wait=()=>new Promise(r=>setTimeout(r,400));document.querySelector('[data-volume]').click();await wait();const space=Boolean(document.querySelector('#lab-probe'));document.querySelector('[data-flat]').click();await wait();return space+' '+document.querySelector('.lab-block')?.textContent})()`)
     check(`${tag}: Lab switches to 3D and back`, /^true 1\.2( bps)?$/.test(switched), switched)
+    // An MT4 Detailed Statement opens the Checkup with its two closed trades.
+    const mt4Toast = await b.evaluate(importTrades(false, mt4, 'Statement.htm'))
+    const count = await b.evaluate(`document.querySelector('.metrics')?.innerText ?? ''`)
+    check(`${tag}: MT4 statement imports`, /loaded/.test(mt4Toast) && /2 positions|of 2/.test(count), mt4Toast + ' · ' + count.replace(/\s+/g,' ').slice(0,120))
+    writeFileSync(`${out}/e2e-${tag}-mt4.png`, await b.shot())
+    // The share image names the entry window that lost most, in Results mode.
+    if (tag === 'desk') {
+      const card = await b.evaluate(`(async () => {
+        document.querySelector('[data-action="export"]')?.click()
+        for (let i = 0; i < 30 && !document.getElementById('evidence-image'); i++) await new Promise(r => setTimeout(r, 100))
+        document.querySelector('[data-card-mode="full"]')?.click()
+        await new Promise(r => setTimeout(r, 300))
+        const c = document.getElementById('evidence-image')
+        return c ? c.getAttribute('aria-label') + '|' + c.toDataURL('image/png') : ''
+      })()`)
+      const [label, png = ''] = card.split('|')
+      check(`${tag}: share image names the costliest entry hours`, /Entries 12–16/.test(label), label.slice(0, 160))
+      if (png) writeFileSync(`${out}/e2e-${tag}-card.png`, Buffer.from(png.split(',')[1], 'base64'))
+      await b.evaluate(`document.getElementById('dialog').close()`)
+    }
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
   } catch (err) {
     check(`${tag}: run`, false, err.message)

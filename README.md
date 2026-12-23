@@ -16,7 +16,7 @@ Try it with your own data
 
 | You want to know | Bring this | Open |
 | --- | --- | --- |
-| Which hours, sizes and charges cost you money | MT5 desktop: History tab, set to Positions, right-click, Report, HTML. Or a trades CSV | [Checkup](https://tradingrail.com/#journal) |
+| Which hours, sizes and charges cost you money | MT5 desktop: History tab, set to Positions, right-click, Report, HTML. MT4: Account History, right-click, Save as Detailed Report. Or a trades CSV | [Checkup](https://tradingrail.com/#journal) |
 | Whether a signal channel's calls made money after spread | Telegram Desktop: chat menu, Export chat history, JSON. Plus MT5 M1 bars for the same symbol (View, Symbols, Bars, Export) | [SignalProof](https://tradingrail.com/#signals) |
 | What your broker really quotes, hour by hour | MT5: View, Symbols, Ticks, Request, Export | [FX](https://tradingrail.com/#market), then Check my broker spread |
 | Whether a simple rule survives costs and a later period | Candles for one market | [Strategy Lab](https://tradingrail.com/#lab) |
@@ -69,6 +69,22 @@ How often each check approves a strategy that has **no edge**, out of 4,000 simu
 | Coin flip, losing posts edited afterwards | 100% | 98% | 0.0% |
 
 Checked again after every new signal, as a CI gate does, a t-test wrongly approves 31% of coin flips and 71% of the tight-target replays. This test approved at most 3.1% of any of them. Its limit is 5%, as long as losses stay within twice the loss at the stop. Signals that were edited, or entered without a known result, count as losses. It cannot see posts that were deleted, or rewritten so they no longer read as signals. Run `npm run calibrate` to reproduce the table.
+
+### Did it beat random entries?
+
+The luck test asks whether signals with no profit after costs could look this good. It does not ask whether the market simply rose, so random buys in a strong uptrend can pass it. Strategy Lab's **Compare with random entries** replays each scored signal at random moments in the same market and period, with the same side, stop and target distances, time limit and costs, and reports how often the random sets did as well.
+
+Share of simulated runs called a pass, 60 runs per row, 126 signals with a 2% stop on hourly gold-like prices. Reproduce with `node scripts/random-entries-check.mjs 11 60`:
+
+| Signals | Luck test | Beat random entries |
+|---|---:|---:|
+| Random buys, flat market | 2% | 2% |
+| Random buys, market up 30% a year | 8% | 5% |
+| Random buys, market up 60% a year | 25% | 3% |
+| 60% of signals see two days ahead, flat market | 17% | 90% |
+| The same, market up 60% a year | 25% | 87% |
+
+The price model is ours and simple, so read these as sizes, not exact rates. The comparison lives in `lib/random-entries.js`.
 
 The price is patience: it approves a real +0.20R edge 37% of the time at 300 signals and 94% at 1,000. `UNPROVEN` means "not enough evidence yet", not "bad". A pass is about the signals you supplied. It cannot promise the next one.
 
@@ -164,7 +180,7 @@ The hosted site keeps the quote screen, demo connection and private review separ
 Review your trading history
 ---------------------------
 
-[Open Checkup](https://tradingrail.com/#journal) and choose Import trades. You can also use Review my trades from the home page. Start with a closed-positions CSV or an English MT5 Positions report in one account currency. Use the With charges example for the itemized CSV format. All processing happens in your browser.
+[Open Checkup](https://tradingrail.com/#journal) and choose Import trades. You can also use Review my trades from the home page. Start with a closed-positions CSV, an English MT5 Positions report or an MT4 Detailed Statement in one account currency. Use the With charges example for the itemized CSV format. All processing happens in your browser.
 
 ![Personal trade checkup using synthetic positions](docs/checkup.png)
 
@@ -225,7 +241,7 @@ Six tools
 | FX exposure | How much did an exposure change over real historical windows? | ECB daily rates included. Optional MT5 ticks for a separate spread check |
 | SignalProof | Which signals had an entry after publication, and which are uncertain? | One market's candles or bid/ask ticks plus signal CSV or a supported Telegram Desktop JSON export |
 | Strategy Lab | Do the results hold up in a later period, after costs or in another market regime? | Candles for built-in rules, or prices with your own signal history |
-| TraderDNA | Which trades contributed to a result by entry time, size cap or reported charge? | Completed trades in CSV or an English MT5 Positions HTML table |
+| TraderDNA | Which trades contributed to a result by entry time, size cap or reported charge? | Completed trades in CSV, an English MT5 Positions report or an MT4 Detailed Statement |
 | CopyRisk | Did the closed balance hide open losses? | Time-aligned equity, balance and external cash flows |
 | MarketReplay | What would I do before the next observation? | Candle or tick history for a simulated session |
 

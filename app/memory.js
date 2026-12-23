@@ -25,3 +25,7 @@ async function run(mode, action) {
 export const remember = record => run('readwrite', s => s.put(record, KEY)).then(() => true, () => false)
 export const recall = () => run('readonly', s => s.get(KEY)).catch(() => null)
 export const forget = () => run('readwrite', s => s.delete(KEY)).then(() => true, () => false)
+// Whether the first-visit welcome has been shown. Unknown storage reads as seen,
+// so a blocked browser never shows it on every visit.
+export const welcomed = () => run('readonly', s => s.get('welcomed')).then(Boolean, () => true)
+export const markWelcomed = () => run('readwrite', s => s.put(Date.now(), 'welcomed')).then(() => true, () => false)

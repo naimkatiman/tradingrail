@@ -24,7 +24,7 @@ import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
 import { escape, icon, small, button, mirror, names, badge, date } from './ui.js'
 import { chartData, plot } from './charts.js'
-import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
+import { ledger, research, resultPanel, strategyControls, compareRandom, randomLine } from './proof-view.js'
 import { risk, trader } from './portfolio-view.js'
 import { replay } from './desk.js'
 import { startDesk } from './replay-model.js'
@@ -34,7 +34,7 @@ import { cardInfo } from './card-data.js'
 import { shareSummary } from './scorecard.js'
 import { paperSize } from './paper.js'
 import { watchMinus } from './minus.js'
-import { remember, recall, forget } from './memory.js'
+import { remember, recall, forget, welcomed, markWelcomed } from './memory.js'
 import { snapshot, restore, viewFor } from '../lib/saved.js'
 
 const el = id => document.getElementById(id)
@@ -511,6 +511,15 @@ function typeNumber(field,commit) {
 async function action(btn) {
   const {action:a,key,index}=btn.dataset
   if(a==='menu') return menu(el('backdrop').hidden)
+  if(a==='random-entries'){
+    // Replaced in place, so the open section stays open.
+    const r=current,line=btn.closest('.random-line')
+    btn.disabled=true;btn.textContent='Comparing…'
+    await new Promise(done=>setTimeout(done,20))
+    try{compareRandom(r,ctx.data.market)}catch(problem){btn.textContent='Could not compare: '+problem.message;return}
+    if(line&&r===current)line.outerHTML=randomLine(r)
+    return
+  }
   if(!el('backdrop').hidden) menu(false)
   if(a==='lite'){
     stop()
@@ -531,6 +540,7 @@ async function action(btn) {
   })
   if(a==='spread-review')return openSpread(dialog,download)
   if(a==='review-file')return openDialog(dialog,'import',{...ctx,view:'journal'},current,0)
+  if(a==='review-signals')return openDialog(dialog,'import',{...ctx,view:'signals'},current,0)
   if(a==='dismiss') {dialog.close();return}
   if(a==='play') return play()
   if(ctx.playing) {stop();redraw()}
@@ -575,7 +585,7 @@ async function action(btn) {
   if(a==='copy-summary') {
     if(!current)return
     const counts=dialog.querySelector('button[data-card-mode="counts"]')?.getAttribute('aria-pressed')==='true'
-    const text=shareSummary(cardInfo(ctx.view,ctx.data.demo,current,counts,!!ctx.data.broker))
+    const text=shareSummary(cardInfo(ctx.view,ctx.data.demo,current,counts,!!ctx.data.broker,ctx.offset??0))
     if(!navigator.clipboard?.writeText) throw Error('Clipboard access is unavailable here. Use Save PNG or Save JSON instead.')
     await navigator.clipboard.writeText(text)
     toast('Summary copied to clipboard.')
@@ -817,8 +827,16 @@ window.addEventListener('afterprint',()=>refreshChart())
 replace(ctx.data)
 // Reopen the files remembered on this device. A broken record is forgotten and the example stays.
 const bootGeneration=generation
-recall().then(record=>{
-  if(!record||generation!==bootGeneration)return
+recall().then(async record=>{
+  if(!record){
+    // A first visit to the bare address asks what the visitor came to check.
+    // Links to a view, and anyone who has seen it once, go straight in.
+    if(location.hash||generation!==bootGeneration||dialog.open||await welcomed())return
+    if(generation!==bootGeneration||dialog.open||location.hash)return
+    markWelcomed()
+    return openDialog(dialog,'welcome',ctx,current,0)
+  }
+  if(generation!==bootGeneration)return
   let saved
   try {saved=restore(record)} catch {forget();return}
   if(!saved||generation!==bootGeneration)return
