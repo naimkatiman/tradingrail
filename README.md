@@ -43,6 +43,7 @@ TradingRail audit · XAUUSD · signals · synthetic data
   Profit factor    2.00
   Holdout (unseen) +14.78 R over 38 signals
   Bootstrap 5th pct +24.7% return over 126 signals
+  Luck test        Unlikely to be luck: no-edge signals look this good at most 0.4% of the time, over 126 signals.
 ```
 
 Then point it at your own files (`npx -y github:naimkatiman/tradingrail template signals` prints the column layout):
@@ -50,6 +51,23 @@ Then point it at your own files (`npx -y github:naimkatiman/tradingrail template
     npx -y github:naimkatiman/tradingrail audit --prices quotes.csv --signals ideas.csv --spread 2.0 --slip 0.5 --format text
 
 Add `--fail-if-net-lte`, `--fail-if-expectancy-lte` or `--fail-if-cost-share-gte` and the command exits with code 3 when the strategy misses the bar. `--format markdown` prints a table, and `--summary <file>` appends one while stdout stays JSON.
+
+### Is it an edge, or luck?
+
+A strategy with no edge at all still ends above zero about half the time, so a positive total is not a pass. Every audit now runs a luck test and says `PASS`, `UNPROVEN` or `LOSES AFTER COSTS`. Add `--require-edge` to fail the build until the result is unlikely to be luck, and `--trials 20` if you tried 20 versions and kept the best one.
+
+How often each check approves a strategy that has **no edge**, out of 4,000 simulated strategies per row:
+
+| No-edge strategy, 30 signals | Net above 0 | t-test | Luck test |
+|---|---|---|---|
+| Coin flip, 1R each way | 43% | 4.6% | 0.2% |
+| 95% win rate, rare full loss | 55% | 21% | 0.0% |
+| 99% win rate, rare 2R loss | 74% | 74% | 0.0% |
+| Five signals open at once | 46% | 20% | 0.0% |
+
+Checked again after every new signal, as a CI gate does, a t-test wrongly approves 32% of coin flips. This test approved 3.3%, and its limit is 5%. Run `npm run calibrate` to reproduce the table.
+
+The price is patience: it approves a real +0.20R edge 43% of the time at 300 signals and 95% at 1,000. `UNPROVEN` means "not enough evidence yet", not "bad". A pass is about the signals you supplied. It cannot promise the next one.
 
 ### Does that Telegram signal channel make money after costs?
 
@@ -83,6 +101,7 @@ jobs:
           spread: '2.0'
           slip: '0.5'
           fail-if-net-lte: '0'
+          # require-edge: 'true'   # stricter: also fail while the result could be luck
 ```
 
 Or let the CLI add it for you, with synthetic sample files you then swap for your own:
@@ -110,7 +129,7 @@ Claude Desktop, Cursor and other clients:
 }
 ```
 
-Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, `verify_public_record` and `extract_telegram_signals`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split and a SHA-256 report digest.
+Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, `verify_public_record` and `extract_telegram_signals`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split, a luck test and a SHA-256 report digest.
 
 ### Measure what your broker actually quoted
 
