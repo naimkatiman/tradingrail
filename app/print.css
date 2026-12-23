@@ -5,6 +5,8 @@
   body { print-color-adjust:exact; -webkit-print-color-adjust:exact }
   #topbar,#rail,#tools,.menu-button,#backdrop,#toast,.skip,dialog,.pages,.presets,.segmented button:not([aria-pressed=true]),.fx-amount .step,.lab-modes button:not([aria-pressed=true]),.stepper button,.small,.space-tools,.sp-steps,.rp-bar,.rp-say,.rp-handle:before,.rp-hint,.rp-window,.rp-restart,
   .slider>input[type=range],.push,.model-more,.ck-pages,.ck-save,.ck-back,.map-filters,.map-bottom button,.search,.table-controls select,.cost-lab,.sp-open,.lab-panel>.btn,.random-line .btn,.fx-next,.metric .spark { display:none!important }
+  /* A stuck header would print where the reader had scrolled to, over the result. */
+  #masthead,.fx-scroll thead th { position:static }
   #shell,#page { padding:0; margin:0; max-width:none }
   .stepper,.figure { border:0; padding:0 }
   .metric,tr,.sp-world,.risk-plot,.fx-chart,.ck-chart,.ck-rows,.rp-board,.split-plot,.space,.plot,.calendar,.trade-grid,.lab-grid,.sp-costs { break-inside:avoid }
