@@ -20,7 +20,7 @@
 .risk-tag[data-mark=worst] b { color:var(--loss) }
 .risk-tag.name { min-height:0; padding:0 3px; border:0; font-weight:600; pointer-events:none } .risk-tag.equity { color:var(--brand) }
 .risk-tag.cursor { background:var(--ink); border-color:var(--ink); color:#fff; pointer-events:none } .risk-tag.cursor b { color:#fff }
-.risk-reader { display:flex; align-items:center; gap:8px 14px; padding:8px var(--pad); border-top:1px solid var(--line); font-size:15px }
+.risk-reader { display:flex; align-items:center; gap:8px 14px; padding:8px var(--pad); border-top:1px solid var(--line); font-size:15px } .risk-goto span { white-space:nowrap }
 .risk-reader>small { margin-left:auto; color:var(--ink-2) }
 .risk-goto { display:flex; align-items:center; gap:8px } .risk-goto input { width:74px; text-align:right }
 .risk-none { margin:auto; padding:40px var(--pad); color:var(--ink-2) }

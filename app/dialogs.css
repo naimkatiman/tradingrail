@@ -30,7 +30,7 @@ dialog code { font-size:14px; background:var(--hover); padding:1px 4px; overflow
 .file-icon,.pick { color:var(--brand); display:grid }
 .file-label { min-width:0; flex:1 }
 .file-label small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.drop-zone input[type=file] { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+.drop-zone input[type=file] { position:absolute; inset:0; width:100%; height:100%; min-height:44px; opacity:0; cursor:pointer }
 .file-alt { display:flex; gap:16px; font-size:14px }
 .file-alt button { display:inline-flex; align-items:center; gap:6px; min-height:var(--hit); color:var(--brand); text-decoration:underline; text-underline-offset:3px }
 .remove-file { margin-left:auto; color:var(--loss)!important }

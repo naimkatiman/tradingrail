@@ -110,8 +110,6 @@ svg .line { fill:none; stroke-width:1.75; stroke-linejoin:round; stroke-linecap:
 svg .line.ink-main { stroke:var(--brand); stroke-width:2.25 }
 svg .line.ink-second { stroke:#5a667d; stroke-width:1.5 }
 svg .line.ink-loss { stroke:var(--loss) }
-svg .cost-band { fill:var(--cost-weak) }
-svg .loss-band { fill:var(--loss-weak) }
 svg .end { stroke:var(--surface); stroke-width:1.5 }
 svg .end.ink-main { fill:var(--brand) } svg .end.ink-second { fill:#5a667d } svg .end.ink-loss { fill:var(--loss) }
 svg .direct { fill:var(--ink-2) }
@@ -132,15 +130,11 @@ svg .level { stroke-width:1; stroke-dasharray:5 4; vector-effect:non-scaling-str
 svg .level.gain { stroke:var(--gain) } svg .level.loss { stroke:var(--loss) }
 svg .price-label { font-weight:600; fill:var(--ink) }
 svg .price-label.gain { fill:var(--gain) } svg .price-label.loss { fill:var(--loss) }
-.cross,.exit-pointer { position:absolute; top:14px; bottom:28px; border-left:1px solid var(--ink-3); pointer-events:none }
-.exit-pointer { border-left-style:dashed }
-.exit-pointer i { position:absolute; left:-.5px; width:9px; height:9px; border-radius:50%; background:var(--brand); border:1.5px solid var(--surface); transform:translate(-50%,-50%) }
-.fee-span { position:absolute; width:5px; border:solid var(--cost); border-width:1px 1px 1px 0; pointer-events:none }
+.cross { position:absolute; top:14px; bottom:28px; border-left:1px solid var(--ink-3); pointer-events:none }
 .tooltip { position:absolute; z-index:2; top:14px; width:max-content; min-width:180px; max-width:240px; padding:9px 12px; background:var(--surface); border:1px solid var(--line-2); border-radius:var(--radius); font-size:14px; line-height:1.6; color:var(--ink-2); pointer-events:none }
 .tooltip b { font-weight:400; color:var(--ink-3) }
 .tooltip div { display:flex; justify-content:space-between; gap:16px }
 .tooltip strong { color:var(--ink) }
-.trade-identity { border-top:1px solid var(--line); margin-top:5px; padding-top:4px }
 
 /* 3D views: one projection, flat neutral shading, depth is always data. */
 .space { position:relative; height:clamp(340px,46vh,460px); cursor:grab; touch-action:pan-y; user-select:none; -webkit-user-select:none }

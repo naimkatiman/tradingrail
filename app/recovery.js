@@ -78,6 +78,6 @@ export function declineScene(view,series,ranked,idx){
     return {z:Z(k),tone:i===idx?'now':'',mark:[X(series[e.trough].t-start),Y(-e.depth)],points}
   })
   const at=list.findIndex(x=>x.i===idx),low=sets[at]?.mark,tip=low&&view.at(low[0],low[1],Z(at))
-  return {svg:box(view,{x:across.ticks.map(v=>[v/across.max,v?v+unit[1]:'Peak']),y:down.ticks.map(v=>[Y(v),v?percent(v):'Peak',v===0]),z:list.map(({e},k)=>[Z(k),day(series[e.trough].t)])})+
+  return {svg:box(view,{x:across.ticks.map(v=>[v/across.max,v?v+unit[1]:'Peak']),y:down.ticks.map(v=>[Y(v),v?percent(v):'Peak',v===0]),z:list.map(({e,i},k)=>[Z(k),day(series[e.trough].t),i===idx])})+
       slices(view,sets,Y(0))+(tip?`<text class="pick-label" x="${(tip[0]-10).toFixed(1)}" y="${(tip[1]+4).toFixed(1)}" text-anchor="end">${percent(-list[at].e.depth)}</text>`:''),marks}
 }

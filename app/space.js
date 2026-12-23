@@ -5,7 +5,7 @@ export const TURN_LIMIT=45
 const radians=degrees=>degrees*Math.PI/180
 
 export function projector({width,height,turn=-26,tilt=21,pad={},deep=1}) {
-  const {left=54,right=74,top=26,bottom=34}=pad
+  const {left=62,right=74,top=26,bottom=34}=pad
   const w=Math.max(80,width-left-right),h=Math.max(80,height-top-bottom)
   const wide=Math.max(1.15,Math.min(2.1,1.25*w/h))
   const sinT=Math.sin(radians(tilt)),cosT=Math.cos(radians(tilt))
@@ -36,7 +36,7 @@ const pair=p=>p[0].toFixed(1)+' '+p[1].toFixed(1)
 export const trace=points=>points.map((p,i)=>(i?'L':'M')+pair(p)).join('')
 const words=(p,text,anchor,cls='')=>`<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" text-anchor="${anchor}" class="${cls}">${text}</text>`
 
-// Floor, back walls and labelled axes. ticks are [position, label] pairs.
+// Floor, back walls and labelled axes. ticks are [position, label, strong].
 export function box(view,{x=[],y=[],z=[],titles={}}) {
   const {at,turn,width}=view,aside=width<560?30:62
   const back=turn<0?0:1,front=1-back
@@ -53,8 +53,13 @@ export function box(view,{x=[],y=[],z=[],titles={}}) {
     const corner=front?v>.97:v<.03
     out.push(words([p[0]+(corner?front?-4:4:0),p[1]+17],label,corner?front?'end':'start':'middle'))
   }
-  for(const [v,label] of z)if(label){
+  // Depth names never print over one another: a strong one (the selection) is
+  // placed first, then the nearest, and one without room of its own is left out.
+  const placed=[]
+  for(const [v,label] of z.filter(t=>t[1]).sort((a,b)=>Boolean(b[2])-Boolean(a[2])||b[0]-a[0])){
     const p=at(front,0,v)
+    if(placed.some(q=>Math.abs(q[1]-p[1])<16&&Math.abs(q[0]-p[0])<56))continue
+    placed.push(p)
     out.push(words([p[0]+(front?9:-9),p[1]+5],label,front?'start':'end'))
   }
   if(titles.z){
@@ -111,7 +116,7 @@ export function connectSpace(host,{tools,state,paint,select,move,pad}) {
   function draw(){
     const width=host.clientWidth,height=host.clientHeight
     if(!width||!height)return
-    const view=projector({width,height,turn:state.turn,pad:width<560?{left:44,right:62,top:20}:pad})
+    const view=projector({width,height,turn:state.turn,pad:width<560?{left:54,right:62,top:20}:pad})
     const scene=paint(view)
     marks=scene.marks??[]
     host.innerHTML=`<svg width="100%" height="100%" viewBox="0 0 ${width} ${height}" aria-hidden="true">${scene.svg}</svg>`

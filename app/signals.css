@@ -3,7 +3,7 @@
 .sp-stage.receiving { outline:2px dashed var(--brand); outline-offset:-6px }
 .sp-main { min-width:0; display:flex; flex-direction:column }
 .sp-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px 24px; padding:14px var(--pad) 6px }
-.sp-result { min-width:0 }
+.sp-result { min-width:0 } .sp-head>.segmented { flex:none }
 .sp-label { font-size:15px; line-height:1.3; color:var(--ink-2) }
 .sp-figure { display:flex; align-items:flex-end; flex-wrap:wrap; gap:0 18px }
 .sp-figure strong { font:600 56px/1.05 var(--figures); font-variant-numeric:tabular-nums lining-nums; letter-spacing:-.01em }

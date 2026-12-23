@@ -67,7 +67,7 @@ export function risk(ctx,r) {
   const flags=card('Exposure review',`<dl>
     <div><dt>Largest open loss, share of balance</dt><dd>${signedShare(-r.floatRate)}</dd></div>
     <div><dt>Equity below balance</dt><dd>${r.under} / ${r.series.length}</dd></div>
-    <div><dt>Net cash flow</dt><dd>${amount(r.flow)}</dd></div>
+    <div><dt>Net cash flow</dt><dd>${r.flow>0?'+':''}${amount(r.flow)}</dd></div>
     <div><dt>Longest gap</dt><dd>${amount(r.interval)} hours</dd></div>
     </dl><p class="helper">Losses between observations can be larger. Balance and equity by themselves cannot establish position sizing or future risk.</p>`)
   const data=ctx.data.equity
