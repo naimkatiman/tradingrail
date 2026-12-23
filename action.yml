@@ -53,6 +53,9 @@ inputs:
   require-edge:
     description: Set to "true" to fail unless the after-cost result is unlikely to be luck.
     required: false
+  require-beat-random:
+    description: "Fail unless the signals beat random entries in the same market, so a rising market's free profit does not count (true or false)."
+    required: false
   trials:
     description: How many versions you tried before keeping this one. More versions need more evidence (default 1).
     required: false
@@ -95,6 +98,7 @@ runs:
         TR_SHARE: ${{ inputs.fail-if-cost-share-gte }}
         TR_EDGE: ${{ inputs.require-edge }}
         TR_TRIALS: ${{ inputs.trials }}
+        TR_RANDOM: ${{ inputs.require-beat-random }}
       run: |
         args=(audit)
         add() { if [ -n "$2" ]; then args+=("$1" "$2"); fi; }
@@ -104,6 +108,7 @@ runs:
         add --fail-if-net-lte "$TR_NET"; add --fail-if-expectancy-lte "$TR_EXP"; add --fail-if-cost-share-gte "$TR_SHARE"
         add --trials "$TR_TRIALS"
         if [ "$TR_EDGE" = "true" ]; then args+=(--require-edge); fi
+        if [ "$TR_RANDOM" = "true" ]; then args+=(--beat-random); fi
         report="$RUNNER_TEMP/tradingrail-report.json"
         summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
         set +e

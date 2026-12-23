@@ -11,6 +11,8 @@ import { spreadStats } from './lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex, SPREAD_SCHEMA } from './lib/spread-index.js'
 import { checkArchive, checkCosts } from './lib/records.js'
 import { tradeReview } from './lib/trade-review.js'
+import { beatRandom } from './lib/beat-random.js'
+import { randomSentence } from './lib/random-entries.js'
 import { extractTelegram, extractedCsv, SKIP_REASONS } from './lib/telegram-extract.js'
 
 const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
@@ -42,7 +44,7 @@ function extractCosts(args) {
 export const TOOLS = [
   {
     name: 'audit_signals',
-    description: 'Replay time-stamped trading signals (CSV or Telegram Desktop JSON) against historical candles or bid/ask ticks with explicit spread, slippage, fee, and entry-delay modeling. Returns gross vs after-cost R, cost drag %, drawdown, a luck test (evidence.status is proven, unproven or losing; a positive net alone is not an edge), and a canonical holygrail/0.1 SHA-256 digest.',
+    description: 'Replay time-stamped trading signals (CSV or Telegram Desktop JSON) against historical candles or bid/ask ticks with explicit spread, slippage, fee, and entry-delay modeling. Returns gross vs after-cost R, cost drag %, drawdown, a luck test (evidence.status is proven, unproven or losing; a positive net alone is not an edge), a comparison with random entries in the same market (beatRandom.status is beats, matches, losing or none), and a canonical holygrail/0.1 SHA-256 digest.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -64,13 +66,14 @@ export const TOOLS = [
         failIfNetLte: { type: 'number', description: 'Optional CI gate threshold: flags gatePassed=false when net R <= value.' },
         failIfExpectancyLte: { type: 'number', description: 'Optional CI gate threshold: flags gatePassed=false when expectancy R <= value.' },
         requireEdge: { type: 'boolean', description: 'Optional CI gate: flags gatePassed=false unless the after-cost result is unlikely to be luck.' },
-        trials: { type: 'integer', minimum: 1, maximum: 1000000, description: 'How many versions were tried before keeping this one (default 1). More versions need more evidence.' }
+        trials: { type: 'integer', minimum: 1, maximum: 1000000, description: 'How many versions were tried before keeping this one (default 1). More versions need more evidence.' },
+        requireBeatRandom: { type: 'boolean', description: 'Optional gate: gatePassed=false unless the signals beat random entries in the same market (beatRandom.status is beats).' }
       }
     }
   },
   {
     name: 'stress_test_strategy',
-    description: 'Stress-test built-in strategy rules (breakout, cross, reversion) or imported signals across out-of-sample holdout splits, cost multiples, regimes, seeded block-bootstrap ruin paths, and a luck test (evidence.status is proven, unproven or losing). Set trials to the number of variants tried.',
+    description: 'Stress-test built-in strategy rules (breakout, cross, reversion) or imported signals across out-of-sample holdout splits, cost multiples, regimes, seeded block-bootstrap ruin paths, a luck test (evidence.status is proven, unproven or losing), and a comparison with random entries in the same market (beatRandom.status). Set trials to the number of variants tried.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -210,8 +213,12 @@ export async function callMcpTool(name, args = {}) {
     else if (expLte !== undefined && expectancy <= expLte) gateReasons.push(`expectancy ${expectancy} <= ${expLte}`)
     if (args.requireEdge !== undefined && typeof args.requireEdge !== 'boolean') throw Error('requireEdge must be true or false.')
     if (args.requireEdge && doc.evidence.status !== 'proven') gateReasons.push(edgeSentence(doc.evidence))
+    if (args.requireBeatRandom !== undefined && typeof args.requireBeatRandom !== 'boolean') throw Error('requireBeatRandom must be true or false.')
+    const compared = beatRandom('signals', data, { costs, rule: 'import' })
+    if (args.requireBeatRandom && compared?.status !== 'beats') gateReasons.push(compared ? randomSentence(compared) : 'random entries unavailable')
     return {
       ...doc,
+      ...(compared ? { beatRandom: { ...compared, sentence: randomSentence(compared) } } : {}),
       costSharePct,
       gatePassed: gateReasons.length === 0,
       gateReasons
@@ -230,7 +237,9 @@ export async function callMcpTool(name, args = {}) {
       riskPct: asFiniteNumber(args.riskPct, 'riskPct'),
       trials: asFiniteNumber(args.trials, 'trials')
     }
-    return report('lab', data, controls)
+    const doc = await report('lab', data, controls)
+    const compared = beatRandom('lab', data, controls)
+    return compared ? { ...doc, beatRandom: { ...compared, sentence: randomSentence(compared) } } : doc
   }
   if (name === 'measure_broker_spreads') {
     if (args.ticksPath && args.ticksText) throw Error('Supply ticksPath or ticksText, not both.')

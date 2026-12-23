@@ -86,6 +86,8 @@ Share of simulated runs called a pass, 60 runs per row, 126 signals with a 2% st
 
 The price model is ours and simple, so read these as sizes, not exact rates. The comparison lives in `lib/random-entries.js`.
 
+The same comparison runs from the command line and in CI. `--format text` prints it, `--beat-random` exits with code 3 unless the signals beat random entries, the GitHub Action takes `require-beat-random: 'true'`, and the MCP tools return `beatRandom` (with `requireBeatRandom` as a gate on `audit_signals`).
+
 The price is patience: it approves a real +0.20R edge 37% of the time at 300 signals and 94% at 1,000. `UNPROVEN` means "not enough evidence yet", not "bad". A pass is about the signals you supplied. It cannot promise the next one.
 
 ### Does that Telegram signal channel make money after costs?

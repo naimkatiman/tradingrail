@@ -12,6 +12,8 @@ import { spreadStats } from '../lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex } from '../lib/spread-index.js'
 import { startMcpServer } from '../mcp.js'
 import { extractTelegram, extractedCsv, SKIP_REASONS } from '../lib/telegram-extract.js'
+import { beatRandom } from '../lib/beat-random.js'
+import { randomSentence } from '../lib/random-entries.js'
 import { formatAuditText, formatAuditMarkdown, formatIndexMarkdown } from '../lib/cli-format.js'
 import { edgeSentence } from '../lib/edge.js'
 import { appendFile } from 'node:fs/promises'
@@ -39,6 +41,8 @@ CI gate options for "tradingrail audit":
   --fail-if-expectancy-lte <R>          Exit code 3 if net expectancy per signal <= R
   --fail-if-cost-share-gte <pct>        Exit code 3 if modeled costs consume >= pct% of positive gross R
   --require-edge                        Exit code 3 unless the result is unlikely to be luck
+  --beat-random                         Exit code 3 unless the signals beat random entries in the
+                                        same market (removes a rising market's free profit)
   --trials <n>                          Versions you tried before keeping this one (default 1);
                                         more versions need more evidence
   --quiet                               Suppress report stdout
@@ -86,6 +90,10 @@ function evaluateGates(doc, gates) {
       if (share >= gates.costShareGte) failures.push(`Modeled cost share ${share.toFixed(2)}% >= threshold ${gates.costShareGte}%`)
     }
   }
+  if (gates.beatRandom) {
+    if (!doc.beatRandom) failures.push('Gate --beat-random requires signals or lab view.')
+    else if (doc.beatRandom.status !== 'beats') failures.push(randomSentence(doc.beatRandom))
+  }
   if (gates.requireEdge) {
     if (!doc.evidence) failures.push('Gate --require-edge requires signals or lab view.')
     else if (doc.evidence.status !== 'proven') failures.push(edgeSentence(doc.evidence))
@@ -107,7 +115,7 @@ async function runAudit(args) {
     options: {
       help: { type: 'boolean', short: 'h' },
       quiet: { type: 'boolean', short: 'q' },
-      'require-edge': { type: 'boolean' }, trials: text,
+      'require-edge': { type: 'boolean' }, 'beat-random': { type: 'boolean' }, trials: text,
       format: text, summary: text,
       prices: text, signals: text, trades: text, equity: text, view: text, rule: text, symbol: text, demo: text, verify: text,
       offset: text, interval: text, gap: text, delay: text, minutes: text, spread: text, slip: text, fee: text,
@@ -137,11 +145,17 @@ async function runAudit(args) {
     if (!check.ok) process.exitCode = 2
     return
   }
+  // Beside the digest, like the luck test. Computed when asked for or shown to a person.
+  if (v['beat-random'] || format !== 'json' || v.summary) {
+    const compared = beatRandom(view, data, controls)
+    if (compared) doc.beatRandom = compared
+  }
   const failures = evaluateGates(doc, {
     netLte: params['fail-if-net-lte'],
     expectancyLte: params['fail-if-expectancy-lte'],
     costShareGte: params['fail-if-cost-share-gte'],
-    requireEdge: v['require-edge']
+    requireEdge: v['require-edge'],
+    beatRandom: v['beat-random']
   })
   if (!v.quiet) {
     if (format === 'text') console.log(formatAuditText(doc, failures))
