@@ -22,7 +22,6 @@ export function trader(ctx,r) {
   const switches='<div class="lab-modes journal-modes">'+options.map(([key,name,ico])=>
     `<button type="button" data-journal-mode="${key}" data-action="journal-mode" id="journal-${key}"
       aria-pressed="${key===pane}">${icon(ico,16)}${name}</button>`).join('')+'</div>'
-  // The Checkup is a full stage that carries the mode switch. The other panes sit under it.
   const visual=pane==='review'?reviewPanel(switches):switches+(pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows))
   // Signed like the Checkup above, so one amount never reads two ways.
   // A drawdown that prints 0.00 carries no sign and no loss colour.
@@ -48,7 +47,7 @@ export function trader(ctx,r) {
   ])).join('')
   const table=card(broker?'Settled deals':'Position journal',filter+(rows?statsTable(['Opened','Closed','Market','Side',broker?'Units':'Lots',broker?'P&L':'Net','Flags','Review'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
     '<label class="checkbox"><input type="checkbox" id="flagged" '+(ctx.flagged?'checked':'')+'> Flagged only</label>','journal-table')
-  return (pane==='review'?visual:receipt+visual)+`<div class="dna-below">${pane==='review'?receipt:''}<div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${calendarCard(ctx,r)}${sessions+table}</div>`
+  return receipt+visual+`<div class="below"><div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${calendarCard(ctx,r)}${sessions+table}</div>`
 }
 
 // Signed at the precision shown: a figure that rounds to zero carries no sign, a gain carries a plus.
@@ -77,5 +76,5 @@ export function risk(ctx,r) {
   const table=card('Largest open losses',statsTable(['Time · UTC','Balance','Equity','Cash flow','Equity minus balance','Below peak'],
     list.slice(10*ctx.page,10*ctx.page+10).map(x=>tr([`<button type="button" data-snapshot="${x.index}" aria-label="Show ${stamp(x.t)} on the model">${stamp(x.t)}</button>`,amount(x.raw.balance),amount(x.raw.equity),amount(x.raw.flow),signedAmount(x.gap),x.dd==null?'–':signedShare(-settled(x.dd))])).join(''))+pager(ctx,list.length))
   const warning=r.lossOfCapital||r.unknownBalance?note('Capital reached zero or less, or an external flow exhausted the observed balance. Returns stop at that point.'):''
-  return vaultPanel(ctx,r)+`<div class="risk-below" id="measures"><div class="metrics">${m}</div>${warning}<div class="pair">${graph+flags}</div>${table}</div>`
+  return vaultPanel(ctx,r)+`<div class="below" id="measures"><div class="metrics">${m}</div>${warning}<div class="pair">${graph+flags}</div>${table}</div>`
 }

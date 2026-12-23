@@ -1,1 +1,126 @@
-/* */
+/* Trades: the checkup, the trading week, one trade's sequence, the daily calendar and the journal. */
+#content>.journal-modes { justify-self:stretch; background:var(--surface); padding:10px var(--pad); border:0; border-radius:0; overflow:visible }
+.journal-modes button { border:1px solid var(--line-2)!important; margin-right:-1px } .journal-modes button:first-child { border-radius:var(--radius) 0 0 var(--radius) } .journal-modes button:last-child { border-radius:0 var(--radius) var(--radius) 0 }
+.demo-notice { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px var(--pad); background:var(--brand-weak); font-size:15px }
+.demo-notice small { display:block; color:var(--ink-2) }
+.demo-notice button { display:inline-flex; align-items:center; gap:6px; min-height:var(--hit); padding:0 12px; border:1px solid var(--line-2); background:var(--surface); white-space:nowrap }
+.ck { display:grid; grid-template-columns:minmax(0,1fr) 384px }
+.ck-main { min-width:0; display:flex; flex-direction:column }
+/* What each lens found, side by side: the open one leads into the chart. */
+.ck-lenses { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-bottom:1px solid var(--line) }
+.ck-lenses button { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:0 8px; padding:9px var(--pad) 10px; border-radius:0; color:var(--ink-2); font-size:15px }
+.ck-lenses button+button { border-left:1px solid var(--line) }
+.ck-lenses b { grid-column:1/3; grid-row:2; font:600 24px/1.2 var(--figures); font-variant-numeric:tabular-nums lining-nums; color:var(--ink-3) }
+.ck-lenses b[data-tone=gain] { color:var(--gain) } .ck-lenses b[data-tone=loss] { color:var(--loss) }
+.ck-lenses small { grid-column:3; grid-row:2; align-self:end; padding-bottom:2px }
+.ck-lenses button:hover { background:var(--hover) }
+.ck-lenses button[aria-pressed=true] { box-shadow:inset 0 -3px var(--brand); color:var(--brand-dark); background:var(--brand-weak); font-weight:500 }
+.ck-lenses button[aria-pressed=true] small { color:var(--ink-2) }
+.ck-lenses :focus-visible,.ck-lenses button:focus-visible { outline-offset:-3px }
+.ck-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px 24px; padding:12px var(--pad) 0 }
+.ck-figure { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 12px }
+.ck-figure strong { font:600 56px/1.05 var(--figures); font-variant-numeric:tabular-nums lining-nums; letter-spacing:-.01em }
+.ck-figure small { font-size:16px; color:var(--ink-2) }
+.ck-line { font-size:16px; line-height:1.4; color:var(--ink-2) }
+.ck-line span { white-space:nowrap } .ck-line :is(b,span) { color:var(--ink) }
+.ck-line i { white-space:nowrap; font-style:normal; font-size:14px; padding:1px 7px; background:var(--cost-weak); color:#5e3d05; border-radius:2px }
+.ck-probe { display:grid; justify-items:end; gap:4px; font-size:15px; color:var(--ink-2); white-space:nowrap }
+.ck-back { min-height:var(--hit); padding:0 12px; border:1px solid var(--line-2) } .ck-back:hover { background:var(--hover) }
+.ck-chart { flex:1; position:relative; min-height:clamp(290px,calc(100vh - 560px),480px); cursor:pointer; touch-action:pan-y; user-select:none; -webkit-user-select:none }
+.ck-chart svg { position:absolute; inset:0; display:block }
+.ck-chart:focus-visible { outline-offset:-3px }
+.ck-lane { fill:var(--brand); fill-opacity:.08 }
+.ck-bar { fill:var(--none) } .ck-bar.gain { fill:var(--gain-mid) } .ck-bar.loss { fill:var(--loss-mid) }
+.ck-bar.gain.now { fill:var(--gain) } .ck-bar.loss.now { fill:var(--loss) }
+.ck-value { paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round; font-size:15px; font-weight:500; fill:var(--ink) } .ck-value.gain { fill:var(--gain) } .ck-value.loss { fill:var(--loss) } .ck-value.now { font-size:18px; font-weight:600 }
+.ck-name { font-size:15px; fill:var(--ink) } .ck-name.now { font-weight:600; fill:var(--brand-dark) }
+.ck-empty { flex:1; display:grid; place-content:center; justify-items:center; gap:10px; min-height:240px; color:var(--ink-2) }
+.ck-rows { margin:0 var(--pad); padding:10px 0 14px; display:grid; gap:8px; border-top:1px solid var(--line) }
+.ck-row p { font-size:15px; line-height:1.5; color:var(--ink-2) } .ck-row p b { margin-inline:6px }
+.ck-row>div { position:relative; height:max(28px,var(--hit)) }
+.ck-row :is(button,i) { position:absolute; top:0; height:100%; border-radius:0; border-right:1px solid var(--surface) }
+.ck-row.gain button { background:var(--gain-strong) } .ck-row.loss button { background:var(--loss-strong) }
+.ck-row.gain i { background:var(--gain-mid) } .ck-row.loss i { background:var(--loss-mid) }
+.ck-row button:hover { filter:brightness(.88) }
+.ck-row button[aria-pressed=true] { background:var(--ink) } .ck-row button:focus-visible { z-index:1 }
+.ck-side { border-left:1px solid var(--line); min-width:0; display:flex; flex-direction:column }
+.ck-side .card-head { padding-block:8px; min-height:52px } .ck-side h2 small { font-size:15px; color:var(--ink-2); margin-left:4px }
+.ck-save,.review-template { display:inline-flex; align-items:center; gap:6px; min-height:var(--hit); padding:0 12px; border:1px solid var(--line-2); font-size:15px }
+:is(.ck-save,.review-template):hover { background:var(--hover) }
+.ck-facts { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line); border-block:1px solid var(--line) }
+.ck-facts div { display:block; border:0; background:var(--surface); padding:7px var(--pad) } .ck-facts div:last-child:nth-child(odd) { grid-column:1/-1 }
+.ck-facts dt { font-size:14px; line-height:1.4; color:var(--ink-3) } .ck-facts dd { margin:0; text-align:left; font-size:16px; font-weight:600; line-height:1.4 }
+.review-trade { width:100%; display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto auto; align-items:center; gap:10px; min-height:54px; padding:6px var(--pad); border-radius:0; border-bottom:1px solid var(--line); font-size:14px; line-height:1.35 }
+.review-trade>span:first-child { font-size:15px } .review-trade small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.review-trade>span:nth-child(2) { color:var(--ink-2) } .review-trade>b { font-size:16px }
+.review-trade:hover { background:var(--hover) } .review-trade.hit { background:var(--brand-weak); box-shadow:inset 3px 0 var(--brand) } .review-trade:focus-visible { outline-offset:-3px }
+.positive { color:var(--gain) } .negative { color:var(--loss) }
+.review-missing { padding:14px var(--pad); color:var(--ink-2) } .review-template { margin:0 var(--pad) 14px }
+.ck-pages { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px var(--pad); font-size:15px }
+.ck-note { margin-top:auto; padding:10px var(--pad) 14px; border-top:1px solid var(--line); font-size:14px; line-height:1.45; color:var(--ink-2) }
+.ck-table tr.now td { background:var(--brand-weak) }
+
+/* Flags beside the running total. */
+.flag { padding:10px var(--pad); border-top:1px solid var(--line); font-size:15px; display:grid; grid-template-columns:1fr auto; gap:0 10px } .flag p { color:var(--ink-2); grid-column:1/-1 }
+
+.week-grid button { display:grid; align-content:center; line-height:1.25; min-height:max(52px,calc((100vh - 420px)/6)) }
+.week-grid b { font-size:16px } .week-grid small { font-size:14px; line-height:1.2; color:inherit } .week-grid .none { color:var(--ink-3) }
+.week-grid .gain.s1 { background:#e6f3ec } .week-grid .gain.s2 { background:#bfdfcf } .week-grid .gain.s3 { background:#8cc7aa }
+.week-grid .loss.s1 { background:#fae9e7 } .week-grid .loss.s2 { background:#f2cac6 } .week-grid .loss.s3 { background:#e8a29b }
+.week-main .space { height:clamp(360px,calc(100vh - 400px),560px) }
+.slot-details { display:grid; align-content:start; gap:14px }
+.slot-details .presets button { min-height:44px; white-space:normal; line-height:1.2 }
+.slot-controls { display:grid; grid-template-columns:auto 1fr; gap:8px }
+.week-numbers { display:grid; grid-template-columns:repeat(3,1fr); gap:12px } .week-numbers .lead { grid-column:1/-1 }
+.week-numbers small { display:block } .week-numbers b { font-size:18px }
+.week-numbers .lead b { font:600 44px/1.15 var(--figures); font-variant-numeric:tabular-nums lining-nums }
+
+.inspection { display:grid; grid-template-columns:minmax(0,1fr) 384px }
+.movement { min-width:0 }
+.inspection header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:12px var(--pad) }
+.scale-top { display:flex; justify-content:space-between; align-items:end; padding:0 var(--pad) 12px; font-size:15px }
+.scale-top strong { display:block; font:600 48px/1.1 var(--figures); font-variant-numeric:tabular-nums lining-nums } .scale-top small { font-size:15px; color:var(--ink-2) }
+.scale-top div:last-child { display:grid; text-align:right }
+.size-plot { position:relative; display:flex; align-items:end; gap:3px; height:clamp(200px,calc(100vh - 520px),360px); margin:26px var(--pad) 0; border-bottom:1px solid #7c879b }
+.size-column { flex:1; height:var(--h); background:#a9b4c6; min-width:2px } .size-column.current { background:var(--brand) }
+.typical { position:absolute; inset-inline:0; border-top:1px dashed var(--ink) } .typical b { position:absolute; left:0; bottom:2px; font-size:14px; background:var(--surface); padding:0 4px }
+.size-axis { display:flex; justify-content:space-between; padding:4px var(--pad); font-size:14px; color:var(--ink-3) }
+.pattern-pager { display:flex; align-items:center; justify-content:center; gap:12px; padding:8px; border-top:1px solid var(--line); margin-top:8px; font-size:15px }
+.pattern-pager button { display:grid; place-items:center; width:max(36px,var(--hit)); height:max(36px,var(--hit)); border:1px solid var(--line-2) } .pattern-pager button:enabled:hover { background:var(--hover) }
+.sequence { display:grid; align-content:start; border-left:1px solid var(--line); padding:14px var(--pad) }
+.event { display:grid; padding:10px 0 10px 20px; border-left:1px solid var(--line-2); position:relative; font-size:15px; color:var(--ink-2) }
+.event:before { content:""; position:absolute; left:-5px; top:15px; width:9px; height:9px; background:var(--surface); border:2px solid var(--brand); border-radius:50% }
+.event strong { font-size:22px; line-height:1.35 } .event strong:not(.up,.down) { color:var(--ink) }
+.sequence>small:first-of-type { margin-bottom:8px }
+.elapsed { display:flex; align-items:center; gap:8px; padding:4px 0 4px 20px; border-left:1px solid var(--line-2); font-size:14px; color:var(--ink-3) }
+.sequence>small:last-child { margin-top:12px }
+.subset { display:flex; align-items:center; gap:12px; padding:0 var(--pad) 8px; font-size:15px } .subset button { min-height:var(--hit); padding:0 12px; border:1px solid var(--line-2) }
+
+/* Daily results: a small sheet per month. */
+.cal-months { display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:1px; background:var(--line); border-top:1px solid var(--line) }
+.cal-month { background:var(--surface); padding:12px var(--pad) 16px; min-width:0 }
+.cal-head { display:flex; align-items:baseline; gap:12px; padding-bottom:6px } .cal-head span { font-weight:600 } .cal-head small { margin-left:auto }
+.calendar>.helper { padding:0 var(--pad) 12px } .cal-scroll { overflow-x:auto }
+.cal-table { width:100%; border-collapse:separate; border-spacing:2px; table-layout:fixed }
+.cal-table th { background:none; border:0; padding:2px 0; text-align:center; font-size:14px; font-weight:400; color:var(--ink-3) }
+.cal-table td { height:46px; padding:3px 5px; border:0; vertical-align:top; text-align:right; line-height:1.25; background:var(--sunk) } .cal-table .cal-empty { background:none }
+.cal-day span { display:block; text-align:left; font-size:13px; color:var(--ink-3) } .cal-day b { font-size:15px }
+.cal-up.cal-1 { background:#e6f3ec } .cal-up.cal-2 { background:#bfdfcf } .cal-up:is(.cal-3,.cal-4) { background:#8cc7aa }
+.cal-down.cal-1 { background:#fae9e7 } .cal-down.cal-2 { background:#f2cac6 } .cal-down:is(.cal-3,.cal-4) { background:#e8a29b }
+:is(.cal-up,.cal-down,.cal-flat) span { color:var(--ink-2) } :is(.cal-3,.cal-4) span { color:var(--ink) }
+
+@media(max-width:1100px) { .ck,.inspection { grid-template-columns:minmax(0,1fr) 320px } }
+@media(max-width:859px) {
+  .ck,.inspection { grid-template-columns:minmax(0,1fr) } .ck-side,.sequence { border-left:0; border-top:1px solid var(--line) }
+  .week-grid button { min-height:52px } .ck-chart { min-height:330px }
+}
+@media(max-width:699px) {
+  #content>.journal-modes { display:flex; padding-block:8px } .journal-modes button { flex:1; padding-inline:4px }
+  .ck-lenses button { grid-template-columns:auto 1fr; padding:7px 10px 8px; gap:0 6px } .ck-lenses b { grid-column:1/-1; font-size:21px } .ck-lenses small { grid-column:1/-1; grid-row:3; min-height:20px }
+  .ck-head { display:block; padding-top:8px } .ck-figure strong { font-size:46px } .ck-line { font-size:15px } .ck-probe { display:flex; align-items:center; justify-content:space-between; min-height:44px }
+  .ck-chart { min-height:270px; flex:none } .ck-value { font-size:14px } .ck-value.now { font-size:15px } .ck-name { font-size:14px }
+  .week-main .value-grid button { min-height:50px } .week-grid b { font-size:14px } .week-main .card-head .head-tools { width:100%; justify-content:space-between } .week-main .space { height:340px }
+  .cal-months { grid-template-columns:minmax(0,1fr) } .cal-table td { padding:2px 3px } .cal-day b { font-size:14px } .cal-head { flex-wrap:wrap; gap:0 10px }
+  .demo-notice { flex-wrap:wrap }
+  .size-plot { height:200px } .scale-top strong { font-size:38px }
+}

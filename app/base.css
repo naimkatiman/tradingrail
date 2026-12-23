@@ -179,3 +179,4 @@ footer { padding:14px var(--edge) 20px; font-size:14px; color:var(--ink-3) }
 }
 @media(max-width:349px) { .brand img { display:none } .brand b { margin-left:10px } }
 @media(prefers-reduced-motion:reduce) { *,*:before,*:after { transition:none!important; animation:none!important; scroll-behavior:auto!important } }
+.below { display:grid; grid-template-columns:minmax(0,1fr); gap:1px; background:var(--line)!important } .below>* { background:var(--surface); min-width:0 }

@@ -23,7 +23,7 @@ import { exampleWithCharges as example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
 import { escape, icon, small, button, mirror, names, badge, date } from './ui.js'
-import { chartData } from './charts.js'
+import { chartData, plot } from './charts.js'
 import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
 import { risk, trader } from './portfolio-view.js'
 import { replay } from './desk.js'
@@ -141,7 +141,7 @@ function refreshChart(r=current) {
     const i=r.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,r,i)
   }
-  if(!node.closest('.sp-stage'))return
+  if(!node.closest('.sp-stage'))return void plot(node,chartData(ctx,r))
   const drive=(axis,cost,done)=>{
     const input=inputById('ctrl-'+axis)
     if(input.value!==String(cost)){
