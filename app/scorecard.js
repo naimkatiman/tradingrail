@@ -1,6 +1,6 @@
 import { cardInfo,cardLabel } from './card-data.js'
 
-const ink='#0f1a2e',soft='#3c4860',hair='#dfe3ea',navy='#0d192e',blue='#1b49c9',loss='#b0322b',gain='#16704e',cost='#a8701a'
+const ink='#0f1a2e',soft='#3c4860',hair='#dfe3ea',navy='#0d192e',blue='#2157e6',loss='#b0322b',gain='#16704e',cost='#a8701a'
 
 // All coordinates refer to the exported 1440 by 960 PNG. CSS scales a
 // single canvas, so the review and the file contain identical pixels.
@@ -30,8 +30,8 @@ export function drawCard(canvas,info) {
   text(info.tool,506,77,44,'#b9c5da',400,440)
   // What the figures are made from: synthetic, demo or the reader's own files.
   const kind=info.broker?'StocksTrader demo':info.sample?'Synthetic data':'Local data'
-  block(1024,40,348,72,info.sample?'#f8ecd2':'#e8eefb')
-  text(kind,1198,77,38,info.sample?'#6a430a':'#12368f',600,320,'center')
+  block(1024,40,348,72,info.sample?'#f8ecd2':'#e7eefc')
+  text(kind,1198,77,38,info.sample?'#6a430a':'#163f9f',600,320,'center')
   const signed=/^[+-]/.test(info.value)
   text(info.title,68,224,46,soft,400,1300)
   text(info.value,62,364,196,info.negative?loss:signed?gain:ink,600,1310,'left','Barlow Figures')

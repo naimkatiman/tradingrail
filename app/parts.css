@@ -34,7 +34,7 @@
 .segmented button,.lab-modes button,.presets button,.map-filters button { min-height:var(--hit); min-width:44px; padding:0 13px; font-size:14px; color:var(--ink-2); border-radius:0; text-align:center; white-space:nowrap }
 :is(.segmented,.lab-modes,.presets,.map-filters) button+button { border-left:1px solid var(--line) }
 :is(.segmented,.lab-modes,.presets,.map-filters) button:enabled:not([aria-pressed=true]):hover { background:var(--hover) }
-:is(.segmented,.lab-modes,.presets,.map-filters) button[aria-pressed=true] { background:var(--brand-dark); color:#fff; font-weight:500 }
+:is(.segmented,.lab-modes,.presets,.map-filters) button[aria-pressed=true] { background:var(--brand); color:#fff; font-weight:500 }
 :is(.segmented,.lab-modes,.presets,.map-filters) :focus-visible { outline-offset:-2px }
 .lab-modes { justify-self:start }
 .lab-modes button { padding-inline:18px }
@@ -99,6 +99,13 @@ dd { font-weight:600; text-align:right; overflow-wrap:anywhere; min-width:0 }
 .flag { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:2px 12px; padding:11px var(--pad); border-top:1px solid var(--line); font-size:14px }
 .flag p { width:100%; font-size:14px; color:var(--ink-3) }
 
+/* The rail: the navy bar every main chart stands on, and the blue block that names the reading. */
+.rail { fill:var(--navy) } .rail-zone { fill:var(--navy-ink); fill-opacity:.42 }
+.rail-notch { stroke:var(--navy-ink); stroke-width:1; fill:none }
+svg .rail-tick { font-size:14px; fill:var(--navy-ink) }
+.rail-cut rect { fill:var(--brand) } svg .rail-cut text { font-size:15px; font-weight:600; fill:#fff }
+.rail-post { stroke:var(--navy); stroke-width:2; fill:none }
+
 /* Flat charts */
 .plot { position:relative; height:300px; margin:0 var(--pad) 12px calc(var(--pad) - 8px); cursor:crosshair; touch-action:pan-y; user-select:none; -webkit-user-select:none }
 .pair .plot { height:280px }
@@ -152,7 +159,7 @@ svg .price-label.gain { fill:var(--gain) } svg .price-label.loss { fill:var(--lo
 .slice-drop { stroke:var(--ink-3); stroke-dasharray:2 3 }
 .drop-study .slice.quiet .slice-line { stroke-width:.8 } .drop-study .slice:not(.now) .slice-fill { fill-opacity:.025 } .drop-study .slice:not(.now) .slice-foot { stroke:none }
 .slice circle { fill:#5a667d; stroke:var(--surface) }
-.slice.over .slice-line { stroke:#a87b3a } .slice.over .slice-fill { fill:var(--cost) } .slice.over circle { fill:var(--cost) }
+.slice.over .slice-line { stroke:var(--charge) } .slice.over .slice-fill { fill:var(--charge) } .slice.over circle { fill:var(--charge) }
 .drop-study .slice.over .slice-line { stroke:var(--loss-strong) } .drop-study .slice.over .slice-fill { fill:var(--loss) }
 .slice.now .slice-line { stroke:var(--brand); stroke-width:2.5 } .slice.now .slice-fill { fill:var(--brand); fill-opacity:.16 } .slice.now circle { fill:var(--brand) }
 .drop-study .slice.now.over .slice-line { stroke:var(--loss) } .drop-study .slice.now.over circle { fill:var(--loss) }
@@ -189,6 +196,7 @@ svg .pick-label { font-size:14px; font-weight:600; fill:var(--ink); paint-order:
   .split>:last-child { border-left:0; border-top:1px solid var(--line) }
 }
 @media(max-width:699px) {
+  svg .rail-tick { font-size:13.5px } svg .rail-cut text { font-size:14px }
   .metrics { grid-template-columns:1fr 1fr }
   .metric { padding:10px var(--pad) }
   .metric:nth-child(odd) { border-left:0 }

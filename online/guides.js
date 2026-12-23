@@ -85,10 +85,10 @@ const face = (file, weight) => `@font-face{font-family:Barlow;font-weight:${weig
 const css = `${face('barlow-regular', 400)}${face('barlow-semibold', 600)}
 *{box-sizing:border-box}body{margin:0;background:#fff;color:#0f1a2e;font:17px/1.6 Barlow,"Segoe UI",system-ui,sans-serif;font-synthesis:none}
 header{background:#0d192e}nav,main,footer{width:min(760px,100%);margin:auto;padding-inline:20px}nav{display:flex;justify-content:space-between;align-items:center;min-height:56px}
-nav a{color:#fff;text-decoration:none;line-height:44px}nav a:first-child{font-size:22px;font-weight:600}nav a:hover{text-decoration:underline}a{color:#1b49c9;text-underline-offset:2px}
+nav a{color:#fff;text-decoration:none;line-height:44px}nav a:first-child{font-size:22px;font-weight:600}nav a:hover{text-decoration:underline}a{color:#2157e6;text-underline-offset:2px}
 b{font-weight:600}h1{font-size:clamp(28px,5vw,38px);font-weight:600;line-height:1.18;margin:36px 0 14px}h2{font-size:22px;font-weight:600;line-height:1.3;margin:32px 0 8px;padding-top:20px;border-top:1px solid #dfe3ea}.lead{font-size:19px;color:#3c4860}
-ol,ul{padding-left:22px}li{margin:6px 0}code{background:#edf0f5;padding:1px 5px;border-radius:3px;font-size:15px;overflow-wrap:anywhere}:focus-visible{outline:2px solid #1b49c9;outline-offset:2px}nav :focus-visible{outline-color:#fff}
-.cta{display:inline-block;margin:28px 0 10px;padding:9px 20px;border-radius:3px;background:#1b49c9;color:#fff;font-weight:600;text-decoration:none}.cta:hover{background:#12368f}
+ol,ul{padding-left:22px}li{margin:6px 0}code{background:#edf0f5;padding:1px 5px;border-radius:3px;font-size:15px;overflow-wrap:anywhere}:focus-visible{outline:2px solid #2157e6;outline-offset:2px}nav :focus-visible{outline-color:#fff}
+.cta{display:inline-block;margin:28px 0 10px;padding:9px 20px;border-radius:3px;background:#2157e6;color:#fff;font-weight:600;text-decoration:none}.cta:hover{background:#163f9f}
 .cards{list-style:none;padding:0;border-top:1px solid #dfe3ea}.cards li{border-bottom:1px solid #dfe3ea;padding:16px 0;margin:0}.cards a{font-weight:600;font-size:19px}.cards p{margin:4px 0 0;color:#3c4860}
 footer{color:#3c4860;font-size:15px;margin-top:44px;padding-block:20px 40px;border-top:1px solid #dfe3ea}`
 

@@ -202,17 +202,17 @@ input::file-selector-button { min-height:calc(var(--hit) - 4px); margin-right:12
 .tick-summary>div:first-child { font-weight:600 }
 .tick-costs { grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; margin-top:8px; color:var(--ink-2) }
 .tick-costs b { display:block; font:600 44px/1.1 var(--figures); font-variant-numeric:tabular-nums lining-nums; color:var(--ink) }
-.tick-costs>div+div { border-left:1px solid var(--line); padding-left:20px } .tick-costs>div+div b { color:var(--cost) }
+.tick-costs>div+div { border-left:1px solid var(--line); padding-left:20px } .tick-costs>div+div b { color:var(--charge) }
 .tick-legend { display:flex; flex-wrap:wrap; align-items:center; gap:2px 16px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); font-size:15px } .tick-legend b { margin-right:auto }
-.tick-legend span:before { content:""; display:inline-block; width:12px; height:12px; margin-right:6px; vertical-align:-1px; background:var(--brand) } .tick-legend span+span:before { background:var(--spread) }
+.tick-legend span:before { content:""; display:inline-block; width:12px; height:12px; margin-right:6px; vertical-align:-1px; background:var(--brand) } .tick-legend span+span:before { background:var(--charge) }
 .tick-hours { position:relative; display:flex; gap:2px; overflow-x:auto; padding:6px 3px 8px }
 .tick-hours button { flex:1 0 36px; padding:6px 0; font-size:14px; text-align:center }
 .tick-hours button:hover { background:var(--hover) }
 .tick-hours button[aria-pressed=true] { background:var(--brand-weak); box-shadow:inset 0 -3px var(--brand); font-weight:600 }
 .tick-hours button:focus-visible { outline-offset:-2px }
 .tick-columns { position:relative; display:block; height:150px; margin-bottom:4px; border-bottom:1px solid var(--ink); background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 25%) }
-.tick-columns i { position:absolute; inset:auto 12% 0; background:var(--spread) } .tick-columns i+i { right:42%; background:var(--brand) }
-.tick-reading { display:flex; align-items:baseline; gap:2px 12px; flex-wrap:wrap; padding:12px 0; margin-bottom:12px; border-block:1px solid var(--line); min-height:98px } .tick-reading strong { color:var(--cost) } .tick-reading span { width:100% }
+.tick-columns i { position:absolute; inset:auto 12% 0; background:var(--charge) } .tick-columns i+i { right:42%; background:var(--brand) }
+.tick-reading { display:flex; align-items:baseline; gap:2px 12px; flex-wrap:wrap; padding:12px 0; margin-bottom:12px; border-block:1px solid var(--line); min-height:98px } .tick-reading strong { color:var(--charge) } .tick-reading span { width:100% }
 .tick-contribute { margin-top:12px; border-top:1px solid var(--line); padding-top:8px }
 .tick-contribute-grid { display:grid; grid-template-columns:1fr 160px; gap:12px; margin:12px 0 } .tick-contribute-grid label { display:grid; gap:4px; font-size:15px } .tick-contribute-grid :is(input,select) { width:100% }
 .tick-contribute-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px }

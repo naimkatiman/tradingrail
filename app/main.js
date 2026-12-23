@@ -33,6 +33,7 @@ import { checkFiles, verificationResult } from './record-view.js'
 import { cardInfo } from './card-data.js'
 import { shareSummary } from './scorecard.js'
 import { paperSize } from './paper.js'
+import { watchMinus } from './minus.js'
 import { remember, recall, forget } from './memory.js'
 import { snapshot, restore, viewFor } from '../lib/saved.js'
 
@@ -50,6 +51,7 @@ const ctx = {
   snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'periods', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, practiceSample:null, practicePlan:null, playing:false, speed:1,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, practiceSide:1, advanced:false
 }
 paperSize()
+watchMinus()
 let closeMarket, closeReview, desk, current, timer, notice, generation=0
 // Entry windows open on the visitor's own clock, when the week picker offers it.
 const localOffset=()=>{const o=-new Date().getTimezoneOffset();return offsets.includes(o)?o:0}
@@ -124,6 +126,7 @@ function header() {
   const name=`<div class="tool-name"><h1>${names[view]}</h1><p>${questions[view]}</p></div>`
   if(view==='market'){
     el('heading').innerHTML=name+'<div class="dataset">'+chip+'</div>'
+    el('sheet-line').textContent=''
     return
   }
   const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars
@@ -131,8 +134,11 @@ function header() {
     signals:d.signals.length+' signals', lab:(current?.rows?.length??0)+' candidates' }[view]
   const last=view==='replay'&&ctx.practice?ctx.practice.cursor-1:rows?.length-1
   const start=rows?.length?date(rows[0].t):'',end=rows?.length?date(rows[last].t):''
-  const sub=[count,!['journal','risk'].includes(view)&&m?intervalText(m):'',start?(start.slice(-4)===end.slice(-4)&&start!==end?start.slice(0,-5):start)+(end===start?'':' – '+end):'','UTC'].filter(Boolean)
-  el('heading').innerHTML=name+`<div class="dataset">${chip}<div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}</div></div>`
+  const period=start?(start.slice(-4)===end.slice(-4)&&start!==end?start.slice(0,-5):start)+(end===start?'':' – '+end):''
+  const sub=[count,!['journal','risk'].includes(view)&&m?intervalText(m):'',period,'UTC'].filter(Boolean)
+  el('heading').innerHTML=name+`<div class="dataset">${chip}<div class="sub">${sub.map(x=>'<span'+(x===period?' class="period"':'')+'>'+x+'</span>').join('')}</div></div>`
+  // A phone heading keeps the period; the dataset's whole line stands at the foot of the page.
+  el('sheet-line').textContent=sub.join(' · ')
 }
 
 const exitSelection={id:null}
