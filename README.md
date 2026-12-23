@@ -72,6 +72,17 @@ Checked again after every new signal, as a CI gate does, a t-test wrongly approv
 
 The price is patience: it approves a real +0.20R edge 37% of the time at 300 signals and 94% at 1,000. `UNPROVEN` means "not enough evidence yet", not "bad". A pass is about the signals you supplied. It cannot promise the next one.
 
+### Does your strategy peek at the future?
+
+The most common reason a backtest looks too good is a rule that reads a price it could not have known yet: the next candle, a day's close at noon, an average of the whole history. Run your strategy twice, once on all your prices and once on prices that stop at a cut time, and compare the signals:
+
+```sh
+npx -y github:naimkatiman/tradingrail peek --suggest --full signals-full.csv
+npx -y github:naimkatiman/tradingrail peek --full signals-full.csv --cut signals-cut.csv --cut-at "2026-03-02 14:05:00"
+```
+
+A rule that reads only the past gives identical signals up to the cut. Any signal there that changed, vanished or appeared needed later prices, and the command exits with code 3. `--cut-at` is the time of the last price kept in the shortened run. A next-candle peek only shows at the bar just before the cut, so `--suggest` picks cut times at your own signals; try two or three. Your strategy runs only on your own machine.
+
 ### Does that Telegram signal channel make money after costs?
 
 1. In Telegram Desktop, open the channel, choose Export chat history, pick JSON and untick photos and files.
@@ -132,7 +143,7 @@ Claude Desktop, Cursor and other clients:
 }
 ```
 
-Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, `verify_public_record` and `extract_telegram_signals`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split, a luck test and a SHA-256 report digest.
+Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, `verify_public_record`, `check_lookahead` and `extract_telegram_signals`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split, a luck test and a SHA-256 report digest.
 
 ### Measure what your broker actually quoted
 

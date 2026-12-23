@@ -11,6 +11,7 @@ import { report, checkReport } from '../lib/reports.js'
 import { spreadStats } from '../lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex } from '../lib/spread-index.js'
 import { startMcpServer } from '../mcp.js'
+import { peekCheck, peekText, suggestCuts } from '../lib/peek.js'
 import { extractTelegram, extractedCsv, SKIP_REASONS } from '../lib/telegram-extract.js'
 import { formatAuditText, formatAuditMarkdown, formatIndexMarkdown } from '../lib/cli-format.js'
 import { edgeSentence } from '../lib/edge.js'
@@ -26,6 +27,10 @@ Usage:
   tradingrail template <kind> [SYMBOL]  Print a synthetic sample file (${Object.keys(templates).join(', ')})
   tradingrail telegram <result.json> [--symbol SYM] [--target first|last] [--zone skip|first|mid]
                                         Turn a Telegram Desktop channel export into a signal CSV to review
+  tradingrail peek --full <a.csv> --cut <b.csv> --cut-at <time> [--grace <min>]
+                                        Catch signals that used prices from the future (exit 3);
+                                        --cut-at is the last price time in the shortened run.
+                                        "peek --suggest --full <a.csv>" picks good cut times
   tradingrail audit [options]           Replay signals, stress strategies, or check reports (+ CI gates)
   tradingrail spreads [options]         Measure observed MT5/tick spreads by UTC hour or emit a signed receipt
   tradingrail index verify <files...>   Verify tradingrail-spread/0.1 receipts
@@ -299,6 +304,34 @@ async function runTelegram(args) {
   console.error(lines.join('\n'))
 }
 
+async function runPeek(args) {
+  const { values: v } = parseArgs({ args, allowPositionals: false, options: {
+    help: { type: 'boolean', short: 'h' }, full: { type: 'string' }, cut: { type: 'string' }, 'cut-at': { type: 'string' },
+    grace: { type: 'string' }, offset: { type: 'string' }, format: { type: 'string' }, summary: { type: 'string' },
+    suggest: { type: 'boolean' }
+  } })
+  if (v.help) return console.log(usage)
+  if (v.suggest) {
+    if (!v.full) throw Error('Give --full <signals from the full prices>.')
+    const cuts = suggestCuts(await readLocalText(v.full), { offset: v.offset === undefined ? 0 : number(v.offset, 'offset') })
+    return console.log([
+      'Rerun your strategy on prices that end at each of these times (keep that bar, drop every later one),',
+      'then compare each run with --cut-at set to the same time:', '', ...cuts.map(c => '  ' + c)
+    ].join('\n'))
+  }
+  if (!v.full || !v.cut) throw Error('Give --full <signals from the full prices> and --cut <signals from the shortened prices>.')
+  const format = v.format ?? 'text'
+  if (!['json', 'text'].includes(format)) throw Error('Use --format text or json.')
+  const result = peekCheck(await readLocalText(v.full), await readLocalText(v.cut), {
+    cutAt: v['cut-at'],
+    graceMinutes: v.grace === undefined ? 0 : number(v.grace, 'grace'),
+    offset: v.offset === undefined ? 0 : number(v.offset, 'offset')
+  })
+  console.log(format === 'json' ? JSON.stringify(result, null, 2) : peekText(result))
+  if (v.summary) await appendFile(v.summary, '```text\n' + peekText(result) + '\n```\n')
+  if (result.verdict === 'peeks') process.exitCode = 3
+}
+
 function runTemplate(args) {
   const [kind, symbol = 'XAUUSD'] = args
   if (!kind || !(kind in templates)) throw Error('Choose a template: ' + Object.keys(templates).join(', ') + '.')
@@ -322,6 +355,7 @@ async function main() {
   if (command === 'init') return runInit(rest)
   if (command === 'template') return runTemplate(rest)
   if (command === 'telegram') return runTelegram(rest)
+  if (command === 'peek') return runPeek(rest)
   if (command === 'audit') return runAudit(rest)
   if (command === 'spreads') return runSpreads(rest)
   if (command === 'index') return runIndex(rest)
