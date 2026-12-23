@@ -1,7 +1,7 @@
 TradingRail
 ===========
 
-[Open TradingRail](https://tradingrail.com/) · [TradingRail in 30 seconds](https://naimkatiman.github.io/trading/tradingrail/) · [Live quotes](https://tradingrail.com/quotes/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/tradingrail/releases/download/tradingrail-v1.3.1/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
+[Open TradingRail](https://tradingrail.com/) · [TradingRail in 30 seconds](https://naimkatiman.github.io/trading/tradingrail/) · [Live quotes](https://tradingrail.com/quotes/) · [Open in Lite](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/tradingrail/releases/download/tradingrail-v1.3.1/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
 
 **See what spread, slippage and your own habits really cost your trading.** Free and open source. It runs in your browser with no sign-up and no broker login, and your files never leave your device.
 
@@ -194,7 +194,7 @@ Try the comparison
 ------------------
 
 1. Open SignalProof. In the synthetic gold example, 126 of 128 signals have a score. The modeled gross of +57.35R becomes +44.75R after costs. One R is the planned entry-to-stop distance.
-   Drag the chart or move the exit slider to see the running net at that point. Inspect exit opens the selected signal. You can also use the arrow keys and Enter. TradingRail keeps the same scored signal selected across 2D and 3D views and cost changes when available.
+   Drag the picture or move the spread to see what is left at each cost. Over time shows the running net at any exit: drag it or use the arrow keys, then Enter or Inspect opens the signal. TradingRail keeps the same scored signal selected across cost changes when available.
 
 2. Select Try 2× spread & slippage. The simulation changes the spread from 1.2 to 2.4 basis points and slippage from 0.4 to 0.8 basis points per side. Net becomes +36.69R. These numbers describe this example only.
 3. Open the comparison. Wider spreads move some simulated exits, so even the result before costs can change. Inspect the original and tested values for the same signal. Restore original returns to the prior settings.
@@ -213,7 +213,7 @@ Open http://127.0.0.1:4173 in your browser. To build a self-contained copy, run 
 
 For the hosted version run `npm run build:hosted` in a clean checkout. Only the allowlisted public assets (`index.html`, `demo/index.html`, `quotes/index.html`, `og.png`, `robots.txt`, `sitemap.xml`, `llms.txt`) in dist/public are served by the Worker in edge/wrangler.toml. Use the Worker to preview the sandbox, security headers and routes. The default local server intentionally serves only the offline workspace.
 
-Lite uses flat charts throughout the workspace. It works with keyboard navigation, has a dated exit selector and skips WebGL initialization. To start in this mode, add ?lite=1 before the route fragment.
+Lite uses flat charts throughout the workspace. It works with keyboard navigation, has a dated exit selector and leaves out the 3D choices. To start in this mode, add ?lite=1 before the route fragment.
 
 TradingRail keeps the original 0.1 calculation method and `holygrail/0.1` report identifier. This keeps previously exported reports verifiable.
 
@@ -262,7 +262,7 @@ Before interpreting a chart
 
 The included examples use artificial paths. No result establishes a profitable strategy, a safe account, an independently verified publication time or actual fills. This is research software. Past and simulated outcomes cannot predict future returns.
 
-[Design brief](docs/PROMPT.md) · [Original Sculta models and Three.js graphics](docs/graphics.md) · [File formats and methodology](docs/methodology.md) · [How to contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Design brief](docs/PROMPT.md) · [How the pictures are drawn](docs/graphics.md) · [File formats and methodology](docs/methodology.md) · [How to contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 Run the test suite with npm test. The license covers this software. Third-party datasets and user files keep their own terms.
 

@@ -10,7 +10,8 @@ const url = 'http://127.0.0.1:4173/'
 const results = []
 const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' · ' + detail : '')) }
 
-const heading = `document.querySelector('#topbar')?.innerText ?? ''`
+// The dataset chip (its name, Synthetic or Local files) stands in the view heading.
+const heading = `document.querySelector('#heading')?.innerText ?? ''`
 // Opens the import form, attaches the trades template and submits it.
 const importTrades = remember => `(async () => {
   document.querySelector('[data-action="import"]').click()

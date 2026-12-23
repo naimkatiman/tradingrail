@@ -1,7 +1,6 @@
 import '../offline.js'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { buildOgPng } from './og.js'
 import { guides, guidePage, guideIndex } from './guides.js'
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8').replaceAll('\r\n','\n')
@@ -63,7 +62,7 @@ const home=read('../dist/TradingRail.html')
   .replace('<html lang="en">','<html lang="en" data-online>')
   .replace("connect-src 'none';","connect-src 'none'; frame-src 'self';")
 write('index.html',home)
-write('og.png',buildOgPng())
+write('og.png',readFileSync(new URL('./og.png',import.meta.url)))
 write('robots.txt',robots)
 write('sitemap.xml',sitemap)
 write('llms.txt',llms)
