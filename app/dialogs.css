@@ -19,6 +19,30 @@ dialog code { font-size:14px; background:var(--hover); padding:1px 4px; overflow
 .problem,.success { padding:10px 14px; margin-top:12px; font-size:14px; border-left:3px solid var(--loss); background:var(--loss-weak); color:#8f2620 }
 .success { border-color:var(--gain); background:var(--gain-weak); color:#0e5a3d }
 
+/* First visit: the navy frame and the tool rail, with the first place to start in blue. */
+#dialog:has(.welcome) { width:min(620px,calc(100vw - 24px)) }
+#dialog:has(.welcome) header { padding:16px 12px 2px 24px; background:var(--navy); color:#fff; border:0 } #dialog:has(.welcome) header :focus-visible { outline-color:#fff }
+#dialog:has(.welcome) header h2 { font:600 34px/1.1 var(--figures); outline:0 } #dialog:has(.welcome) header .small { color:#fff } #dialog:has(.welcome) header .small:hover { background:#1a2a47 }
+#dialog:has(.welcome) .dialog-body { padding:0 }
+.welcome-lead { margin:0; padding:0 24px 18px; background:var(--navy); color:var(--navy-ink); font-size:16px; line-height:1.45 }
+.welcome-choices button { display:grid; grid-template-columns:var(--tool,88px) minmax(0,1fr) auto; align-items:stretch; gap:0 18px; width:100%; min-height:96px; padding:0 18px 0 0; text-align:left; border-radius:0 }
+.welcome-choices button>.icon { align-self:center; color:var(--ink-3) }
+.welcome-choices button:hover { background:var(--hover) } .welcome-choices button:focus-visible { outline-offset:-4px }
+.welcome-tool { display:grid; align-content:center; justify-items:center; gap:6px; background:var(--navy); color:var(--navy-ink); font-size:14px; font-weight:500 }
+.welcome-choices button:first-child .welcome-tool,.welcome-choices button:hover .welcome-tool { background:var(--brand); color:#fff }
+.welcome-text { display:grid; align-content:center; gap:2px; padding:12px 0; font-size:15.5px; line-height:1.35; color:var(--ink-2) } .welcome-text b { font-size:18px; font-weight:600; color:var(--ink) }
+.welcome-choices button+button .welcome-text,.welcome-choices button+button>.icon { border-top:1px solid var(--line) } .welcome-choices button+button>.icon { border:0 }
+.welcome-sample { display:flex; justify-content:flex-end; margin:0!important; padding:14px 18px; border-top:1px solid var(--line) }
+@media(max-width:480px) {
+  #dialog:has(.welcome) header { padding-left:18px } #dialog:has(.welcome) header h2 { font-size:min(25px,6.2vw) } .welcome-lead { padding:0 18px 14px; font-size:15px }
+  .welcome-choices button { --tool:72px; gap:0 14px; min-height:94px; padding-right:12px } .welcome-text { font-size:15px } .welcome-text b { font-size:17px }
+  .welcome-sample { padding:12px } .welcome-sample .btn { width:100% }
+}
+@media(max-height:480px) {
+  #dialog:has(.welcome) header { padding-block:4px 0 } #dialog:has(.welcome) header h2 { font-size:26px } .welcome-lead { padding-bottom:8px; font-size:15px }
+  .welcome-choices button { min-height:70px } .welcome-text { gap:0; padding:3px 0; font-size:14.5px } .welcome-text b { font-size:16px } .welcome-tool { gap:3px } .welcome-sample { padding-block:7px }
+}
+
 /* Import */
 .purpose { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:14px; font-size:15px }
 .drops { display:grid; margin:16px 0 8px; border-top:1px solid var(--line) }

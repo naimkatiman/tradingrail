@@ -51,6 +51,14 @@
 .lab-below>.lab-modes { margin:12px var(--pad); justify-self:start; position:relative }
 .lab-tabs { background:var(--surface); padding:12px var(--pad) 0; margin-bottom:-1px; z-index:1 }
 .lab-extra>summary { padding:10px var(--pad); min-height:52px; font-size:16px }
+.random-line { padding:0 var(--pad) var(--pad); outline:0 } .random-line .helper { margin:0 }
+.random-line .btn { margin-top:10px } .random-line .btn:disabled { cursor:wait }
+.random-problem { margin:8px 0 0; font-size:14px; color:var(--loss) } .random-problem:empty { display:none }
+/* These signals beside random moments in the same market, on one zero. */
+.random-bars { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:6px 12px; margin:4px 0 12px; font-size:14px; color:var(--ink-2) } .random-bars small { padding-top:2px }
+.random-track { position:relative; display:block; height:18px } .random-bar { position:absolute; top:0; bottom:0 }
+.random-bar.yours { background:var(--brand) } .random-bar.random { background:var(--charge) }
+.random-zero { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; background:var(--navy) }
 .lab-extra[open]>summary { border-bottom:1px solid var(--line) }
 
 /* Holdout: earlier against later signals. */

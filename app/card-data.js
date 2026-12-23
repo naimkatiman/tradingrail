@@ -5,8 +5,6 @@ import { tradeReview, zone } from '../lib/trade-review.js'
 // zero at the precision shown carries no sign, as on the page.
 const signed=(n,format)=>{const text=format(n);return /[1-9]/.test(text)?(n>0?'+':'')+text:text.replace(/^-/,'')}
 
-// Build the image from a fixed list of aggregates. Never pass source labels,
-// timestamps, symbols or individual orders to the canvas.
 // The Checkup's finding for the image: the entry window that lost most, as a
 // four-hour bucket on the trader's clock. A bucket, never a trade's time.
 function weakest(rows,offset){
@@ -18,6 +16,8 @@ function weakest(rows,offset){
   return ['Entries '+from+'–'+to+' '+zone(offset).replace(/:00$/,''),amount(g.value)]
 }
 
+// Build the image from a fixed list of aggregates. Never pass source labels,
+// timestamps, symbols or individual orders to the canvas.
 export function cardInfo(view,demo,r,counts,broker=false,offset=0) {
   const base={tool:names[view],sample:demo,counts,...(broker?{broker:true}:{})}
   if(view==='risk'){
@@ -32,11 +32,12 @@ export function cardInfo(view,demo,r,counts,broker=false,offset=0) {
       foot:counts?'Observed snapshots only':n+' snapshots · Account currency · Snapshots only'}
   }
   if(view==='journal'){
-    const n=r.rows.length
-    return {...base,title:broker?(counts?'Settled deals':'Settled P&L'):counts?'Closed positions':'Reported net result',value:counts?String(n):signed(r.net,amount),
+    const n=r.rows.length,worst=counts?null:weakest(r.rows,offset)
+    // finding: the first detail is the window that lost most, drawn as a loss.
+    return {...base,...(worst?{finding:true}:{}),title:broker?(counts?'Settled deals':'Settled P&L'):counts?'Closed positions':'Reported net result',value:counts?String(n):signed(r.net,amount),
       negative:!counts&&signed(r.net,amount).startsWith('-'),gauge:'Positive',part:r.wins,total:n,
       details:counts?[['Positive',r.wins],['Zero or loss',n-r.wins],['Flagged',r.flagged]]:
-        [weakest(r.rows,offset)??[broker?'Deals':'Positions',n],['Drawdown',signed(-r.drawdown,amount)],['Flagged',r.flagged]],
+        [worst??[broker?'Deals':'Positions',n],['Drawdown',signed(-r.drawdown,amount)],['Flagged',r.flagged]],
       foot:counts?'Flags can overlap positive or losing trades':broker?'Account currency · Settled demo deals':'Account currency · Closed positions only'}
   }
   const s=r.summary,practice=view==='replay'

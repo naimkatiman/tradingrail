@@ -92,13 +92,16 @@ export function dialogContent(action,ctx,r,index) {
     case 'review-costs':return ['What changed?',impactPanel(ctx,r)]
     case 'records':return ['Public records',recordTour+recordsForm]
     case 'import':return ['Use my data',importForm(ctx.view==='market'?'all':ctx.view)]
-    case 'welcome':return ['What do your trades say?',`<p class="welcome-lead">Drop in your trade history and see which hours, trade sizes and fees cost you money. Your files stay in this browser and nothing is uploaded.</p>
-      <div class="choices welcome-choices">
-        <button type="button" data-action="review-file">${icon('journal',22)} <span>Check my trades<small>MT5 or MT4 report, or a trades CSV</small></span>${icon('right')}</button>
-        <button type="button" data-action="review-signals">${icon('signals',22)} <span>Test a signal channel<small>Telegram export plus price history</small></span>${icon('right')}</button>
-        <button type="button" data-action="spread-review">${icon('chart',22)} <span>Check my broker spread<small>MT5 tick export, hour by hour</small></span>${icon('right')}</button>
+    // The first thing a visitor sees. Its left edge is the tool rail, so each choice names the tool it opens.
+    case 'welcome':return ['What do your trades say?',`<div class="welcome"><p class="welcome-lead">Start with your own files. They stay in this browser and nothing is uploaded.</p>
+      <div class="welcome-choices">${[
+        ['review-file','journal','Trades','Check my trades','Which hours, sizes and fees cost you money','MT5 or MT4 report, or a trades CSV'],
+        ['review-signals','signals','Signals','Test a signal channel','What its calls made after trading costs','Telegram export plus price history'],
+        ['spread-review','market','FX','Check my broker spread','What your broker quotes, hour by hour','MT5 tick export']
+      ].map(([key,mark,tool,title,gain,file])=>`
+        <button type="button" data-action="${key}"><span class="welcome-tool" aria-hidden="true">${icon(mark,22)}${tool}</span><span class="welcome-text"><b>${title}</b><span>${gain}</span><small>${file}</small></span>${icon('right')}</button>`).join('')}
       </div>
-      <p class="welcome-sample"><button type="button" class="link" data-action="dismiss">Look around with sample data first</button></p>`]
+      <p class="welcome-sample"><button type="button" class="btn" data-action="dismiss">Look around with sample data first</button></p></div>`]
     case 'review-attempt':return ['Practice review',index<0?attemptReview([ctx.practiceSample],0,ctx.data.market):attemptReview(r.history,index,ctx.data.market)]
     case 'detail':return ['Signal '+escape(r.rows[index].id),detail(r.rows[index],ctx.data.market)]
     case 'source':return ['Choose a dataset',`<p>Switching datasets clears the current files and practice session. Export a report first if you need a record.</p>
@@ -171,5 +174,8 @@ export function openDialog(el,action,ctx,r,index) {
   if(action==='records')connectTour(el)
   if(action==='export')connectCard(el,ctx,r)
   el.scrollTop=0
-  el.querySelector('.small').focus()
+  // Nobody opened the welcome, so it starts at its title, not with a ring around Close.
+  const heading=el.querySelector('#dialog-title')
+  if(action==='welcome')heading.tabIndex=-1
+  ;(action==='welcome'?heading:el.querySelector('.small')).focus()
 }

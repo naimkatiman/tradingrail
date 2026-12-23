@@ -46,7 +46,7 @@ export function drawCard(canvas,info) {
     const x=68+446*i
     if(i)block(x-32,694,2,120,hair)
     text(k,x,714,38,soft,400,390)
-    text(v,x,782,62,ink,600,390,'left','Barlow Figures')
+    text(v,x,782,62,info.finding&&!i?loss:ink,600,390,'left','Barlow Figures')
   })
   block(68,846,1304,2,hair)
   text(info.foot,68,900,36,soft,400,790)

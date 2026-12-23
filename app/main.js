@@ -172,7 +172,7 @@ function labPanel(r) {
   const tabs=modes.map(([key,label,ico])=>`<button id="mode-${key}" type="button" data-action="study" data-key="${key}" aria-pressed="${ctx.labPane===key}">${icon(ico,16)}${label}</button>`).join('')
   const experiment=ctx.labPane==='periods'?splitPanel(r.rows,ctx.controls.fraction):pathSlot(r)
   return landscapeSlot()+strategyControls(ctx)+`<div class="lab-below"><div class="lab-tabs"><div class="lab-modes" role="group" aria-label="Research checks">${tabs}</div></div>`+experiment+resultPanel(shown(),r)+
-    `<details class="lab-extra"><summary>${icon('table',17)}Sensitivity and regimes${icon('down',15)}</summary>${research(r)}</details>`+ledger(ctx,r)+'</div>'
+    `<details class="lab-extra"><summary>${icon('table',17)}Sensitivity, regimes and random entries${icon('down',15)}</summary>${research(r)}</details>`+ledger(ctx,r)+'</div>'
 }
 
 function render(focus='') {
@@ -513,11 +513,21 @@ async function action(btn) {
   if(a==='menu') return menu(el('backdrop').hidden)
   if(a==='random-entries'){
     // Replaced in place, so the open section stays open.
-    const r=current,line=btn.closest('.random-line')
+    const r=current,line=btn.closest('.random-line'),label=btn.textContent,problemLine=line?.querySelector('.random-problem')
     btn.disabled=true;btn.textContent='Comparing…'
+    if(problemLine)problemLine.textContent=''
     await new Promise(done=>setTimeout(done,20))
-    try{compareRandom(r,ctx.data.market)}catch(problem){btn.textContent='Could not compare: '+problem.message;return}
-    if(line&&r===current)line.outerHTML=randomLine(r)
+    try{compareRandom(r,ctx.data.market)}catch(problem){
+      btn.disabled=false;btn.textContent=label;btn.focus({preventScroll:true})
+      if(problemLine)problemLine.textContent='Could not compare: '+problem.message
+      return
+    }
+    if(line?.isConnected&&r===current){
+      // The button is gone, so the answer takes its place and is read out.
+      const home=line.parentElement
+      line.outerHTML=randomLine(r)
+      home.querySelector('.random-line').focus({preventScroll:true})
+    }
     return
   }
   if(!el('backdrop').hidden) menu(false)
