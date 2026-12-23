@@ -13,7 +13,7 @@ export const shade=n=>!Number.isFinite(n)?'':n<=-.005?'negative':n>=.005?'positi
 export const trend=n=>({negative:'down',positive:'up'})[shade(n)]||''
 // One wording wherever an imported file's amounts would name a currency. The
 // bundled example is not a file, so it says what it is.
-export const unnamed='No currency in the file'
+export const unnamed='Currency not read from file'
 export const noCurrency=demo=>demo?'Example amounts, no currency':unnamed
 export const inCurrency=(broker,demo=false)=>broker?'All amounts in '+broker.currency+'.':noCurrency(demo)+'.'
 const tone=n=>({negative:'loss',positive:'gain'})[shade(n)]||'flat'
