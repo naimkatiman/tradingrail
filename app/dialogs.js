@@ -10,10 +10,10 @@ import { recordsForm } from './record-view.js'
 export const fields = {
   prices:['Price history','Midpoint OHLC candles or bid/ask ticks. CSV, TSV or MT5 text.','.csv,.tsv,.txt'],
   signals:['Signal history','Single-target CSV or Telegram Desktop JSON. Requires prices.','.csv,.tsv,.txt,.json'],
-  trades:['Closed positions','Single-currency CSV or English MT5 Positions HTML.','.csv,.txt,.tsv,.html,.htm'],
+  trades:['Closed positions','Single-currency CSV, an English MT5 Positions report or an MT4 Detailed Statement.','.csv,.txt,.tsv,.html,.htm'],
   equity:['Equity history','Balance, equity and any external cash flows. CSV or TSV.','.csv,.tsv,.txt']
 }
-export const requirements = {signals:'Add price history and signals for the same market.',lab:'Add candle history to test rules, or ticks and their signals.',journal:'Add an MT5 closed positions report or a trades CSV.',risk:'Add balance and equity observations with cash flows.',replay:'Add a price history file with at least two observations.'}
+export const requirements = {signals:'Add price history and signals for the same market.',lab:'Add candle history to test rules, or ticks and their signals.',journal:'Add an MT4 Detailed Statement, an MT5 positions report or a trades CSV.',risk:'Add balance and equity observations with cash flows.',replay:'Add a price history file with at least two observations.'}
 
 const routes = {
   signals:['Test my signals',['prices','signals']],
@@ -24,7 +24,7 @@ const routes = {
   all:['Mix files',['prices','signals','trades','equity']]
 }
 const symbols = {prices:'chart',signals:'signals',trades:'journal',equity:'risk'}
-const hints = {prices:'Price CSV · Candles or bid/ask ticks',signals:'Signal CSV or Telegram JSON',trades:'MT5 positions or trade CSV',equity:'Balance, equity and cash flows'}
+const hints = {prices:'Price CSV · Candles or bid/ask ticks',signals:'Signal CSV or Telegram JSON',trades:'MT4 or MT5 report, or trade CSV',equity:'Balance, equity and cash flows'}
 
 function importForm(view) {
   const inputs=Object.entries(fields).map(([key,[title,,accept]])=>`
@@ -92,6 +92,13 @@ export function dialogContent(action,ctx,r,index) {
     case 'review-costs':return ['What changed?',impactPanel(ctx,r)]
     case 'records':return ['Public records',recordTour+recordsForm]
     case 'import':return ['Use my data',importForm(ctx.view==='market'?'all':ctx.view)]
+    case 'welcome':return ['What do your trades say?',`<p class="welcome-lead">Drop in your trade history and see which hours, trade sizes and fees cost you money. Your files stay in this browser and nothing is uploaded.</p>
+      <div class="choices welcome-choices">
+        <button type="button" data-action="review-file">${icon('journal',22)} <span>Check my trades<small>MT5 or MT4 report, or a trades CSV</small></span>${icon('right')}</button>
+        <button type="button" data-action="review-signals">${icon('signals',22)} <span>Test a signal channel<small>Telegram export plus price history</small></span>${icon('right')}</button>
+        <button type="button" data-action="spread-review">${icon('chart',22)} <span>Check my broker spread<small>MT5 tick export, hour by hour</small></span>${icon('right')}</button>
+      </div>
+      <p class="welcome-sample"><button type="button" class="link" data-action="dismiss">Look around with sample data first</button></p>`]
     case 'review-attempt':return ['Practice review',index<0?attemptReview([ctx.practiceSample],0,ctx.data.market):attemptReview(r.history,index,ctx.data.market)]
     case 'detail':return ['Signal '+escape(r.rows[index].id),detail(r.rows[index],ctx.data.market)]
     case 'source':return ['Choose a dataset',`<p>Switching datasets clears the current files and practice session. Export a report first if you need a record.</p>

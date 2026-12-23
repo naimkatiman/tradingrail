@@ -16,7 +16,7 @@ Try it with your own data
 
 | You want to know | Bring this | Open |
 | --- | --- | --- |
-| Which hours, sizes and charges cost you money | MT5 desktop: History tab, set to Positions, right-click, Report, HTML. Or a trades CSV | [Checkup](https://tradingrail.com/#journal) |
+| Which hours, sizes and charges cost you money | MT5 desktop: History tab, set to Positions, right-click, Report, HTML. MT4: Account History, right-click, Save as Detailed Report. Or a trades CSV | [Checkup](https://tradingrail.com/#journal) |
 | Whether a signal channel's calls made money after spread | Telegram Desktop: chat menu, Export chat history, JSON. Plus MT5 M1 bars for the same symbol (View, Symbols, Bars, Export) | [SignalProof](https://tradingrail.com/#signals) |
 | What your broker really quotes, hour by hour | MT5: View, Symbols, Ticks, Request, Export | [FX](https://tradingrail.com/#market), then Check my broker spread |
 | Whether a simple rule survives costs and a later period | Candles for one market | [Strategy Lab](https://tradingrail.com/#lab) |
@@ -43,6 +43,7 @@ TradingRail audit · XAUUSD · signals · synthetic data
   Profit factor    2.00
   Holdout (unseen) +14.78 R over 38 signals
   Bootstrap 5th pct +24.7% return over 126 signals
+  Luck test        Unlikely to be luck: no-edge signals look this good at most 0.8% of the time, over 126 signals, with 2 edited or unfinished counted as losses.
 ```
 
 Then point it at your own files (`npx -y github:naimkatiman/tradingrail template signals` prints the column layout):
@@ -50,6 +51,26 @@ Then point it at your own files (`npx -y github:naimkatiman/tradingrail template
     npx -y github:naimkatiman/tradingrail audit --prices quotes.csv --signals ideas.csv --spread 2.0 --slip 0.5 --format text
 
 Add `--fail-if-net-lte`, `--fail-if-expectancy-lte` or `--fail-if-cost-share-gte` and the command exits with code 3 when the strategy misses the bar. `--format markdown` prints a table, and `--summary <file>` appends one while stdout stays JSON.
+
+### Is it an edge, or luck?
+
+A strategy with no edge at all still ends above zero about half the time, so a positive total is not a pass. Every audit now runs a luck test and says `PASS`, `UNPROVEN` or `LOSES AFTER COSTS`. Add `--require-edge` to fail the build until the result is unlikely to be luck, and `--trials 20` if you tried 20 versions and kept the best one.
+
+How often each check approves a strategy that has **no edge**, out of 4,000 simulated strategies per row (1,000 for the last three, which replay signals on random prices):
+
+| No-edge strategy, 30 signals | Net above 0 | t-test | Luck test |
+|---|---|---|---|
+| Coin flip, 1R each way | 43% | 4.9% | 0.3% |
+| 95% win rate, rare full loss | 55% | 21% | 0.0% |
+| 99% win rate, rare 2R loss | 73% | 73% | 0.0% |
+| Five signals open at once | 44% | 19% | 0.0% |
+| Tight target, wide stop | 54% | 26% | 0.0% |
+| Entry quoted long after the price ran | 100% | 94% | 0.0% |
+| Coin flip, losing posts edited afterwards | 100% | 98% | 0.0% |
+
+Checked again after every new signal, as a CI gate does, a t-test wrongly approves 31% of coin flips and 71% of the tight-target replays. This test approved at most 3.1% of any of them. Its limit is 5%, as long as losses stay within twice the loss at the stop. Signals that were edited, or entered without a known result, count as losses. It cannot see posts that were deleted, or rewritten so they no longer read as signals. Run `npm run calibrate` to reproduce the table.
+
+The price is patience: it approves a real +0.20R edge 37% of the time at 300 signals and 94% at 1,000. `UNPROVEN` means "not enough evidence yet", not "bad". A pass is about the signals you supplied. It cannot promise the next one.
 
 ### Does that Telegram signal channel make money after costs?
 
@@ -83,6 +104,7 @@ jobs:
           spread: '2.0'
           slip: '0.5'
           fail-if-net-lte: '0'
+          # require-edge: 'true'   # stricter: also fail while the result could be luck
 ```
 
 Or let the CLI add it for you, with synthetic sample files you then swap for your own:
@@ -110,7 +132,7 @@ Claude Desktop, Cursor and other clients:
 }
 ```
 
-Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, `verify_public_record` and `extract_telegram_signals`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split and a SHA-256 report digest.
+Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, `verify_public_record` and `extract_telegram_signals`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split, a luck test and a SHA-256 report digest.
 
 ### Measure what your broker actually quoted
 
@@ -142,7 +164,7 @@ The hosted site keeps the quote screen, demo connection and private review separ
 Review your trading history
 ---------------------------
 
-[Open Checkup](https://tradingrail.com/#journal) and choose Import trades. You can also use Review my trades from the home page. Start with a closed-positions CSV or an English MT5 Positions report in one account currency. Use the With charges example for the itemized CSV format. All processing happens in your browser.
+[Open Checkup](https://tradingrail.com/#journal) and choose Import trades. You can also use Review my trades from the home page. Start with a closed-positions CSV, an English MT5 Positions report or an MT4 Detailed Statement in one account currency. Use the With charges example for the itemized CSV format. All processing happens in your browser.
 
 ![Personal trade checkup using synthetic positions](docs/checkup.png)
 
@@ -203,7 +225,7 @@ Six tools
 | FX exposure | How much did an exposure change over real historical windows? | ECB daily rates included. Optional MT5 ticks for a separate spread check |
 | SignalProof | Which signals had an entry after publication, and which are uncertain? | One market's candles or bid/ask ticks plus signal CSV or a supported Telegram Desktop JSON export |
 | Strategy Lab | Do the results hold up in a later period, after costs or in another market regime? | Candles for built-in rules, or prices with your own signal history |
-| TraderDNA | Which trades contributed to a result by entry time, size cap or reported charge? | Completed trades in CSV or an English MT5 Positions HTML table |
+| TraderDNA | Which trades contributed to a result by entry time, size cap or reported charge? | Completed trades in CSV, an English MT5 Positions report or an MT4 Detailed Statement |
 | CopyRisk | Did the closed balance hide open losses? | Time-aligned equity, balance and external cash flows |
 | MarketReplay | What would I do before the next observation? | Candle or tick history for a simulated session |
 

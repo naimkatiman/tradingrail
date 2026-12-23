@@ -13,6 +13,7 @@ import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex } from '.
 import { startMcpServer } from '../mcp.js'
 import { extractTelegram, extractedCsv, SKIP_REASONS } from '../lib/telegram-extract.js'
 import { formatAuditText, formatAuditMarkdown, formatIndexMarkdown } from '../lib/cli-format.js'
+import { edgeSentence } from '../lib/edge.js'
 import { appendFile } from 'node:fs/promises'
 
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
@@ -37,6 +38,9 @@ CI gate options for "tradingrail audit":
   --fail-if-net-lte <R>                 Exit code 3 if after-cost net result <= R
   --fail-if-expectancy-lte <R>          Exit code 3 if net expectancy per signal <= R
   --fail-if-cost-share-gte <pct>        Exit code 3 if modeled costs consume >= pct% of positive gross R
+  --require-edge                        Exit code 3 unless the result is unlikely to be luck
+  --trials <n>                          Versions you tried before keeping this one (default 1);
+                                        more versions need more evidence
   --quiet                               Suppress report stdout
   --format <json|text|markdown>         Report output format (default json)
   --summary <file>                      Also append a Markdown summary (e.g. "$GITHUB_STEP_SUMMARY")
@@ -82,6 +86,10 @@ function evaluateGates(doc, gates) {
       if (share >= gates.costShareGte) failures.push(`Modeled cost share ${share.toFixed(2)}% >= threshold ${gates.costShareGte}%`)
     }
   }
+  if (gates.requireEdge) {
+    if (!doc.evidence) failures.push('Gate --require-edge requires signals or lab view.')
+    else if (doc.evidence.status !== 'proven') failures.push(edgeSentence(doc.evidence))
+  }
   return failures
 }
 
@@ -89,7 +97,7 @@ async function runAudit(args) {
   const kinds = ['prices', 'signals', 'trades', 'equity']
   const numeric = [
     'offset', 'interval', 'gap', 'delay', 'minutes', 'spread', 'slip', 'fee',
-    'length', 'stopBps', 'reward', 'fraction', 'riskPct',
+    'length', 'stopBps', 'reward', 'fraction', 'riskPct', 'trials',
     'fail-if-net-lte', 'fail-if-expectancy-lte', 'fail-if-cost-share-gte'
   ]
   const text = /** @type {const} */ ({ type: 'string', multiple: false })
@@ -99,6 +107,7 @@ async function runAudit(args) {
     options: {
       help: { type: 'boolean', short: 'h' },
       quiet: { type: 'boolean', short: 'q' },
+      'require-edge': { type: 'boolean' }, trials: text,
       format: text, summary: text,
       prices: text, signals: text, trades: text, equity: text, view: text, rule: text, symbol: text, demo: text, verify: text,
       offset: text, interval: text, gap: text, delay: text, minutes: text, spread: text, slip: text, fee: text,
@@ -131,7 +140,8 @@ async function runAudit(args) {
   const failures = evaluateGates(doc, {
     netLte: params['fail-if-net-lte'],
     expectancyLte: params['fail-if-expectancy-lte'],
-    costShareGte: params['fail-if-cost-share-gte']
+    costShareGte: params['fail-if-cost-share-gte'],
+    requireEdge: v['require-edge']
   })
   if (!v.quiet) {
     if (format === 'text') console.log(formatAuditText(doc, failures))

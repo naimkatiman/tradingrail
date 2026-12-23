@@ -50,6 +50,12 @@ inputs:
   fail-if-cost-share-gte:
     description: Fail when modeled costs eat at least this percent of gross R.
     required: false
+  require-edge:
+    description: Set to "true" to fail unless the after-cost result is unlikely to be luck.
+    required: false
+  trials:
+    description: How many versions you tried before keeping this one. More versions need more evidence (default 1).
+    required: false
 outputs:
   net:
     description: After-cost net result in R.
@@ -87,6 +93,8 @@ runs:
         TR_NET: ${{ inputs.fail-if-net-lte }}
         TR_EXP: ${{ inputs.fail-if-expectancy-lte }}
         TR_SHARE: ${{ inputs.fail-if-cost-share-gte }}
+        TR_EDGE: ${{ inputs.require-edge }}
+        TR_TRIALS: ${{ inputs.trials }}
       run: |
         args=(audit)
         add() { if [ -n "$2" ]; then args+=("$1" "$2"); fi; }
@@ -94,6 +102,8 @@ runs:
         add --demo "$TR_DEMO"; add --view "$TR_VIEW"; add --rule "$TR_RULE"; add --symbol "$TR_SYMBOL"
         add --offset "$TR_OFFSET"; add --spread "$TR_SPREAD"; add --slip "$TR_SLIP"; add --fee "$TR_FEE"; add --delay "$TR_DELAY"
         add --fail-if-net-lte "$TR_NET"; add --fail-if-expectancy-lte "$TR_EXP"; add --fail-if-cost-share-gte "$TR_SHARE"
+        add --trials "$TR_TRIALS"
+        if [ "$TR_EDGE" = "true" ]; then args+=(--require-edge); fi
         report="$RUNNER_TEMP/tradingrail-report.json"
         summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
         set +e
