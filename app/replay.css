@@ -40,7 +40,7 @@
 .rp-level { display:flex; align-items:baseline; gap:7px; padding:3px 8px; background:var(--surface); border:1px solid var(--ink-3); line-height:20px }
 .rp-level[hidden] { display:none }
 .rp-level em { font-style:normal; font-weight:500 } .rp-level small { font-size:14px }
-.rp-level>i { position:absolute; left:14px; top:calc(50% + var(--lead-top,0px)); height:var(--lead-h,0); border-left:1px solid var(--ink-3); z-index:-1 }
+.rp-level>i { position:absolute; left:-4px; top:calc(50% + var(--lead-top,0px)); height:var(--lead-h,0); border-left:1px solid var(--ink-3); }
 span.rp-now { background:var(--ink); border-color:var(--ink); color:#fff } span.rp-now small { color:#fff }
 :is(.rp-was-target,.rp-try-target) { border-color:var(--gain) } :is(.rp-was-stop,.rp-try-stop) { border-color:var(--loss) }
 .rp-handle { cursor:ns-resize; touch-action:none; background:var(--gain); border-color:var(--gain); color:#fff; padding-left:22px }
@@ -89,3 +89,4 @@ span.rp-now { background:var(--ink); border-color:var(--ink); color:#fff } span.
   .rp-handle { padding-left:16px } .rp-handle:before { left:5px } .rp-handle[aria-disabled=true] { padding-left:6px }
   .rp-bar { gap:8px } .rp-orders,.rp-transport { width:100% } .rp-orders .btn { flex:1 } .rp-transport button { flex:1; justify-content:center } .rp-progress { min-width:100% }
 }
+@media(max-height:500px) { .rp-board { min-height:240px } }
