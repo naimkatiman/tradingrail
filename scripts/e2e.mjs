@@ -90,6 +90,21 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     const count = await b.evaluate(`document.querySelector('.metrics')?.innerText ?? ''`)
     check(`${tag}: MT4 statement imports`, /loaded/.test(mt4Toast) && /2 positions|of 2/.test(count), mt4Toast + ' · ' + count.replace(/\s+/g,' ').slice(0,120))
     writeFileSync(`${out}/e2e-${tag}-mt4.png`, await b.shot())
+    // The share image names the entry window that lost most, in Results mode.
+    if (tag === 'desk') {
+      const card = await b.evaluate(`(async () => {
+        document.querySelector('[data-action="export"]')?.click()
+        for (let i = 0; i < 30 && !document.getElementById('evidence-image'); i++) await new Promise(r => setTimeout(r, 100))
+        document.querySelector('[data-card-mode="full"]')?.click()
+        await new Promise(r => setTimeout(r, 300))
+        const c = document.getElementById('evidence-image')
+        return c ? c.getAttribute('aria-label') + '|' + c.toDataURL('image/png') : ''
+      })()`)
+      const [label, png = ''] = card.split('|')
+      check(`${tag}: share image names the costliest entry hours`, /Entries 12–16/.test(label), label.slice(0, 160))
+      if (png) writeFileSync(`${out}/e2e-${tag}-card.png`, Buffer.from(png.split(',')[1], 'base64'))
+      await b.evaluate(`document.getElementById('dialog').close()`)
+    }
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
   } catch (err) {
     check(`${tag}: run`, false, err.message)

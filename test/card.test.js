@@ -41,3 +41,17 @@ test('shareable text summary preserves privacy guarantees and cites tradingrail.
   assert.match(text,/Research only/)
   assert.doesNotMatch(text,/XAUUSD|BTC|2026-/)
 })
+
+test('the Checkup image names the entry window that lost most on the trader clock', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { loadFiles, analyze } = await import('../lib/workspace.js')
+  const text = readFileSync(new URL('./fixtures/mt4-statement.htm', import.meta.url), 'utf8')
+  const r = analyze('journal', loadFiles({ trades: text }, { offset: 120 }))
+  // The euro loss opened 12:02 UTC: 12–16 in UTC, 20–24 in Kuala Lumpur.
+  assert.equal(cardInfo('journal', false, r, false).details[0][0], 'Entries 12–16 UTC')
+  const kl = cardInfo('journal', false, r, false, false, 480).details[0]
+  assert.equal(kl[0], 'Entries 20–24 UTC+08')
+  assert.match(kl[1], /218\.25/)
+  // Counts only keeps amounts and windows off the image.
+  assert.doesNotMatch(cardLabel(cardInfo('journal', false, r, true, false, 480)), /Entries|218/)
+})
