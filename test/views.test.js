@@ -48,17 +48,28 @@ test('a comparison whose assumptions are back where they started is idle',()=>{
   assert.doesNotMatch(back,/No change|undo-costs/)
 })
 
-test('Lite renders the same stage, with the cost handle docked in the bar, and stays whole without scores',()=>{
+test('Lite renders the same stage and cost panel without the 3D choice, and stays whole without scores',()=>{
   const result=analyze('signals',data,ctx.controls)
   const lite={...ctx,lite:true}
   const html=resultPanel(lite,result)
-  assert.match(html,/class="sp-stage sp-flat"/)
-  assert.match(html,/class="sp-dock-slot"><div class="sp-handle">/)
+  assert.match(html,/<section class="sp-stage"/)
+  assert.match(html,/<section class="sp-costs" aria-labelledby="sp-costs-title">/)
+  assert.doesNotMatch(html,/data-key="3d"/)
   assert.match(html,/id="ctrl-spread"/)
   const empty=resultPanel(lite,{...result,summary:{...result.summary,n:0,series:[]}})
   assert.match(empty,/sp-empty/)
   assert.match(empty,/No scored exits yet\./)
   assert.doesNotMatch(empty,/undefined|NaN|Infinity/)
+})
+
+// The test of doubled costs keeps its three ways out: restore, compare the trades, and the change in R.
+test('while doubled costs are being tested the panel offers the way back and the comparison',()=>{
+  const r=analyze('signals',data)
+  assert.match(resultPanel(ctx,r),/data-action="stress-costs"[^>]*aria-pressed="false"[\s\S]*?Try 2× spread & slippage/)
+  const trial=resultPanel({...ctx,experiment:{summary:{...r.summary,gross:r.summary.gross+1},net:r.summary.net+1,n:r.summary.n,costs:defaults}},r)
+  assert.match(trial,/aria-pressed="true"[\s\S]*?Restore original/)
+  assert.match(trial,/data-action="review-costs">Why did gross change\?/)
+  assert.match(trial,/<b>-1\.00R<\/b> vs /)
 })
 
 // Evidence: "126 of 126 above break-even" sat beside losing exits. One scope, stated in words.
