@@ -30,7 +30,7 @@ try {
     const css='body{margin:0;width:1200px;height:630px;overflow:hidden;background:#fff;display:grid;grid-template:84px 1fr/392px 1fr}'+
       '.bar{grid-column:1/-1;background:var(--navy);color:#fff;display:flex;align-items:center;gap:18px;padding:0 44px;font-size:34px;font-weight:600}.bar span{margin-left:auto;font-size:22px;font-weight:400}'+
       '.say{padding:44px 0 0 44px;font-size:24px;line-height:1.35;color:var(--ink-2)}.say strong{display:block;font:600 104px/1.1 "Barlow Figures";color:var(--gain);letter-spacing:0}.say b{color:var(--ink);font-weight:600}.say hr{border:0;border-top:1px solid var(--line-2);margin:22px 0}'+
-      '#og{margin:22px 24px 16px 8px;height:auto;min-height:0}#og svg text{font-size:20px}#og .cost-value{font-size:46px}'
+      '#og{margin:22px 24px 16px 8px;height:auto;min-height:0}#og svg text{font-size:20px}'
     const sheet=new CSSStyleSheet();sheet.replaceSync(css);document.adoptedStyleSheets=[sheet]
     document.body.className=''
     document.body.innerHTML='<div class="bar"><img src="/app/mark.svg" width="44" height="44" alt="">TradingRail<span>Execution-cost desk</span></div><div class="say">After costs<strong>'+multiple(s.net)+'</strong>Before costs <b>'+multiple(s.gross)+'</b><br>Costs <b>'+multiple(s.net-s.gross)+'</b><hr>'+evenFigure(even).replace('strong','b')+'<br>Synthetic example, '+s.n+' trades</div><div id="og" class="plot sp-picture"><svg width="100%" height="100%"></svg></div>'

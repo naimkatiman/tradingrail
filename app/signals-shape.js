@@ -2,7 +2,7 @@ import { levels } from '../lib/levels.js'
 import { day, amount } from './ui.js'
 
 // The view's two meaning colours. A loss is a cool red, so it never reads as
-// the amber of the cost layer; a gain is the shell's green. mark fills the
+// the blue-grey of the cost layer; a gain is the shell's green. mark fills the
 // model and the flat chart, text is the readable tone (5:1 or better on white).
 
 // Date ticks along the run, in priority order: the first exit, the last,
