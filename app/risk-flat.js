@@ -1,9 +1,8 @@
 import { scrubber } from './scrub.js'
-import { axisLayer } from './stage-axes.js'
 import { levels } from '../lib/levels.js'
 import { tagLayer, footprint } from './risk-labels.js'
 
-// What both the model and the flat drawing hand to the kit's scrubber: p
+// What the chart hands to the scrubber: p
 // runs from the first snapshot (0) to the latest (1), one stop per snapshot.
 // A press silences the headline so only the settled reading is spoken.
 // length() is the axis on screen in px. A hover previews the snapshot a press at the same place picks.
@@ -22,8 +21,8 @@ export function scrubbing(handlers,count,hover,anchor,length=()=>0){
   }
 }
 
-// The value the axis counts from, so the kit's levels (which always include
-// zero) number an account in money: a round level of the kit's own step,
+// The value the axis counts from, so the levels (which always include
+// zero) number an account in money: a round level of their own step,
 // nearest the anchor (the opening balance) and inside the plotted range.
 export function anchored(floor,top,most,anchor=0){
   if(!(top>floor))return 0
@@ -83,7 +82,7 @@ export function edgeRuns(values,x,y){
   return out
 }
 
-// The chips on the model, in the order they claim space. The cursor's date
+// The labels on the chart, in the order they claim space. The cursor's date
 // comes first so a held reading always has its place, on the cursor's top end
 // above the plot (the only chip allowed outside it, and over the data).
 // Every other chip stays inside the plot and off the data (risk-labels.js).
@@ -91,8 +90,7 @@ export function tagItems(t,data,spot,cursor){
   return [
     // The level labels' column: no chip covers a number.
     {zone:spot.post?spot.post():null},
-    // The handle's border is a transparent 6 px touch margin, so the pill itself meets the cursor's end.
-    {node:t.cursor,at:cursor>=0?spot.rim(cursor):null,sides:['above'],gap:-6,over:true,frame:spot.screen},
+    {node:t.cursor,at:cursor>=0?spot.rim(cursor):null,sides:['above'],gap:-4,over:true,frame:spot.screen},
     // Beside the low rather than under it, so the chip never sits on the plot floor.
     {node:t.worst,at:data.worst!=null?spot.low(data.worst):null,sides:['left','right','below']},
     // Named halfway up the climb, on its open side.
@@ -107,18 +105,18 @@ export function tagItems(t,data,spot,cursor){
 }
 
 const f=v=>Number.isFinite(v)?v.toFixed(1):'0'
-// The flat band's clay: pale lip, terracotta, then fired deep at the widest gap.
-const STOPS=[['0','#e2beac'],['.5','#c98466'],['1','#9c3f30']]
 const path=pts=>'M'+pts.map(p=>f(p[0])+' '+f(p[1])).join('L')
-// Flat drawing for Lite, for browsers without WebGL and after a lost
-// context: the same band, the same scale, the same chips, the same gestures.
+const NS='http://www.w3.org/2000/svg'
+const text=(x,y,body,anchor)=>'<text class="sp-axis" x="'+f(x)+'" y="'+f(y)+'" text-anchor="'+anchor+'">'+body+'</text>'
+
+// Balance over equity on one money scale, or the peak over the drawdown. The
+// band between the two lines is the loss, the marked stretch is the chosen
+// decline's way back, and the named moments are buttons placed clear of the data.
 export function flatVault(host,targets,handlers){
-  const svg=host.querySelector('svg'),axes=axisLayer(host),tags=tagLayer(targets.ties)
-  const NS='http://www.w3.org/2000/svg'
-  let data=null,selected=-1,hovered=-1,held=false,area=null,room=null,print=[]
+  const svg=host.querySelector('svg'),tags=tagLayer(targets.ties)
+  let data=null,selected=-1,hovered=-1,area=null,print=[]
   const make=(name,cls)=>{const node=document.createElementNS(NS,name);node.setAttribute('class',cls);return node}
-  const base=make('g','vault-flat'),line=make('path','vault-cursor'),bead=make('circle','vault-bead now')
-  bead.setAttribute('r','5')
+  const base=make('g','risk-base'),line=make('path','risk-cursor'),bead=make('circle','risk-bead now')
   svg.replaceChildren(base,line,bead)
   const xAt=i=>area.left+5+(data.n>1?i/(data.n-1):.5)*(area.right-area.left-10)
   const yOf=v=>area.bottom-(v-data.floor)*area.scale
@@ -126,70 +124,59 @@ export function flatVault(host,targets,handlers){
   function layout(){
     const w=host.clientWidth,h=host.clientHeight
     if(w<2||h<2||!data)return
-    room=targets.room({width:w,height:h},false)
-    const small=w<700,inset=room.inset,most=6
-    const x0=inset.left,x1=Math.max(x0+40,w-inset.right),yTop=inset.top,yLow=Math.max(yTop+60,h-inset.bottom)
-    const post=small?62:70,foot=small?30:34
-    const left=x0+post,right=Math.max(left+20,x1-12),top=yTop+12,bottom=Math.max(top+20,yLow-foot)
-    const scale=(bottom-top)/Math.max(1e-12,data.top-data.floor)
-    area={left,right,top,bottom,scale,x0,x1,yTop,yLow}
-    const ref=anchored(data.floor,data.top,most,data.anchor)
-    const r=(x,y,wd,ht,rx,cls)=>'<rect class="'+cls+'" x="'+f(x)+'" y="'+f(y)+'" width="'+f(Math.max(0,wd))+'" height="'+f(Math.max(0,ht))+'" rx="'+Math.max(0,rx)+'"/>'
-    // The tablet, with the plot printed on its face.
-    let body=r(x0,yTop,x1-x0,yLow-yTop,14,'vault-base')
-    const e=data.episode
-    if(e){const a=xAt(e.trough),b=xAt(e.end);body+=r(a,top,b-a,bottom-top,0,'vault-span'+(e.recovered==null?' open':''))}
+    const small=w<620,most=small?5:7,left=small?56:74,right=w-(small?10:24),top=44,bottom=h-30
+    area={left,right,top,bottom,w,h,scale:(bottom-top)/Math.max(1e-12,data.top-data.floor)}
+    const ref=anchored(data.floor,data.top,most,data.anchor),e=data.episode
+    let body=''
+    if(e){const a=xAt(e.trough),b=xAt(e.end);body+='<rect class="risk-span'+(e.recovered==null?' open':'')+'" x="'+f(a)+'" y="'+f(top)+'" width="'+f(Math.max(1,b-a))+'" height="'+f(bottom-top)+'"/>'}
     for(const v of levels(data.floor-ref,data.top-ref,most)){
       const y=yOf(v+ref)
       if(y<top-1||y>bottom+1)continue
-      body+='<path class="vault-grid" d="M'+f(left)+' '+f(y)+'H'+f(right)+'"/>'
+      body+='<path class="'+(v+ref===0?'zero':'grid')+'" d="M'+f(left)+' '+f(y)+'H'+f(right)+'"/>'+text(left-9,y+5,data.format(v+ref),'end')
     }
-    // The band is fired down its depth, from a pale lip at the balance to the
-    // deepest red at the widest gap, so slivers stay a pale wash with no column steps.
-    const runs=bandRuns(data.hi,data.lo,xAt,v=>yOf(v))
-    let widest=1e-9,lip=top,deep=bottom
-    for(const run of runs)for(const p of run)if(run.sign<0&&Math.abs(p[2]-p[1])>widest){widest=Math.abs(p[2]-p[1]);lip=Math.min(p[1],p[2]);deep=Math.max(p[1],p[2])}
     let mass='',gains=''
-    for(const run of runs)for(let k=0;k+1<run.length;k++){
+    for(const run of bandRuns(data.hi,data.lo,xAt,v=>yOf(v)))for(let k=0;k+1<run.length;k++){
       const a=run[k],b=run[k+1]
       const quad='M'+f(a[0])+' '+f(a[1])+'L'+f(b[0])+' '+f(b[1])+'L'+f(b[0])+' '+f(b[2])+'L'+f(a[0])+' '+f(a[2])+'Z'
       if(run.sign>0)gains+=quad;else mass+=quad
     }
-    if(mass)body+='<linearGradient id="vault-fired" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="'+f(lip)+'" y2="'+f(deep)+'">'+STOPS.map(s=>'<stop offset="'+s[0]+'" stop-color="'+s[1]+'"/>').join('')+'</linearGradient><path class="vault-mass" d="'+mass+'"/>'
-    if(gains)body+='<path class="vault-mass gain" d="'+gains+'"/>'
-    // Equity is its own thin line everywhere, under the climb back and the balance.
-    for(const run of edgeRuns(data.lo,xAt,v=>yOf(v)))body+='<path class="vault-low" d="'+path(run)+'"/>'
+    if(mass)body+='<path class="risk-band" d="'+mass+'"/>'
+    if(gains)body+='<path class="risk-band gain" d="'+gains+'"/>'
+    for(const run of edgeRuns(data.hi,xAt,v=>yOf(v)))body+='<path class="risk-balance" d="'+path(run)+'"/>'
+    for(const run of edgeRuns(data.lo,xAt,v=>yOf(v)))body+='<path class="risk-equity" d="'+path(run)+'"/>'
     if(e){
-      const stop=e.recovered??e.end,climb=[]
-      for(let i=e.trough;i<=stop;i++)climb.push(at(data.lo,i))
-      if(climb.length>1)body+='<path class="vault-climb'+(e.recovered==null?' open':'')+'" d="'+path(climb)+'"/>'
-      if(e.recovered!=null)body+='<circle class="vault-bead" r="4" cx="'+f(xAt(e.recovered))+'" cy="'+f(at(data.lo,e.recovered)[1])+'"/>'
+      const climb=[]
+      for(let i=e.trough;i<=(e.recovered??e.end);i++)climb.push(at(data.lo,i))
+      if(climb.length>1)body+='<path class="risk-climb'+(e.recovered==null?' open':'')+'" d="'+path(climb)+'"/>'
     }
-    for(const run of edgeRuns(data.hi,xAt,v=>yOf(v)))body+='<path class="vault-cord" d="'+path(run)+'"/>'
-    body+='<path class="vault-notch" d="'+data.ticks.slice(0,60).map(t=>'M'+f(xAt(t.i))+' '+f(bottom+3)+'v'+(t.major?6:3.5)).join('')+'"/>'
+    // Dates in their order of worth: the first, the last, then the rest that fit.
+    const placed=[]
+    for(const t of small?data.labels.narrow:data.labels.wide){
+      const half=t.text.length*3.8,x=Math.max(left+half,Math.min(right-half,xAt(t.i)))
+      if(placed.some(p=>Math.abs(p[0]-x)<p[1]+half+12))continue
+      placed.push([x,half])
+      body+='<path class="grid" d="M'+f(xAt(t.i))+' '+f(bottom)+'v5"/>'+text(x,h-8,t.text,'middle')
+    }
     print=footprint(data.hi.map((v,i)=>Number.isFinite(v)&&Number.isFinite(data.lo[i])?[xAt(i),yOf(v),yOf(data.lo[i])]:null),4,4)
-    if(data.worst!=null)body+='<circle class="vault-bead" r="4" cx="'+f(xAt(data.worst))+'" cy="'+f(at(data.lo,data.worst)[1])+'"/>'
-    if(data.n>1)body+='<circle class="vault-bead" r="4" cx="'+f(xAt(data.n-1))+'" cy="'+f(at(data.hi,data.n-1)[1])+'"/>'
-    if(data.flow!=null)body+='<circle class="vault-bead flow" r="4" cx="'+f(xAt(data.flow))+'" cy="'+f(at(data.hi,data.flow)[1])+'"/>'
+    const dot=(list,i,cls)=>{const [x,y]=at(list,i);body+='<circle class="risk-bead '+cls+'" r="4" cx="'+f(x)+'" cy="'+f(y)+'"/>'}
+    if(data.worst!=null)dot(data.lo,data.worst,'worst')
+    if(data.flow!=null)dot(data.hi,data.flow,'flow')
     base.innerHTML=body
-    axes.set({value:{min:data.floor-ref,max:data.top-ref,most,format:v=>data.format(v+ref),side:'left',at:v=>[left-8,yOf(v+ref),0],stop:v=>[left-2,yOf(v+ref),0]},
-      along:{side:'below',ticks:(small?data.labels.narrow:data.labels.wide).map(t=>({at:[xAt(t.i),bottom+6,0],text:t.text}))}})
-    axes.place((x,y,z,out)=>{out[0]=x;out[1]=y;return out},w,h)
     moving()
   }
-  // One cursor (the hovered snapshot, else the selected one) and the chips: no layout reads.
+  // One cursor (the hovered snapshot, else the selected one) and the names: no layout reads.
   function moving(){
     if(!area)return
     const cursor=hovered>=0?hovered:selected
-    line.setAttribute('d',cursor<0?'':'M'+f(xAt(cursor))+' '+f(area.yTop-4)+'V'+f(area.bottom))
-    if(cursor>=0){const [x,y]=at(data.lo,cursor);bead.setAttribute('cx',f(x));bead.setAttribute('cy',f(y));bead.setAttribute('r','5')}
-    else bead.setAttribute('r','0')
+    line.setAttribute('d',cursor<0?'':'M'+f(xAt(cursor))+' '+f(area.top-10)+'V'+f(area.bottom))
+    const [x,y]=cursor>=0?at(data.lo,cursor):[0,0]
+    bead.setAttribute('cx',f(x));bead.setAttribute('cy',f(y));bead.setAttribute('r',cursor>=0?'5':'0')
     const e=data.episode
     if(cursor>=0)handlers.cursor(cursor)
     tags.place(tagItems(targets,data,{
-      low:i=>at(data.lo,i),high:i=>at(data.hi,i),rim:i=>[xAt(i),area.yTop-4],post:()=>[0,area.top-10,area.left-2,area.yLow-area.top+10],screen:room.frame,
+      low:i=>at(data.lo,i),high:i=>at(data.hi,i),rim:i=>[xAt(i),area.top-16],post:()=>[0,area.top,area.left-2,area.bottom-area.top],screen:{left:2,top:0,right:area.w-2,bottom:area.h},
       climb:()=>at(data.lo,Math.round(e.trough+((e.recovered??e.end)-e.trough)*.5))
-    },cursor),{left:area.left+3,top:area.top-8,right:area.right-3,bottom:area.bottom-3},room.avoid,print)
+    },cursor),{left:area.left+3,top:area.top-8,right:area.right-3,bottom:area.bottom-3},[],print)
   }
   function hover(i){
     const next=i??-1
@@ -200,26 +187,21 @@ export function flatVault(host,targets,handlers){
   }
   const inside=event=>{
     if(!area)return false
-    const box=host.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top
-    return x>=area.left-8&&x<=area.right+8&&y>=area.yTop-10&&y<=area.yLow+10
+    const box=host.getBoundingClientRect(),x=event.clientX-box.left
+    return x>=area.left-8&&x<=area.right+8
   }
   const count=()=>data?data.n:1
-  const scrub=scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null),()=>{
-    if(!area||selected<0)return null
-    return at(data.lo,selected)
-  },()=>area?area.right-area.left:0),relay:targets.marks,span:()=>area?[area.left,area.bottom,area.right,area.bottom]:[0,0,host.clientWidth,0]})
+  const scrub=scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null),()=>area&&selected>=0?at(data.lo,selected):null,
+    ()=>area?area.right-area.left:0),read:undefined,relay:targets.marks,span:()=>area?[area.left,area.bottom,area.right,area.bottom]:[0,0,host.clientWidth,0]})
   const watch=new ResizeObserver(layout)
   watch.observe(host)
   return {
     set(next){data=next;hovered=-1;tags.measure(targets.chips);layout()},
-    remeasure(){tags.measure(targets.chips);moving()},
-    point(i,live){held=Boolean(live);selected=i;moving();scrub.sync()},
-    held(on){held=on;moving()},
+    point(i,said){selected=i;moving();scrub.sync();host.setAttribute('aria-valuetext',said)},
     clear(){hover(null)},
     destroy(){
       watch.disconnect()
       scrub.destroy()
-      axes.release()
       tags.release()
       svg.replaceChildren()
     }

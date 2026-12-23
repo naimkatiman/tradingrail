@@ -1,1 +1,37 @@
-/* */
+/* Risk: equity against balance, one snapshot in figures, and every decline's way back. */
+.risk-stage { display:grid; grid-template-columns:minmax(0,1fr) 356px }
+.risk-main { min-width:0; display:flex; flex-direction:column }
+.risk-result.loss strong { color:var(--loss) } .risk-result.gain strong { color:var(--gain) }
+.risk-result .sp-label b { margin-left:10px; padding:1px 8px; background:var(--ink); color:#fff; font-size:14px; font-weight:500; border-radius:2px } .risk-result .sp-label b:empty { display:none }
+.risk-view { flex:1; display:flex; flex-direction:column; min-width:0 }
+.risk-plot { position:relative; flex:1; min-height:clamp(330px,calc(100vh - 390px),640px); cursor:crosshair; touch-action:pan-y; user-select:none; -webkit-user-select:none; overflow:hidden }
+.risk-plot>svg { position:absolute; inset:0; display:block } .risk-ties { pointer-events:none }
+.risk-plot:focus-visible { outline-offset:-3px }
+.risk-view .space { flex:1; height:auto; min-height:clamp(330px,calc(100vh - 436px),600px) }
+.risk-span { fill:var(--brand); fill-opacity:.07 } .risk-span.open { fill:var(--ink); fill-opacity:.05 }
+.risk-band { fill:var(--loss-strong); fill-opacity:.42 } .risk-band.gain { fill:var(--gain-strong) }
+.risk-balance,.risk-equity,.risk-climb { fill:none; stroke-linejoin:round }
+.risk-balance { stroke:var(--ink); stroke-width:2 } .risk-equity { stroke:var(--brand); stroke-width:1.75 } .risk-climb { stroke:var(--brand); stroke-width:3.5 } .risk-climb.open { stroke-dasharray:6 4 }
+.risk-bead { fill:var(--brand); stroke:var(--surface); stroke-width:2 } .risk-bead.worst { fill:var(--loss) } .risk-bead.flow { fill:var(--ink) } .risk-bead.now { stroke-width:2.5 }
+.risk-cursor { fill:none; stroke:var(--ink); stroke-width:1.25 }
+.risk-ties path { fill:none; stroke:var(--ink-3); stroke-width:1 }
+.risk-tag { position:absolute; left:0; top:0; display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:2px 9px; background:var(--surface); border:1px solid var(--line-2); font-size:15px; line-height:1.2; white-space:nowrap }
+.risk-tag:is(button):hover { border-color:var(--ink-3) } .risk-tag[aria-pressed=true] { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink) }
+.risk-tag[data-mark=worst] b { color:var(--loss) }
+.risk-tag.name { min-height:0; padding:0 3px; border:0; font-weight:600; pointer-events:none } .risk-tag.equity { color:var(--brand) }
+.risk-tag.cursor { background:var(--ink); border-color:var(--ink); color:#fff; pointer-events:none } .risk-tag.cursor b { color:#fff }
+.risk-reader { display:flex; align-items:center; gap:8px 14px; padding:8px var(--pad); border-top:1px solid var(--line); font-size:15px }
+.risk-reader>small { margin-left:auto; color:var(--ink-2) }
+.risk-goto { display:flex; align-items:center; gap:8px } .risk-goto input { width:74px; text-align:right }
+.risk-none { margin:auto; padding:40px var(--pad); color:var(--ink-2) }
+.risk-side { border-left:1px solid var(--line); min-width:0; padding:16px 20px 4px }
+.risk-side dl { margin-top:6px } .risk-side dl div { padding:7px 0; font-size:15px } .risk-side dd { font-weight:600 }
+.risk-episode { border-top:1px solid var(--ink); padding:14px 0 12px; display:grid; gap:12px }
+.episode-pick { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px 12px; font-size:15px } .episode-pick label { font-weight:600; font-size:17px } .episode-pick .presets { grid-column:1/-1 }
+.episode-none b { display:block }
+.duration { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:14px; color:var(--ink-2) } .duration strong { grid-column:1/-1; font-size:17px; color:var(--ink) } .duration b { display:block; font-size:16px; color:var(--ink) }
+.phase-bar { grid-column:1/-1; height:12px; background:var(--brand); margin:2px 0 4px } .phase-bar i { display:block; height:100%; background:var(--loss-strong); border-right:2px solid var(--surface) } .phase-bar.unresolved { background:var(--none) }
+.risk-side .model-more { margin:0 -20px }
+@media(max-width:1100px) { .risk-stage { grid-template-columns:minmax(0,1fr) 320px } }
+@media(max-width:859px) { .risk-stage { grid-template-columns:minmax(0,1fr) } .risk-side { border-left:0; border-top:1px solid var(--line); padding-inline:var(--pad) } .risk-side .model-more { margin-inline:calc(-1*var(--pad)) } .risk-plot,.risk-view .space { min-height:380px } }
+@media(max-width:699px) { .risk-plot,.risk-view .space { min-height:330px } .risk-tag { font-size:14px; padding-inline:7px } .risk-tag:is(button):before { content:""; position:absolute; inset:-8px 0 } .risk-reader { flex-wrap:wrap } .risk-reader>small { margin:0; width:100% } }
