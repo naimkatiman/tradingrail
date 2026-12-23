@@ -6,6 +6,7 @@ import { signalPanel } from './signals-view.js'
 import { icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
 import { frame } from './charts.js'
 import { explanations } from '../lib/proof.js'
+import { edgeTest, edgeSentence, asBets } from '../lib/edge.js'
 
 export const states = { target:'Target', stop:'Stopped', time:'Time exit', edited:'Edited', missing:'Missing', different:'Other market',
   invalidated:'Invalidated', gap:'Data gap', missed:'Missed entry', overlap:'Overlap', ambiguous:'Ambiguous', expired:'Expired',
@@ -207,9 +208,11 @@ export function strategyControls(ctx) {
 
 export function research(r) {
   const { split, stress, regimes, sensitivity }=r
+  const luck=edgeSentence(edgeTest(asBets(r.rows)))
   const periods = [['Earlier',split.train],['Later',split.test]].map(([label,x])=>tr([label,x.n,percent(x.rate),multiple(x.avg)])).join('')
   const a=card('Chronological holdout',statsTable(['Period','Scored','Wins','Avg. net'],periods)+
-    `<p class="helper">${split.cutoff==null?'No entries.':'Split at '+stamp(split.cutoff)+' UTC.'} ${split.purged} earlier outcomes excluded at the boundary.</p>`,
+    `<p class="helper">${split.cutoff==null?'No entries.':'Split at '+stamp(split.cutoff)+' UTC.'} ${split.purged} earlier outcomes excluded at the boundary.</p>
+    <p class="helper"><b>Luck test.</b> ${luck} This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.</p>`,
     badge(split.status,'neutral'))
   const b=card('Execution sensitivity',statsTable(['Costs and delay','Scored','Avg. net','Drawdown'],
     sensitivity.map(x=>tr([x.name,x.n,multiple(x.avg),x.n?multiple(-x.drawdown):'–'])).join(''))+

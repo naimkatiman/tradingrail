@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { decode, FILE_LIMIT, readMarket } from './lib/files.js'
 import { example } from './lib/examples.js'
 import { loadFiles, analyze } from './lib/workspace.js'
+import { edgeSentence } from './lib/edge.js'
 import { report, checkReport } from './lib/reports.js'
 import { spreadStats } from './lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex, SPREAD_SCHEMA } from './lib/spread-index.js'
@@ -41,7 +42,7 @@ function extractCosts(args) {
 export const TOOLS = [
   {
     name: 'audit_signals',
-    description: 'Replay time-stamped trading signals (CSV or Telegram Desktop JSON) against historical candles or bid/ask ticks with explicit spread, slippage, fee, and entry-delay modeling. Returns gross vs after-cost R, cost drag %, drawdown, and a canonical holygrail/0.1 SHA-256 digest.',
+    description: 'Replay time-stamped trading signals (CSV or Telegram Desktop JSON) against historical candles or bid/ask ticks with explicit spread, slippage, fee, and entry-delay modeling. Returns gross vs after-cost R, cost drag %, drawdown, a luck test (evidence.status is proven, unproven or losing; a positive net alone is not an edge), and a canonical holygrail/0.1 SHA-256 digest.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -61,13 +62,15 @@ export const TOOLS = [
         minutes: { type: 'number', description: 'Maximum holding window in minutes (default 240).' },
         gap: { type: 'number', description: 'Tick gap limit in seconds (default 60).' },
         failIfNetLte: { type: 'number', description: 'Optional CI gate threshold: flags gatePassed=false when net R <= value.' },
-        failIfExpectancyLte: { type: 'number', description: 'Optional CI gate threshold: flags gatePassed=false when expectancy R <= value.' }
+        failIfExpectancyLte: { type: 'number', description: 'Optional CI gate threshold: flags gatePassed=false when expectancy R <= value.' },
+        requireEdge: { type: 'boolean', description: 'Optional CI gate: flags gatePassed=false unless the after-cost result is unlikely to be luck.' },
+        trials: { type: 'integer', minimum: 1, maximum: 1000000, description: 'How many versions were tried before keeping this one (default 1). More versions need more evidence.' }
       }
     }
   },
   {
     name: 'stress_test_strategy',
-    description: 'Stress-test built-in strategy rules (breakout, cross, reversion) or imported signals across out-of-sample holdout splits, cost multiples, regimes, and seeded block-bootstrap ruin paths.',
+    description: 'Stress-test built-in strategy rules (breakout, cross, reversion) or imported signals across out-of-sample holdout splits, cost multiples, regimes, seeded block-bootstrap ruin paths, and a luck test (evidence.status is proven, unproven or losing). Set trials to the number of variants tried.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -91,7 +94,8 @@ export const TOOLS = [
         fee: { type: 'number' },
         delay: { type: 'number' },
         minutes: { type: 'number' },
-        gap: { type: 'number' }
+        gap: { type: 'number' },
+        trials: { type: 'integer', minimum: 1, maximum: 1000000, description: 'How many rules or settings were tried, counting this one (default 1).' }
       }
     }
   },
@@ -194,7 +198,7 @@ export async function callMcpTool(name, args = {}) {
   if (name === 'audit_signals') {
     const data = await loadDataset(args, ['prices', 'signals'])
     const costs = extractCosts(args)
-    const doc = await report('signals', data, { costs, rule: 'import' })
+    const doc = await report('signals', data, { costs, rule: 'import', trials: asFiniteNumber(args.trials, 'trials') })
     const s = doc.results.summary
     const costSharePct = s.gross > 0 ? Number(((s.cost / s.gross) * 100).toFixed(2)) : null
     const gateReasons = []
@@ -204,6 +208,8 @@ export async function callMcpTool(name, args = {}) {
     const expectancy = s.expectancy ?? s.avg
     if (expLte !== undefined && !Number.isFinite(expectancy)) gateReasons.push('expectancy unavailable for this dataset')
     else if (expLte !== undefined && expectancy <= expLte) gateReasons.push(`expectancy ${expectancy} <= ${expLte}`)
+    if (args.requireEdge !== undefined && typeof args.requireEdge !== 'boolean') throw Error('requireEdge must be true or false.')
+    if (args.requireEdge && doc.evidence.status !== 'proven') gateReasons.push(edgeSentence(doc.evidence))
     return {
       ...doc,
       costSharePct,
@@ -221,7 +227,8 @@ export async function callMcpTool(name, args = {}) {
       stopBps: asFiniteNumber(args.stopBps, 'stopBps'),
       reward: asFiniteNumber(args.reward, 'reward'),
       fraction: asFiniteNumber(args.fraction, 'fraction'),
-      riskPct: asFiniteNumber(args.riskPct, 'riskPct')
+      riskPct: asFiniteNumber(args.riskPct, 'riskPct'),
+      trials: asFiniteNumber(args.trials, 'trials')
     }
     return report('lab', data, controls)
   }
