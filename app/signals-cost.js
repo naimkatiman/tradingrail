@@ -81,15 +81,18 @@ export function costPicture(host,handlers){
     area={left:x(0),right:x(max),y:bottom}
     host.setAttribute('aria-valuetext',moved+' '+unit+', '+multiple(net)+' after costs. '+evenWords(data.even)+'.')
   }
-  const set=(p,done)=>handlers.move(Math.round(Math.max(0,Math.min(1,p))*data.max*10)/10,done)
-  const scrub=scrubber(host,{label:'Cost to test',steps:()=>data?data.max*10+1:2,position:()=>data?data.moved/data.max:0,
+  // The cost last asked for. A held key steps on from it, not from the picture
+  // still being redrawn, so no step is lost.
+  let aim=null
+  const set=(p,done)=>{aim=Math.round(Math.max(0,Math.min(1,p))*data.max*10)/10;handlers.move(aim,done)}
+  const scrub=scrubber(host,{label:'Cost to test',steps:()=>data?data.max*10+1:2,position:()=>data?(aim??data.moved)/data.max:0,
     start:p=>set(p,false),move:p=>set(p,false),end:p=>set(p,true),
     span:()=>area?[area.left,area.y,area.right,area.y]:[0,0,host.clientWidth,0]})
   const watch=new ResizeObserver(layout)
   watch.observe(host)
   return {
     host,
-    set(next){data=next;host.setAttribute('aria-label',(next.axis==='spread'?'Spread':'Slippage')+' to test. Arrow keys move it by 0.1 bps.');layout();scrub.sync()},
+    set(next){data=next;if(next.moved===aim||!scrub.active)aim=null;host.setAttribute('aria-label',(next.axis==='spread'?'Spread':'Slippage')+' to test. Arrow keys move it by 0.1 bps.');layout();scrub.sync()},
     destroy(){watch.disconnect();scrub.destroy();svg.innerHTML=''}
   }
 }

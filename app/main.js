@@ -32,6 +32,7 @@ import { openDialog, fields, requirements, syncImport } from './dialogs.js'
 import { checkFiles, verificationResult } from './record-view.js'
 import { cardInfo } from './card-data.js'
 import { shareSummary } from './scorecard.js'
+import { paperSize } from './paper.js'
 import { remember, recall, forget } from './memory.js'
 import { snapshot, restore, viewFor } from '../lib/saved.js'
 
@@ -48,6 +49,7 @@ const ctx = {
   data:example(), view:hashView(), controls:null, chart:null, space:{}, depth:{}, views:{surface:{},paths:{},market:{},week:{},risk:{}}, page:0, filter:'all', query:'', flagged:false,
   snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'periods', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, practiceSample:null, practicePlan:null, playing:false, speed:1,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, practiceSide:1, advanced:false
 }
+paperSize()
 let closeMarket, closeReview, desk, current, timer, notice, generation=0
 // Entry windows open on the visitor's own clock, when the week picker offers it.
 const localOffset=()=>{const o=-new Date().getTimezoneOffset();return offsets.includes(o)?o:0}

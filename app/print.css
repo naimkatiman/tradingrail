@@ -3,12 +3,16 @@
 @media print {
   :root { --rail:0px; --edge:0px; --pad:10px; --page:#fff; font-size:12px }
   body { print-color-adjust:exact; -webkit-print-color-adjust:exact }
-  #topbar,#rail,#menu,#backdrop,#toast,.skip,dialog,.pages,.segmented,.presets,.stepper button,.small,.space-tools,.sp-steps,.rp-bar,.rp-say,.rp-handle:before,.rp-hint,.rp-window,.rp-restart,
-  .slider>input[type=range],.push,.model-more,.ck-tools,.vault-bar { display:none!important }
+  #topbar,#rail,#tools,.menu-button,#backdrop,#toast,.skip,dialog,.pages,.presets,.segmented button:not([aria-pressed=true]),.fx-amount .step,.lab-modes button:not([aria-pressed=true]),.stepper button,.small,.space-tools,.sp-steps,.rp-bar,.rp-say,.rp-handle:before,.rp-hint,.rp-window,.rp-restart,
+  .slider>input[type=range],.push,.model-more,.ck-pages,.ck-save,.ck-back,.map-filters,.map-bottom button,.search,.table-controls select,.cost-lab,.sp-open,.lab-panel>.btn,.fx-next,.metric .spark { display:none!important }
   #shell,#page { padding:0; margin:0; max-width:none }
   .stepper,.figure { border:0; padding:0 }
-  .panel,.metric,tr,.sp-stage,.rp-stage { break-inside:avoid }
-  .table-scroll { overflow:visible; max-height:none }
+  .metric,tr,.sp-world,.risk-plot,.fx-chart,.ck-chart,.ck-rows,.rp-board,.split-plot,.space,.plot,.calendar,.trade-grid,.lab-grid,.sp-costs { break-inside:avoid }
+  .segmented { border:0 } .segmented button[aria-pressed=true] { min-width:0; padding:0!important; color:var(--ink)!important; background:none!important; box-shadow:none; font-weight:600; white-space:nowrap }
+  #heading { flex-wrap:wrap } .dataset { flex-wrap:wrap }
+  .table-scroll,.fx-scroll { overflow:visible; max-height:none }
   table { font-size:10px } td { height:auto } td,th { padding:4px 6px }
+  .asset { border:0; padding:0 } .asset .icon { display:none } .asset b { white-space:nowrap }
+  .trade-grid { grid-template-columns:repeat(auto-fill,minmax(20px,1fr)) } .trade-tile { height:20px; font-size:11px }
   a,td button { text-decoration:none }
 }
