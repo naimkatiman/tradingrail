@@ -37,3 +37,4 @@
 @media(max-width:959px),(pointer:coarse) {
   .risk-tag:is(button) { min-height:44px; border:0 solid transparent; border-block-width:8px; background-clip:padding-box }
 }
+@media(max-width:379px) { .risk-result .sp-figure strong { font-size:48px } }

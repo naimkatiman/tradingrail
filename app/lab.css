@@ -14,7 +14,7 @@
 .lab-grid { flex:1; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto minmax(clamp(316px,calc(100vh - 444px),560px),1fr) 34px; gap:0 10px; padding:6px var(--pad) 0; font-size:14px; color:var(--ink-3) }
 .lab-y { grid-column:1/-1; padding-bottom:7px; font-size:15px; line-height:1.4; color:var(--ink-2) }
 /* The map's own rail: costs along it, the block at the cost in test. */
-.lab-grid:after { content:""; grid-area:3/1/4/3; margin:0 calc(-1*var(--pad)); background:var(--navy) }
+.lab-grid:after { content:""; grid-area:3/1/4/3; margin:0 calc(-1*var(--pad)); background:var(--navy) } .lab-unit,.lab-costs { background:var(--navy) }
 .lab-delays { grid-area:2/1 } .lab-cells { grid-area:2/2 } .lab-unit { grid-area:3/1 } .lab-costs { grid-area:3/2 }
 .lab-unit,.lab-costs { z-index:1; line-height:34px; color:var(--navy-ink) } .lab-unit { text-align:right }
 .lab-costs { position:relative }
@@ -30,7 +30,7 @@
 .lab-cells button:focus-visible { z-index:1; outline-offset:-3px }
 .lab-cells svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 .zero-line { fill:none; stroke:var(--ink); stroke-width:3; stroke-linecap:square; vector-effect:non-scaling-stroke }
-.lab-cells button span { display:block; transition:transform .14s }
+.lab-cells button span { display:inline-block; transition:transform .14s }
 .lab-cells>i { position:absolute; pointer-events:none; transform:translate(-50%,-50%) }
 .lab-mark { width:16px; height:16px; border:2.5px solid var(--surface); outline:1.5px solid var(--brand); background:var(--brand); border-radius:50% }
 .lab-use { width:12px; height:12px; border:2px solid var(--ink-2); background:var(--surface); border-radius:50% }
@@ -102,9 +102,9 @@
   .lab-panel .model-more { margin-inline:calc(-1*var(--pad)) }
 }
 @media(max-width:699px) {
-  .lab-grid { grid-template-rows:auto clamp(322px,calc(100svh - 472px),420px) 30px; gap:0 6px; padding-top:2px } .lab-y { min-height:2.8em; font-size:14.5px; padding-bottom:5px }
-  .lab-unit,.lab-costs { line-height:30px } .lab-block { height:30px; font-size:14px; padding:0 9px } .lab-turn { height:30px } .lab-delays { min-width:46px; font-size:13.5px } .lab-wait { right:-6px; padding:0 5px; font-size:13.5px }
-  .lab-cells button { font-size:14px } .lab-mark { width:14px; height:14px } 
+  .lab-grid { grid-template-rows:auto clamp(322px,calc(100svh - 472px),420px) 30px; gap:0 4px; padding-top:2px } .lab-y { min-height:2.8em; font-size:14.5px; padding-bottom:5px }
+  .lab-unit,.lab-costs { line-height:30px } .lab-block { height:30px; font-size:14px; padding:0 9px } .lab-turn { height:30px } .lab-delays { min-width:0; font-size:13px } .lab-wait { right:-4px; padding:0 4px; font-size:13px }
+  .lab-cells button { font-size:14px } .lab-mark { width:14px; height:14px }
   .lab-say { min-height:2.8em; font-size:15px }
   .lab-below>.lab-modes { display:flex; justify-self:stretch } .lab-modes button { flex:1; padding-inline:6px }
   .era-info { gap:8px; font-size:14px } .era-info strong { font-size:26px }
@@ -117,7 +117,7 @@
 }
 /* Seven columns of touchable cells need every pixel here. */
 @media(max-width:379px) {
-  .lab-grid { padding-inline:5px; gap:0 3px } .lab-y { padding-left:5px }
+  .lab-grid { padding-inline:5px; gap:0 3px } .lab-y { padding-left:5px } .lab-grid:after { margin:0 -5px } .scale-key { flex-wrap:wrap }
   .lab-delays span { font-size:13px }
   .lab-cells { gap:0 } .lab-cells button { border:solid var(--surface); border-width:0 1px 1px 0 }
 }

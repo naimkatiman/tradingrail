@@ -79,9 +79,7 @@
 .even-up { fill:#dbe5fb } .even-down { fill:var(--loss-weak) }
 .even-line { fill:none; stroke:var(--ink); stroke-width:1.5; vector-effect:non-scaling-stroke; stroke-linejoin:round }
 .even-curve>i { position:absolute; width:11px; height:11px; margin:-5.5px; border-radius:50%; background:var(--brand); border:2px solid var(--surface) }
-.even-curve>:is(b,span) { position:absolute; font-size:14px; line-height:1; white-space:nowrap }
-.even-curve>b { font-size:15px; color:var(--brand); transform:translate(9px,-15px) }
-.even-curve>b.flip { transform:translate(calc(-100% - 9px),12px) }
+.even-curve>span { position:absolute; font-size:14px; line-height:1; white-space:nowrap }
 .even-curve>span { color:var(--ink-3) }
 .even-from { left:0; transform:translateY(7px) } .even-to { right:0; transform:translateY(-20px) }
 .sp-dial { padding:0 20px 6px }

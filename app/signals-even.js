@@ -95,7 +95,8 @@ export function evenRoom(even,moved){
 
 // Net R of the whole history at every whole step of the handle, on the handle's
 // own scale: the plot is inset by half a thumb, so a value stands over the
-// thumb that sets it. The marker is the exact result at the cost in use.
+// thumb that sets it. The marker is the exact result at the cost in use; the headline
+// states it, so the curve does not.
 export function evenCurve(even,moved,max,net){
   const cells=even?.cells?.filter(c=>c.net!=null)??[]
   if(cells.length<2)return ''
@@ -112,10 +113,10 @@ export function evenCurve(even,moved,max,net){
       for(const [a,b] of [[c,mid],[mid,d]])if(a.net+b.net>0)up+=part(a,b);else down+=part(a,b)
     } else if(c.net+d.net>0)up+=part(c,d);else down+=part(c,d)
   })
-  const first=cells[0],last=cells.at(-1),flip=x(moved)>62
+  const first=cells[0],last=cells.at(-1)
   return `<div class="even-curve" role="img" aria-label="Result after costs by ${name}: ${multiple(first.net)} at ${first.cost} bps, ${multiple(last.net)} at ${last.cost} bps. ${evenWords(even)}.">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="even-up" d="${up}"/><path class="even-down" d="${down}"/><path class="zero" d="M0 ${f(y(0))}H100"/><path class="even-line" d="${line}"/></svg>
     <span class="even-from" style="top:${f(y(0))}%">${first.cost} bps ${multiple(first.net)}</span><span class="even-to" style="top:${f(y(0))}%">${last.cost} bps ${multiple(last.net)}</span>
-    ${Number.isFinite(net)?`<i style="left:${f(x(moved))}%;top:${f(y(net))}%"></i><b class="${flip?'flip':''}" style="left:${f(x(moved))}%;top:${f(y(net))}%">${multiple(net)}</b>`:''}
+    ${Number.isFinite(net)?`<i style="left:${f(x(moved))}%;top:${f(y(net))}%"></i>`:''}
   </div>`
 }
