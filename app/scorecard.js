@@ -106,7 +106,7 @@ export function connectCard(panel,ctx,result) {
   const canvas=panel.querySelector('#evidence-image')
   const controls=panel.querySelectorAll('button[data-card-mode]')
   function display(counts){
-    const info=cardInfo(ctx.view,ctx.data.demo,result,counts,!!ctx.data.broker)
+    const info=cardInfo(ctx.view,ctx.data.demo,result,counts,!!ctx.data.broker,ctx.offset??0)
     drawCard(canvas,info)
     controls.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cardMode===(counts?'counts':'full'))))
     panel.querySelector('.card-coverage').textContent=info.foot

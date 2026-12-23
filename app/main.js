@@ -527,7 +527,7 @@ async function action(btn) {
   if(a==='copy-summary') {
     if(!current)return
     const counts=dialog.querySelector('button[data-card-mode="counts"]')?.getAttribute('aria-pressed')==='true'
-    const text=shareSummary(cardInfo(ctx.view,ctx.data.demo,current,counts,!!ctx.data.broker))
+    const text=shareSummary(cardInfo(ctx.view,ctx.data.demo,current,counts,!!ctx.data.broker,ctx.offset??0))
     if(!navigator.clipboard?.writeText) throw Error('Clipboard access is unavailable here. Use Save PNG or Save JSON instead.')
     await navigator.clipboard.writeText(text)
     toast('Summary copied to clipboard.')
