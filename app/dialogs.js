@@ -92,6 +92,13 @@ export function dialogContent(action,ctx,r,index) {
     case 'review-costs':return ['What changed?',impactPanel(ctx,r)]
     case 'records':return ['Public records',recordTour+recordsForm]
     case 'import':return ['Use my data',importForm(ctx.view==='market'?'all':ctx.view)]
+    case 'welcome':return ['What do your trades say?',`<p class="welcome-lead">Drop in your trade history and see which hours, trade sizes and fees cost you money. Your files stay in this browser and nothing is uploaded.</p>
+      <div class="choices welcome-choices">
+        <button type="button" data-action="review-file">${icon('journal',22)} <span>Check my trades<small>MT5 or MT4 report, or a trades CSV</small></span>${icon('right')}</button>
+        <button type="button" data-action="review-signals">${icon('signals',22)} <span>Test a signal channel<small>Telegram export plus price history</small></span>${icon('right')}</button>
+        <button type="button" data-action="spread-review">${icon('chart',22)} <span>Check my broker spread<small>MT5 tick export, hour by hour</small></span>${icon('right')}</button>
+      </div>
+      <p class="welcome-sample"><button type="button" class="link" data-action="dismiss">Look around with sample data first</button></p>`]
     case 'review-attempt':return ['Practice review',index<0?attemptReview([ctx.practiceSample],0,ctx.data.market):attemptReview(r.history,index,ctx.data.market)]
     case 'detail':return ['Signal '+escape(r.rows[index].id),detail(r.rows[index],ctx.data.market)]
     case 'source':return ['Choose a dataset',`<p>Switching datasets clears the current files and practice session. Export a report first if you need a record.</p>

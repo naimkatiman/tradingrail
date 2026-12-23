@@ -178,3 +178,8 @@ input::file-selector-button { border:none; background:var(--pale); color:#075c48
 #records-form input { margin-top:5px }
 #toast { position:fixed; right:18px; bottom:18px; max-width:calc(100vw - 36px); padding:14px 18px; background:#143832;
   color:white; font-size:14px; border-radius:10px; box-shadow:0 6px 28px #12352e28; z-index:12 }
+/* First-visit welcome: three plain starting points and a quiet way to browse. */
+.welcome-lead { margin:0 0 14px; font-size:16px; line-height:1.5 }
+.welcome-choices small { margin-top:2px; color:var(--muted) }
+.welcome-sample { margin:14px 0 0; text-align:center }
+.welcome-sample button { background:none; border:0; padding:8px; color:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer; font:inherit }
