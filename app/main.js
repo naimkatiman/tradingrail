@@ -14,6 +14,7 @@ import { splitPanel,splitContent,connectDivider } from './periods.js'
 import { mountLandscape, landscapeSlot } from './landscape.js'
 import { bindSignalMap } from './outcome-map.js'
 import { signalStage } from './signals-stage.js'
+import { chartMode } from './signals-view.js'
 import { defaults, verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
@@ -44,7 +45,7 @@ function inputById(id) {
 const hashView = () => location.hash==='#market' ? 'market' : views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
-  data:example(), view:hashView(), controls:null, chart:'result', space:{}, depth:{}, views:{surface:{},paths:{},market:{},week:{},risk:{}}, page:0, filter:'all', query:'', flagged:false,
+  data:example(), view:hashView(), controls:null, chart:null, space:{}, depth:{}, views:{surface:{},paths:{},market:{},week:{},risk:{}}, page:0, filter:'all', query:'', flagged:false,
   snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'periods', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, practiceSample:null, practicePlan:null, playing:false, speed:1,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, practiceSide:1, advanced:false
 }
 let closeMarket, closeReview, desk, current, timer, notice, generation=0
@@ -141,12 +142,20 @@ function refreshChart(r=current) {
     if(i>=0) openDialog(dialog,'detail',ctx,r,i)
   }
   if(!node.closest('.sp-stage'))return
-  signalStage(node,chartData(shown(),r),openRow,{deep:!shown().lite&&ctx.chart==='3d'&&r.summary.n>0,market:ctx.data.market,inputs:r.inputs,costs:r===current?ctx.controls.costs:r.costs,state:ctx.space,
-    use(axis,cost){
-      const input=inputById('ctrl-'+axis)
+  const drive=(axis,cost,done)=>{
+    const input=inputById('ctrl-'+axis)
+    if(input.value!==String(cost)){
       input.value=String(cost)
-      input.dispatchEvent(new Event('change',{bubbles:true}))
-    }},exitSelection)
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+    }
+    if(!done||Number(input.value)===ctx.controls.costs[axis])return
+    // Committing a cost redraws the view; the keyboard stays on the picture.
+    const held=document.activeElement?.closest('.sp-picture')
+    input.dispatchEvent(new Event('change',{bubbles:true}))
+    if(held)document.querySelector('.sp-picture')?.focus({preventScroll:true})
+  }
+  signalStage(node,chartData(shown(),r),openRow,{mode:chartMode(shown(),r.summary),market:ctx.data.market,inputs:r.inputs,summary:r.summary,costs:r===current?ctx.controls.costs:r.costs,state:ctx.space,
+    move:(cost,done)=>drive(ctx.data.market.step?'spread':'slip',cost,done),use:(axis,cost)=>drive(axis,cost,true)},exitSelection)
 }
 // The lab has its own 3D view of cost and delay, so its result panel stays flat.
 const shown=()=>ctx.view==='lab'?{...ctx,lite:true}:ctx
@@ -243,7 +252,7 @@ function clearFilters() {
   ctx.subset=null
   ctx.scenarioIndex=null
   ctx.comparison=null
-  Object.assign(ctx,{filter:'all',query:'',flagged:false,page:0,chart:'result',space:{}})
+  Object.assign(ctx,{filter:'all',query:'',flagged:false,page:0,chart:null,space:{}})
 }
 function replace(data) {
   generation++
@@ -707,7 +716,7 @@ function compareCost(input) {
       const trial={...current,rows,costs,summary:summary(rows)}
       const template=document.createElement('template')
       template.innerHTML=resultPanel({...shown(),controls:{...ctx.controls,costs}},trial)
-      for (const q of ['.sp-result','.sp-even-line','.even-curve','.cost-ledger','.sp-compare','.cost-lab','.luck','.sp-honest','.metrics']) {
+      for (const q of ['.sp-result','.sp-even-line','.even-curve','.sp-compare','.cost-lab','.luck','.sp-honest','.metrics']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
       }

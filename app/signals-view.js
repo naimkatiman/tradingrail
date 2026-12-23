@@ -10,9 +10,16 @@ import { icon, multiple, percent, note, small, control } from './ui.js'
 // it, led by the spread at which the result stops being positive. Every number
 // in the headline and the ledger is the whole history; the exit reader below
 // the chart says which exits it covers, so no two numbers share one name.
+// SignalProof opens on its own picture, the result at every spread. The Lab leads
+// with its cost map, so its result opens over time instead.
+export function chartMode(ctx,s){
+  const first=ctx.view==='signals'?'spread':'result',mode=ctx.chart??first
+  return !s.n&&mode!=='drawdown'||mode==='3d'&&ctx.lite?first:mode
+}
+
 export function signalPanel(ctx,r,parts) {
-  const s=r.summary,draw=ctx.chart==='drawdown',deep=ctx.chart==='3d'&&!ctx.lite&&s.n>0
-  const signals=ctx.view==='signals'
+  const s=r.summary,signals=ctx.view==='signals',mode=chartMode(ctx,s)
+  const draw=mode==='drawdown',deep=mode==='3d',picture=mode==='spread'
   const { spread, slip, delay, fee, minutes, gap }=ctx.controls.costs
   const ticks=!ctx.data.market.step
   const delayMax=ticks?120:Math.max(1800,Math.min(86400,Math.floor(ctx.data.market.step*6/1000)))
@@ -28,9 +35,10 @@ export function signalPanel(ctx,r,parts) {
   const scope=s.n?(ctx.experiment?(ticks?'With 2× slippage, ':'With 2× spread & slippage, '):'')+s.n+' trades':''
   const label=draw?'Drawdown':'After costs'
   const result=`<div class="sp-result${tone}">
-      <p class="sp-label">${label}</p>
-      <div class="sp-figure"><strong>${show(value)}</strong><p class="sp-side"><span class="sp-scope">${scope}</span><button type="button" class="sp-unit" data-action="units">1R = risk per trade</button></p></div>
-      <p class="sp-verdict">${verdict(s,draw)}</p>
+      <div class="sp-lead"><p class="sp-label">${label}</p>
+        <div class="sp-figure"><strong>${show(value)}</strong><p class="sp-side"><span class="sp-scope">${scope}</span><button type="button" class="sp-unit" data-action="units">1R = risk per trade</button></p></div></div>
+      <p class="sp-line">${terms}</p>
+      <p class="sp-verdict"><b>${verdict(s,draw)}</b> ${share}</p>
     </div>`
   // Spread on candles, slippage where the quotes carry the spread. Its replayed
   // curve shows how far that cost can grow before the history stops making money.
@@ -51,10 +59,10 @@ export function signalPanel(ctx,r,parts) {
       <button id="stress-costs" class="btn" type="button" data-action="stress-costs" ${!base&&scenario.reason?'disabled':''} aria-pressed="${!!base}"
         title="${base?'Return to your inputs':scenario.reason||'Hypothetical test. Fees and delay stay fixed.'}">${icon(base?'reset':'lab',16)}<span>${base?'Restore my costs':'Try '+(ticks?'2× slippage':'2× spread & slippage')}</span></button>
     </div>`:''
-  const modes=[['result','Net'],['drawdown','Drawdown'],...(ctx.lite?[]:[['3d',ticks?'3D by slippage':'3D by spread']])].map(([id,text])=>
-    `<button type="button" data-action="chart" data-key="${id}" aria-pressed="${id==='3d'?deep:id==='drawdown'?draw:!draw&&!deep}">${text}</button>`).join('')
+  const modes=[['spread',ticks?'By slippage':'By spread'],['result','Over time'],['drawdown','Drawdown'],...(ctx.lite?[]:[['3d','3D']])].map(([id,text])=>
+    `<button type="button" data-action="chart" data-key="${id}" aria-pressed="${id===mode}"${id==='3d'?' title="Over time at every '+(ticks?'slippage':'spread')+'"':''}>${text}</button>`).join('')
   const unscored=s.total-s.n
-  const chart=deep?`<div class="sp-world"><div class="plot space sp-space" tabindex="0" role="group"></div></div>
+  const chart=picture?'<div class="sp-world"><div class="plot sp-picture"><svg width="100%" height="100%" aria-hidden="true"></svg></div></div>':deep?`<div class="sp-world"><div class="plot space sp-space" tabindex="0" role="group"></div></div>
       ${spaceTools('sp-turn','Drag sideways to turn. Tap a curve to read it.')}
       <div class="sp-level" aria-live="polite"></div>`:
     `<div class="sp-world"><div class="plot" aria-label="Scored exits, oldest to latest. Left and right arrows move the selection, Enter opens it."><svg width="100%" height="100%" aria-hidden="true"></svg></div>
@@ -64,7 +72,7 @@ export function signalPanel(ctx,r,parts) {
       <p class="sp-exit"></p><p class="sp-run"></p>
       <button type="button" class="btn sp-open">Inspect ${icon('arrow',15)}</button>
     </div>`
-  return `<section class="sp-stage${draw?' sp-draw':''}${s.n?'':' sp-empty'}">
+  return `<section class="sp-stage${draw?' sp-draw':''}${picture?' sp-cost':''}${s.n?'':' sp-empty'}">
     <div class="sp-main">
       <div class="sp-head">${result}<div class="segmented" role="group" aria-label="Chart">${modes}</div></div>
       <p class="sp-none">No scored outcomes. Review the unscored rows or adjust the input period.</p>
@@ -76,11 +84,9 @@ export function signalPanel(ctx,r,parts) {
     <section class="sp-costs" aria-labelledby="sp-costs-title">
       <div class="card-head"><h2 id="sp-costs-title">Execution costs</h2>${small('reset-costs','Reset assumptions','reset')}</div>
       <div class="sp-even-line"><p id="sp-even">${evenFigure(sweep)}</p><small>${s.n?evenRoom(sweep,moved):'No scored trades to replay.'}</small></div>
-      ${evenCurve(sweep,moved,max,s.n?s.net:NaN)}
+      ${picture?'':evenCurve(sweep,moved,max,s.n?s.net:NaN)}
       ${lead}
       <div class="sp-rest">${ticks?note('Uses recorded bid and ask quotes.'):''}${rest}</div>
-      <div class="cost-ledger"><p class="sp-line">${terms}</p>
-        <p class="sp-total"><span>${label}</span><b class="${value<0?'down':value>0?'up':''}">${show(value)}</b></p>${share?`<small>${share}</small>`:''}</div>
       <div class="sp-compare">${ctx.experiment?'<div class="compare-net trial" aria-live="polite">'+netNote(ctx,s)+'</div>':parts.compare}</div>
       ${trial}
       <details class="model-more" ${ctx.advanced?'open':''}><summary>How costs are applied ${icon('down',15)}</summary>

@@ -1,4 +1,6 @@
 import { signalChart } from './signals-flat.js'
+import { costPicture } from './signals-cost.js'
+import { breakEven } from './signals-even.js'
 import { spreadLevels, levelScene } from './signals-space.js'
 import { connectSpace } from './space.js'
 import { signalModel, heldReading } from './signals-shape.js'
@@ -64,8 +66,14 @@ function kinds(){
 export function signalStage(node,data,openRow,options,selection){
   const board=node.closest('.sp-stage')
   if(!board)return
+  if(options.mode==='spread'){
+    // One picture lives through a drag, so the pointer that moves the cost keeps it.
+    if(live?.host!==node){release();live=costPicture(node,{move:options.move})}
+    const even=breakEven(options.market,options.inputs,options.costs),axis=even.axis
+    return live.set({even,axis,cells:even.cells??[],moved:options.costs[axis],max:axis==='spread'?20:10,net:options.summary.net,gross:options.summary.gross})
+  }
   release()
-  if(options.deep)return space(node,board,options)
+  if(options.mode==='3d')return space(node,board,options)
   const points=data.points,model=signalModel(points,data.lines.length===1)
   const known=selection.id==null?-1:points.findIndex((p,i)=>i&&p.id===selection.id)
   const probe=board.querySelector('.sp-probe')
@@ -116,6 +124,7 @@ function space(node,board,{market,inputs,costs,state,use}){
 
 function release(){
   live?.chart?.destroy()
+  live?.destroy?.()
   live=null
 }
 export const releaseSignals=release

@@ -1,6 +1,7 @@
 import { verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { zeroBand } from '../lib/landscape.js'
+import { costSplit } from './signals-shape.js'
 import { multiple } from './ui.js'
 
 // How much the cost the stand's handle moves can grow before the history
@@ -30,8 +31,8 @@ function sweep(market,signals,costs,axis){
   if(!market||!signals?.length)return none
   const cells=[]
   for(const cost of columns){
-    const s=summary(verifySignals(signals,market,{...costs,[axis]:cost}))
-    cells.push({i:cells.length,j:0,cost,n:s.n,avg:s.n?s.avg:null,net:s.n?s.net:null})
+    const rows=verifySignals(signals,market,{...costs,[axis]:cost}),s=summary(rows),split=costSplit(rows)
+    cells.push({i:cells.length,j:0,cost,n:s.n,avg:s.n?s.avg:null,net:s.n?s.net:null,gross:s.gross,spread:split.spread,fees:split.charges})
   }
   const text=zeroBand({cells},{j:0})
   const band=/^Break-even band · /.test(text)?text.replace('Break-even band · ',''):null
@@ -76,11 +77,17 @@ export function evenFigure(even){
   return words?words.replace(/([\d.–]+ bps)/,'<b>$1</b>'):'No break-even in this sample'
 }
 
+// The band as two costs in bps, or null.
+export function evenBand(even){
+  const cut=/^([\d.]+)(?:–([\d.]+))? bps$/.exec(even?.band??'')
+  return cut?[+cut[1],+(cut[2]??cut[1])]:null
+}
+
 // How far the cost in use stands from that band, on the side it stands.
 export function evenRoom(even,moved){
-  const cut=/^([\d.]+)(?:–([\d.]+))? bps$/.exec(even?.band??'')
-  if(!cut)return even?.allUp||even?.allDown?'Replayed at every whole step of the scale below.':'The sample cannot say where the result turns.'
-  const lo=+cut[1],hi=+(cut[2]??cut[1]),gap=v=>String(+Math.abs(v).toFixed(1)),span=(a,b)=>a===b?a:a+'–'+b
+  const band=evenBand(even)
+  if(!band)return even?.allUp||even?.allDown?'Replayed at every whole step of the scale below.':'The sample cannot say where the result turns.'
+  const [lo,hi]=band,gap=v=>String(+Math.abs(v).toFixed(1)),span=(a,b)=>a===b?a:a+'–'+b
   if(moved<lo)return span(gap(lo-moved),gap(hi-moved))+' bps above the '+moved+' bps in use.'
   if(moved>hi)return span(gap(moved-hi),gap(moved-lo))+' bps below the '+moved+' bps in use.'
   return 'The '+moved+' bps in use is inside this band.'
