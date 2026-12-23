@@ -1,22 +1,7 @@
 import { scrubber } from './scrub.js'
-import { phone } from './clay-world.js'
 import { tagLayer } from './replay-tags.js'
 
-// Space the headline and the control bar claim, measured from the page, so
-// the board and the flat chart always clear them. Read on resize only.
-export function frameOf(host,targets,size,compact,exploring=false){
-  const base=host.getBoundingClientRect(),result=targets.result.getBoundingClientRect(),bar=targets.bar.getBoundingClientRect()
-  // On a phone the progress strip sits on the bar: the board ends above it.
-  const strip=targets.corner?.getBoundingClientRect(),low=strip&&strip.height&&strip.top>base.top+size.height/2?Math.min(bar.top,strip.top):bar.top
-  // Where the corner buttons sit at the top (landscape phone), the board starts under them.
-  const high=strip&&strip.height&&strip.bottom<base.top+size.height/2?strip.bottom-base.top+10:0
-  const top=Math.max(compact?96:120,result.bottom-base.top+(compact?8:18),high)
-  const bottom=exploring?112:Math.max(40,base.top+size.height-low+(compact?8:22))
-  const side=compact?6:Math.max(28,size.width*.035)
-  return {top,bottom,left:side,right:side}
-}
-
-// What both the board and the flat chart hand to the kit's scrubber: p runs
+// What the chart hands to the scrubber: p runs
 // from the oldest candle on the desk (0) to the newest (1), one stop per
 // candle. The axis ends at "now": a scrub inspects history, it never reveals.
 export function scrubbing(handlers,count,hover){
@@ -26,15 +11,13 @@ export function scrubbing(handlers,count,hover){
     label:'Revealed candles. Drag sideways or use the arrow keys to inspect one.',
     steps:count,position:()=>Math.max(0,handlers.current())/last(),
     start(p){handlers.quiet(true);pick(p)},move:pick,end(p){pick(p);handlers.quiet(false)},tap:pick,
-    hover:(p,event)=>hover(p===null?null:Math.round(p*last()),event),
-    read:handlers.read
+    hover:(p,event)=>hover(p===null?null:Math.round(p*last()),event)
   }
 }
 
-// Flat desk for Lite, for browsers without WebGL, after a lost context and
-// for print. Same board, same hidden part, same trade, same labels, same
-// gestures.
-export function flatDesk(host,targets,handlers,live=true){
+// The practice chart: the revealed candles, the hidden part after now, and one
+// trade with its levels, all on one price scale.
+export function flatDesk(host,targets,handlers){
   const svg=host.querySelector('svg'),labels=tagLayer(targets)
   let model=null,area=null,hovered=-1,picked=-1,held=false,tried=null,aside=false
   const chosen=()=>hovered>=0?hovered:picked
@@ -42,20 +25,20 @@ export function flatDesk(host,targets,handlers,live=true){
   function draw(){
     const w=host.clientWidth,h=host.clientHeight
     if(w<2||h<2||!model)return
-    const small=phone({width:w}),inset=frameOf(host,targets,{width:w,height:h},small||h<=610&&w>h)
+    const small=w<620
     const {points,min,max,plan}=model,n=points.length
-    const x0=inset.left,x1=w-inset.right,y0=inset.top,y1=h-inset.bottom
-    const left=x0+labels.gutter(small),right=n0(x1-10),top=y0+10,bottom=Math.max(top+40,y1-34)
-    const future=Math.max((right-left)*(small?.24:.13),labels.rail(small)),now=right-future
+    const x0=0,x1=w,y0=0,y1=h
+    const left=x0+labels.gutter(small),right=n0(x1-(small?8:20)),top=y0+16,bottom=Math.max(top+40,y1-32)
+    const future=Math.max((right-left)*(small?.24:.15),labels.rail(small)),now=right-future
     const start=left+8,end=now-8,pitch=n0(end-start)/Math.max(n,6),half=Math.max(1.25,Math.min(16,pitch*.34)),wick=Math.max(.75,pitch*.05)
     const pad=10,X=i=>end-(n-i-.5)*pitch,Y=v=>bottom-pad-(v-min)/(max-min||1)*n0(bottom-top-pad*2)
     const shelf=v=>Math.max(top+3,Math.min(bottom-3,Y(v)))
     area={left,right,now,top,bottom,start,end,pitch,n}
-    const rect=(cls,x,y,width,height,r=0,extra='')=>'<rect class="'+cls+'" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+n0(width).toFixed(1)+'" height="'+n0(height).toFixed(1)+'" rx="'+n0(Math.min(r,width/2,height/2)).toFixed(1)+'"'+extra+'/>'
+    const rect=(cls,x,y,width,height)=>'<rect class="'+cls+'" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+n0(width).toFixed(1)+'" height="'+n0(height).toFixed(1)+'"/>'
     const line=(cls,a,b,y)=>b>a?'<path class="'+cls+'" d="M'+a.toFixed(1)+' '+y.toFixed(1)+'H'+b.toFixed(1)+'"/>':''
-    const band=(cls,a,b,p,q)=>Number.isFinite(p)&&Number.isFinite(q)&&b>a?rect(cls,a,Math.min(shelf(p),shelf(q)),b-a,Math.abs(shelf(p)-shelf(q)),2):''
-    let body=rect('rp-board',x0,y0,x1-x0,y1-y0,16)+rect('rp-well',left,top,right-left,bottom-top,6)
-    for(const tick of model.ticks){const y=Y(tick.v);if(y>top+2&&y<bottom-2)body+=line('rp-groove',left+4,right-4,y)}
+    const band=(cls,a,b,p,q)=>Number.isFinite(p)&&Number.isFinite(q)&&b>a?rect(cls,a,Math.min(shelf(p),shelf(q)),b-a,Math.abs(shelf(p)-shelf(q))):''
+    let body=''
+    for(const tick of model.ticks){const y=Y(tick.v);if(y>top+2&&y<bottom-2)body+=line('grid',left,now,y)}
     const c=chosen()
     if(points[c])body+='<path class="rp-column" d="M'+X(c).toFixed(1)+' '+(top+3).toFixed(1)+'V'+(bottom-3).toFixed(1)+'"/>'
     const closed=model.closed&&points[model.closed.from]&&points[model.closed.to]?model.closed:null
@@ -75,12 +58,10 @@ export function flatDesk(host,targets,handlers,live=true){
     if(closed&&!closed.fresh&&!closed.cut&&!t)body+='<path class="rp-path'+(closed.net<0?' loss':'')+'" d="M'+(X(closed.from)-half).toFixed(1)+' '+shelf(closed.entry).toFixed(1)+'L'+(X(closed.to)+half).toFixed(1)+' '+shelf(closed.exit).toFixed(1)+'"/>'
     points.forEach((p,i)=>{
       const up=p.c>=p.o,kind=(up?'up':'down')+(i===c?' on':''),high=Y(Math.max(p.o,p.c)),tall=Math.max(2.5,Math.abs(Y(p.o)-Y(p.c)))
-      body+=rect('rp-wick '+kind,X(i)-wick,Y(p.h),wick*2,Math.max(2,Y(p.l)-Y(p.h)),wick)+rect('rp-body '+kind,X(i)-half,high-(tall>Math.abs(Y(p.o)-Y(p.c))?(tall-Math.abs(Y(p.o)-Y(p.c)))/2:0),half*2,tall,Math.min(3,half*.4))
+      body+=rect('rp-wick '+kind,X(i)-wick,Y(p.h),wick*2,Math.max(2,Y(p.l)-Y(p.h)))+rect('rp-body '+kind,X(i)-half,high-(tall>Math.abs(Y(p.o)-Y(p.c))?(tall-Math.abs(Y(p.o)-Y(p.c)))/2:0),half*2,tall)
     })
-    // The hidden part and its hard edge at now.
-    // Reeded glass, one flute per candle slot, as on the board.
-    body+='<defs><linearGradient id="rp-flute" x1="0" x2="1"><stop offset="0" stop-color="#dde2eb"/><stop offset=".45" stop-color="#f4f6fa"/><stop offset="1" stop-color="#e1e6ee"/></linearGradient><pattern id="rp-flutes" patternUnits="userSpaceOnUse" x="'+now.toFixed(1)+'" y="0" width="'+Math.max(4,pitch).toFixed(2)+'" height="8"><rect width="'+Math.max(4,pitch).toFixed(2)+'" height="8" fill="url(#rp-flute)"/></pattern></defs>'
-    body+=rect('rp-veil',now,top,right-now,bottom-top,0)+rect('rp-reed',now,top,right-now,bottom-top,0)
+    // The hidden part starts at a hard edge: now.
+    body+=rect('rp-veil',now,top,right-now,bottom-top)
     const fill=model.filled>=0&&points[model.filled]?model.filled:-1,base=model.entry??model.last.c,since=model.since>=0&&points[model.since]?model.since:-1,from=since>=0?X(since)-pitch/2:now
     if(plan&&!model.rest&&!(aside&&!plan.locked)){
       // A plan not yet traded is a draft: faint zones and dashed rails.
@@ -92,7 +73,7 @@ export function flatDesk(host,targets,handlers,live=true){
     // Fills and exits are short ticks beside their candle, as an OHLC bar
     // marks its open (left) and close (right): they never sit on a body.
     const len=Math.max(4,pitch*.26)
-    const mark=(cls,i,side,v)=>rect('rp-stud'+cls,side<0?X(i)-half-1.5-len:X(i)+half+1.5,shelf(v)-1.75,len,3.5,1.75)
+    const mark=(cls,i,side,v)=>rect('rp-stud'+cls,side<0?X(i)-half-1.5-len:X(i)+half+1.5,shelf(v)-1.75,len,3.5)
     if(fill>=0)body+=mark('',fill,-1,model.entry)
     if(closed&&!t&&!closed.cut)body+=mark('',closed.from,-1,closed.entry)
     if(closed&&!t)body+=mark(closed.net<0?' loss':' gain',closed.to,1,closed.exit)
@@ -116,16 +97,16 @@ export function flatDesk(host,targets,handlers,live=true){
     handlers.hover(next)
   }
   const count=()=>model?model.points.length:1
-  const scrub=live?scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null)),claim:inside,relay:[targets.tag],span:()=>{
+  const scrub=scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null)),claim:inside,relay:[targets.tag],span:()=>{
     if(!area)return [0,0,host.clientWidth,0]
     const a=area.end-(area.n-.5)*area.pitch,b=area.end-.5*area.pitch
     return [a,area.bottom,b,area.bottom]
-  }}):null
+  }})
   const watch=new ResizeObserver(draw)
   watch.observe(host)
   return {
     set(next){model=next;model.trial=tried;if(!next.live)hovered=-1;labels.measure();draw()},
-    pick(i){picked=i;hovered=-1;draw();scrub?.sync()},
+    pick(i,said){picked=i;hovered=-1;draw();scrub.sync();host.setAttribute('aria-valuetext',said||'No candle selected')},
     hold(on){held=on;draw()},
     trial(next,live=false){tried=next;aside=Boolean(next)&&live;if(model){model.trial=next;draw()}},
     measure(){labels.measure();draw()},
@@ -133,7 +114,7 @@ export function flatDesk(host,targets,handlers,live=true){
     destroy(){
       watch.disconnect()
       labels.release()
-      scrub?.destroy()
+      scrub.destroy()
       host.style.cursor=''
       svg.innerHTML=''
     }

@@ -1,5 +1,5 @@
-// Labels for the practice desk, placed from screen geometry the 3D stage or
-// the flat chart hands over. Every label lives outside the candles: prices
+// Labels for the practice desk, placed from the screen geometry the chart
+// hands over. Every label lives outside the candles: prices
 // on the left margin, times under the well, and the trade's tags in one
 // column over the hidden part on the right, so nothing a trader is reading
 // is ever covered. Sizes are measured when a text changes, never per frame.
@@ -79,34 +79,10 @@ export function clear(g,x,w,h,side='above',gap=8){
 export function tagLayer(targets){
   const size=new Map(),seen=new Map()
   const all=()=>[...targets.ticks,...targets.times,targets.tag,targets.now,targets.entry,targets.exit,targets.wasTarget,targets.wasStop,targets.tryTarget,targets.tryStop,targets.hidden,targets.hint,targets.stop,targets.target].filter(Boolean)
-  let band=''
   function measure(){
     for(const node of all())if(!node.hidden)size.set(node,[node.offsetWidth,node.offsetHeight])
   }
-  // The finger reading stays on the board, left of the hidden part: it rides
-  // above the finger and never rises over the headline, the price tag or a
-  // level. The kit's chip stays inside the page's safe box, so the desk
-  // narrows that box to the board.
-  const KEYS=['--rp-safe-top','--rp-safe-right','--rp-safe-left']
-  // Layout is read only when the board or the window changed, in steps of
-  // four pixels so the sub-pixel jitter of the converging still never reads it.
-  // The window size is kept from resize events: reading innerWidth in a frame
-  // forces a layout of its own.
-  let view=[innerWidth,innerHeight]
-  const resized=()=>{view=[innerWidth,innerHeight]}
-  addEventListener('resize',resized)
-  function dock(g){
-    const root=document.documentElement,key=Math.round(g.board[1]/4)+'/'+Math.round(g.now/4)+'/'+Math.round(g.left/4)+'/'+view
-    if(key===band)return
-    band=key
-    const box=targets.host.getBoundingClientRect(),head=targets.result.getBoundingClientRect().bottom
-    const top=Math.round(Math.max(head,box.top+g.board[1])),right=Math.round(box.left+g.now-4)
-    root.style.setProperty(KEYS[0],top+'px')
-    root.style.setProperty(KEYS[1],Math.round(view[0]-right)+'px')
-    // Clear of the price ticks on the left margin too.
-    root.style.setProperty(KEYS[2],Math.round(box.left+g.left-10)+'px')
-  }
-  function release(){band='';removeEventListener('resize',resized);for(const key of KEYS)document.documentElement.style.removeProperty(key)}
+  const release=()=>seen.clear()
   function put(node,x,y,show=true){
     const text=show?'translate('+Math.round(x)+'px,'+Math.round(y)+'px)':'hidden'
     if(seen.get(node)===text)return
@@ -120,17 +96,6 @@ export function tagLayer(targets){
   // m: the desk model; chosen: the inspected candle or -1; held: the dragged level.
   function place(g,m,chosen,held){
     if(!g||!m)return
-    // The keyboard ring follows the board, not the whole stage.
-    if(targets.ring&&g.board){
-      const [x0,y0,x1,y1]=g.board.map(Math.round),size=(x1-x0)+'x'+(y1-y0)
-      put(targets.ring,x0,y0)
-      if(targets.ring.dataset.size!==size){
-        targets.ring.dataset.size=size
-        targets.ring.style.width=(x1-x0)+'px'
-        targets.ring.style.height=(y1-y0)+'px'
-      }
-    }
-    if(targets.host&&g.board)dock(g)
     const inside=y=>y>=g.top-1&&y<=g.bottom+1
     // A phone names every other groove once there are more than four.
     const every=g.small&&m.ticks.length>4?2:1
@@ -174,7 +139,7 @@ export function tagLayer(targets){
     }
     // The trade column over the hidden part.
     const plan=m.plan,entry=m.entry
-    const desk=targets.host?.parentElement,live=Boolean(m.trial)&&Boolean(desk?.hasAttribute('data-scrub')||desk?.hasAttribute('data-hover'))
+    const desk=targets.host?.closest('.rp-stage'),live=Boolean(m.trial)&&Boolean(desk?.hasAttribute('data-scrub')||desk?.hasAttribute('data-hover'))
     const shown=Boolean(m.trial)&&(live||m.rest||!plan)
     const keyed=[
       // While a finger or pointer tries a plan on a candle, the rail names
@@ -205,7 +170,7 @@ export function tagLayer(targets){
       const [w]=dims(node),t=tops[k]
       if(t==null){put(node,0,0,false);return}
       // A handle ends where its rod ends, so no rod sticks out past it.
-      const x=side==='left'?g.now+6:side==='right'?g.right+3-w:(g.now+g.right)/2-w/2
+      const x=side==='left'?g.now+6:side==='right'?g.right-w:(g.now+g.right)/2-w/2
       put(node,Math.max(g.now+4,x),t)
       // A leader from the tag back to its level when stacking moved it.
       // A leader shorter than the tag's own rounding would read as a stray dot.
@@ -251,5 +216,5 @@ export function tagLayer(targets){
     for(const node of [targets.target,targets.stop,targets.now,targets.entry,targets.wasTarget,targets.wasStop])if(node)w=Math.max(w,size.get(node)?.[0]||0)
     return w?Math.ceil(w)+18:small?108:210
   }
-  return {measure,place,release,gutter,rail,forget(){seen.clear();band=''}}
+  return {measure,place,release,gutter,rail,forget(){seen.clear()}}
 }
