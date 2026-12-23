@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { example } from '../lib/examples.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults } from '../lib/proof.js'
-import { breakEven, evenWords } from '../app/signals-even.js'
+import { breakEven, evenWords, evenFigure, evenBand } from '../app/signals-even.js'
 import { costPicture } from '../app/signals-cost.js'
 import { multiple } from '../app/ui.js'
 
@@ -28,7 +28,11 @@ test('the cost picture prints the exact result at the cost in use and the same b
   for(const spread of [0,2,5,14,20]){
     const costs={...defaults,spread},p=draw(costs)
     assert.doesNotMatch(p.svg,/NaN|undefined|Infinity/,spread+' bps')
-    assert.ok(p.svg.includes('>'+evenWords(p.even)+'<'),spread+' bps names the break-even')
+    // The picture names the break-even where it lies; the panel and the spoken value state its figure.
+    assert.ok(p.svg.includes('>Break-even<'),spread+' bps names the break-even')
+    assert.ok(evenFigure(p.even).includes(evenBand(p.even).join('–')+' bps'),'the panel states the figure')
+    // The headline has the result; the picture does not say it a second time.
+    assert.ok(!p.svg.includes('>'+multiple(p.net)+'<'),'the result is printed once')
     assert.ok(p.svg.includes('>'+spread+' bps<'),'the handle says the cost in use')
     // Spoken: the cost, the signed result and the break-even.
     assert.ok(p.attrs['aria-valuetext'].includes(multiple(p.net)+' after costs'),p.attrs['aria-valuetext'])
@@ -44,5 +48,14 @@ test('the cost picture draws the same cells the break-even is read from, at desk
     // Cost layers are told apart by a written name, not by colour alone.
     assert.match(p.svg,/>Spread( takes this)?</)
     assert.match(p.svg,/class="zero"/)
+  }
+})
+
+test('the scale ends where the data ends, so no third of the picture stands empty',()=>{
+  for(const size of [{width:900,height:460},{width:350,height:320}]){
+    const p=draw(defaults,size),points=[...p.svg.matchAll(/<path class="cost-(?:before|net)" d="([^"]+)"/g)].flatMap(m=>m[1].slice(1).split('L').map(q=>+q.split(' ')[1]))
+    const foot=+p.svg.match(/<rect class="rail" x="0" y="([\d.]+)"/)[1],top=Math.min(...points),low=Math.max(...points)
+    assert.ok(low<foot&&foot-low<(foot-top)*.09,'air under the deepest loss')
+    assert.ok(top>0&&top<size.height*.2,'air over the top edge')
   }
 })

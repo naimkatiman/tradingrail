@@ -8,7 +8,8 @@ import { icon, multiple, percent, note, small, control } from './ui.js'
 // costs, its chart and the exit under the cursor. Right: the costs that produced
 // it, led by the spread at which the result stops being positive. Every number
 // in the headline and the ledger is the whole history; the exit reader below
-// the chart says which exits it covers, so no two numbers share one name.
+// the chart says which exits it covers, so no two numbers share one name. On a
+// phone the panel follows the chart, so the spread moves right under it.
 // SignalProof opens on its own picture, the result at every spread. The Lab leads
 // with its cost map, so its result opens over time instead.
 export function chartMode(ctx,s){
@@ -72,9 +73,6 @@ export function signalPanel(ctx,r,parts) {
       <div class="sp-head">${result}<div class="segmented" role="group" aria-label="Chart">${modes}</div></div>
       <p class="sp-none">No scored outcomes. Review the unscored rows or adjust the input period.</p>
       ${chart}
-      ${signals?`<p class="luck">${parts.luck}</p>`:''}
-      <p class="sp-honest"><span>Research only. Modeled fills.</span>
-        <button type="button" data-action="unscored">${unscored} unscored</button>${r.skipped?`<span>${r.skipped} skipped messages</span>`:''}${s.n&&s.n<30?'<b>Small sample</b>':''}${signals?`<button type="button" class="push" data-action="import">${icon('lock',14)}Drop CSV or Telegram JSON</button>`:''}</p>
     </div>
     <section class="sp-costs" aria-labelledby="sp-costs-title">
       <div class="card-head"><h2 id="sp-costs-title">Execution costs</h2>${small('reset-costs','Reset assumptions','reset')}</div>
@@ -87,6 +85,11 @@ export function signalPanel(ctx,r,parts) {
       <details class="model-more" ${ctx.advanced?'open':''}><summary>How costs are applied ${icon('down',15)}</summary>
         <p class="helper">1 bp = 0.01%. Prices use the first observation at or after the delay. An explicit signal expiry overrides the holding limit.${ticks?'':' A wider spread also moves where stops and targets fill, so the result before costs shifts a little.'}</p></details>
     </section>
+    <div class="sp-foot">
+      ${signals?`<p class="luck">${parts.luck}</p>`:''}
+      <p class="sp-honest"><span>Research only. Modeled fills.</span>
+        <button type="button" data-action="unscored">${unscored} unscored</button>${r.skipped?`<span>${r.skipped} skipped messages</span>`:''}${s.n&&s.n<30?'<b>Small sample</b>':''}${signals?`<span class="push on-device">${icon('lock',14)}Local only</span><button type="button" data-action="import">Drop CSV or Telegram JSON</button>`:''}</p>
+    </div>
   </section>
   ${parts.metrics}${s.n<30?note('Fewer than 30 scored signals. Treat these results as a small sample.'):''}`
 }
