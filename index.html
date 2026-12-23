@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="description" content="Open-source, local-first execution-cost verification. Replay trading signals after spread and slippage, inspect MT5 broker spreads, and verify records on your device.">
-  <meta name="theme-color" content="#eef1f6">
+  <meta name="theme-color" content="#0d192e">
   <meta property="og:type" content="website">
   <meta property="og:title" content="TradingRail · See what spread and slippage actually cost">
   <meta property="og:description" content="Replay trading signals after spread, slippage, and delay. Measure MT5 broker spreads locally, export signed receipts, or run the CLI and MCP server.">
@@ -19,40 +19,19 @@
   <meta name="twitter:description" content="Local-first signal replay, MT5 spread inspector, CLI CI gate, and MCP server. Files stay on your device.">
   <meta name="twitter:image" content="https://tradingrail.com/og.png">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
-  <title>TradingRail · Trading research</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <title>TradingRail · Execution-cost desk</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-4%20-4%2048%2048%22%3E%3Crect%20x%3D%22-4%22%20y%3D%22-4%22%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2211%22%20fill%3D%22%230d192e%22%2F%3E%0A%20%20%3Cpath%20fill%3D%22%23eef5ff%22%20d%3D%22M1%2018%2016%203%2024%2011%2034%201H39V6L24%2021%2016%2013%201%2028Z%22%2F%3E%0A%20%20%3Cpath%20fill%3D%22%23718eff%22%20d%3D%22M1%2034%2016%2019%2024%2027%2039%2012V22L24%2037%2016%2029%206%2039H1Z%22%2F%3E%0A%3C%2Fsvg%3E" type="image/svg+xml">
   <link rel="stylesheet" href="./app/base.css">
-  <link rel="stylesheet" href="./app/workspace.css">
-  <link rel="stylesheet" href="./app/responsive.css">
-  <link rel="stylesheet" href="./app/stage.css">
-  <link rel="stylesheet" href="./app/inspect.css">
-  <link rel="stylesheet" href="./app/landscape.css">
-  <link rel="stylesheet" href="./app/paths.css">
-  <link rel="stylesheet" href="./app/week.css">
-  <link rel="stylesheet" href="./app/review.css">
-  <link rel="stylesheet" href="./app/recovery.css">
-  <link rel="stylesheet" href="./app/attempt.css">
-  <link rel="stylesheet" href="./app/navigation.css">
-  <link rel="stylesheet" href="./app/verification.css">
-  <link rel="stylesheet" href="./app/scorecard.css">
-  <link rel="stylesheet" href="./app/lite.css">
-  <link rel="stylesheet" href="./app/changes.css">
-  <link rel="stylesheet" href="./app/workbench.css">
-  <link rel="stylesheet" href="./app/rail-inspector.css">
-  <link rel="stylesheet" href="./app/tradingrail.css">
-  <link rel="stylesheet" href="./app/spread-review.css">
-  <link rel="stylesheet" href="./app/trade-review.css">
-  <link rel="stylesheet" href="./app/connections.css">
-  <link rel="stylesheet" href="./app/world.css">
-  <link rel="stylesheet" href="./app/clay.css">
-  <link rel="stylesheet" href="./app/stage-kit.css">
-  <link rel="stylesheet" href="./app/reference-market.css">
-  <link rel="stylesheet" href="./app/signals-stage.css">
-  <link rel="stylesheet" href="./app/lab-stage.css">
-  <link rel="stylesheet" href="./app/journal-stage.css">
-  <link rel="stylesheet" href="./app/vault.css">
-  <link rel="stylesheet" href="./app/desk.css">
+  <link rel="stylesheet" href="./app/parts.css">
+  <link rel="stylesheet" href="./app/signals.css">
+  <link rel="stylesheet" href="./app/lab.css">
+  <link rel="stylesheet" href="./app/market.css">
+  <link rel="stylesheet" href="./app/trades.css">
+  <link rel="stylesheet" href="./app/risk.css">
+  <link rel="stylesheet" href="./app/replay.css">
+  <link rel="stylesheet" href="./app/dialogs.css">
+  <link rel="stylesheet" href="./app/print.css">
   <script type="module" src="./app/main.js"></script>
 </head>
 <body>
@@ -121,12 +100,14 @@
 ["2026-12-16",1.0704,4.4753,173.42,0.83885],
 ["2026-12-17",1.0711,4.4799,172.65,0.83848]]</template>
   <a href="#page" class="skip">Skip navigation</a>
-  <aside id="rail" aria-label="Workspace tools">
-    <div class="brand"><img alt="" src="./app/mark.svg" width="36" height="36"><span>TradingRail</span></div>
-  </aside>
+  <header id="masthead">
+    <button type="button" class="menu-button" data-action="menu" aria-label="Open navigation" title="Open navigation" aria-controls="rail" aria-expanded="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <div class="brand"><img alt="" src="./app/mark.svg" width="32" height="32"><b>TradingRail</b><span>Execution-cost desk</span></div>
+    <div id="topbar"></div>
+  </header>
+  <aside id="rail" aria-label="Workspace tools"></aside>
   <button type="button" id="backdrop" aria-label="Close navigation" data-action="menu" hidden></button>
   <div id="shell">
-    <header id="topbar"></header>
     <main id="page" tabindex="-1">
       <noscript>This local research workspace requires JavaScript.</noscript>
       <div id="heading"></div>

@@ -1,10 +1,10 @@
-import { bindRail } from './rail-inspector.js'
-import { showRelief } from './relief.js'
 import { day, time, exact, price, multiple, amount, percent, escape } from './ui.js'
+import { niceScale } from './scale.js'
 
-export const colors = { teal:'#087b64', blue:'#7384b7', red:'#c35342', gold:'#a57110' }
+// Colours live in base.css. A line's role is its class.
 export const frame = '<div class="plot" tabindex="0" role="group" aria-label="Interactive chart. Use left and right arrow keys to inspect values."></div>'
 const formats = { r:v=>multiple(v,false), pct:percent, money:amount, candle:price }
+const signed = { r:v=>multiple(v), pct:percent, money:amount }
 
 export function chartData(ctx,r) {
   if (ctx.view === 'replay') {
@@ -13,10 +13,10 @@ export function chartData(ctx,r) {
       lines:[], levels:r.position?.signal, fill:r.position?.entry, step:ctx.data.market.step }
   }
   if (ctx.view === 'risk') {
-    return { points:r.series, format:'pct',lines:[['equity','Equity',colors.teal],['balance','Balance',colors.blue]] }
+    return { points:r.series, format:'pct',lines:[['equity','Equity','ink-main'],['balance','Balance','ink-second']] }
   }
   if (ctx.view === 'journal') {
-    return { points:r.series, format:'money',lines:[['net',ctx.data?.broker?'Settled P&L':'Net P&L',colors.teal]] }
+    return { points:r.series, format:'money',lines:[['net',ctx.data?.broker?'Settled P&L':'Net P&L','ink-main']] }
   }
   const series=r.summary.series
   if (!series.length) return { points:[], lines:[], format:'r' }
@@ -24,13 +24,13 @@ export function chartData(ctx,r) {
   const points=[{t:Math.min(series[0].t,r.rows[0].t),net:0,gross:0,drawdown:0},
     ...series.map(p=>({...p,order:orders.get(p.id)}))]
   if (ctx.chart === 'drawdown') return { points:points.map(p=>({...p, drawdown:-p.drawdown})),
-    format:'r', lines:[['drawdown','Drawdown',ctx.lite?'#ae4221':'#ff957d']] }
-  return { points,format:'r',lines:[['net','After costs',ctx.lite?'#08715f':'#bcd5ff'],['gross','Before costs',ctx.lite?'#955414':'#ffd292']] }
+    format:'r', lines:[['drawdown','Drawdown','ink-loss']] }
+  return { points,format:'r',lines:[['net','After costs','ink-main'],['gross','Before costs','ink-second']] }
 }
 
 export function legend(data) {
-  return '<div class="legend">'+data.lines.map(([,name,color],i)=>
-    '<span><i class="'+(i?'dashed':'')+'" style="--ink:'+color+'"></i>'+name+'</span>').join('')+'</div>'
+  return '<div class="legend">'+data.lines.map(([,name,ink])=>
+    '<span><i class="'+ink+'"></i>'+name+'</span>').join('')+'</div>'
 }
 
 function axisLabel(v,format) {
@@ -63,25 +63,65 @@ function shape(points,key,x,y,width) {
   return path.join('')
 }
 
+// Only the two-edge cost result can be replayed at several cost levels.
 export function canExtrude(data) {
   return data.format==='r' && data.lines.length===2 && data.points.length>1 &&
     data.points.every(p=>Number.isFinite(p.net)&&Number.isFinite(p.gross))
 }
 
-export function plot(el,data,openRow=null,spatial=false,selection=null) {
-  spatial=spatial&&canExtrude(data)
+// Exit slider, step buttons and Inspect. Shared by the flat and 3D results.
+export function connectProbe(panel,points,openRow,onMove,drawdown=false) {
+  const probe=panel?.querySelector('.price-probe'),track=probe?.querySelector('input')
+  if(!track||points.length<2)return null
+  const api={index:points.length-1,set(i){
+    const index=api.index=Math.max(1,Math.min(points.length-1,i)),p=points[index]
+    track.value=index
+    track.style.setProperty('--pct',(points.length===2?100:100*(index-1)/(points.length-2))+'%')
+    const values=drawdown?'Drawdown '+multiple(Math.abs(p.drawdown)<5e-7?0:p.drawdown):
+      'Gross '+multiple(p.gross)+' · Costs '+multiple(-p.cost||0)+' · Net '+multiple(p.net)
+    for(const b of probe.querySelectorAll('[data-probe-step]')){
+      const next=index+Number(b.dataset.probeStep)
+      b.disabled=next<1||next>=points.length
+    }
+    track.setAttribute('aria-valuetext',index+' · '+exact(p.t)+' · '+values)
+    probe.querySelector('[data-probe-index]').textContent=index
+    probe.querySelector('time').textContent=exact(p.t).replace('.000','').replace(/:00 UTC$/,' UTC')
+    probe.querySelector('output').innerHTML=values.split(' · ').map(v=>'<span>'+v+'</span>').join(' ')
+    const details=probe.querySelector('.open-probe')
+    const name='Inspect '+p.id+' · This signal '+multiple(p.order.net)
+    details.setAttribute('aria-label',name)
+    details.title=name
+    onMove?.(index)
+  }}
+  track.max=String(points.length-1)
+  track.oninput=()=>api.set(+track.value)
+  for(const b of probe.querySelectorAll('[data-probe-step]'))b.onclick=()=>{
+    api.set(api.index+Number(b.dataset.probeStep))
+    if(b.disabled)track.focus({preventScroll:true})
+  }
+  probe.querySelector('.open-probe').onclick=()=>openRow(points[api.index].id)
+  api.index=Math.min(+track.value,points.length-1)
+  return api
+}
+
+export function plot(el,data,openRow=null,practice=null) {
   if (!el) return
   const { lines, format, levels } = data
-  const points=data.points
+  const sizeLimit=practice?.candles??(el.clientWidth<500?24:55)
+  const points=practice?data.points.slice(-sizeLimit):data.points
+  if(practice) {
+    const picker=el.closest('.practice-desk').querySelector('#desk-window')
+    const counts=[12,24,55].filter(n=>n===55||n<data.points.length)
+    picker.innerHTML=counts.map(n=>'<option value="'+n+'"'+(Math.min(data.points.length,n)===points.length?' selected':'')+'>Last '+Math.min(data.points.length,n)+'</option>').join('')
+    picker.disabled=counts.length<2
+  }
   if (!points.length) {
     el.innerHTML='<p class="empty">No scored outcomes. Review the unscored rows or adjust the input period.</p>'
-    el.onpointermove=null
-    el.onkeydown=null
-    el.onclick=null
+    el.onpointermove=el.onpointerdown=el.onkeydown=el.onclick=el.onpointerleave=el.onblur=null
     return
   }
-  const width=Math.max(230,el.clientWidth), height=Math.max(170,el.clientHeight)
-  const candle=format==='candle'
+  const width=Math.max(230,el.clientWidth), height=Math.max(140,el.clientHeight)
+  const candle=format==='candle',narrow=width<560
   const fields=candle?['h','l']:lines.map(line=>line[0])
   let low=candle?Infinity:0, high=candle?-Infinity:0
   for(const p of points) for(const key of fields) if (Number.isFinite(p[key])) {
@@ -93,66 +133,69 @@ export function plot(el,data,openRow=null,spatial=false,selection=null) {
     low-=padding
     high+=padding
   }
-  const rough=(high-low || (candle ? 0.01 : 1))/5
-  const magnitude=10**Math.floor(Math.log10(rough))
-  const stride=[1,1.5,2,2.5,3,4,5,6,8,10].find(n=>n*magnitude>=rough)*magnitude
-  const min=Math.floor(low/stride)*stride, max=Math.ceil(high/stride)*stride || (min===0?stride:0)
-  const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.3+10)):format==='r'?43:56)
-  const depth=spatial?Math.min(54,width*0.067,height*0.2):0
-  const showCosts=!!openRow&&format==='r'&&lines.length===2
-  const rail=showCosts&&el.closest('.plot-panel')?.querySelector('.rail-inspector input')
-  const left=axis,right=width-(levels&&candle?52:showCosts?22:13),top=rail?38:13,bottom=height-30,size=right-left
+  const {min,max,ticks:rows}=niceScale(low,high,height<220?4:5,candle?.01:1)
+  const costs=format==='r'&&lines.length===2
+  const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.6+12)):format==='r'?46:58)
+  const room=candle?(levels?54:14):(narrow&&!costs)||lines[0][0]==='drawdown'?16:costs?84:78
+  const left=axis,right=width-room,top=14,bottom=height-28,size=right-left
   const unit=size/(points.length-(candle?0:1)||1)
   const x=i=>left+(i+(candle?0.5:0))*unit
   const y=v=>bottom-(v-min)/(max-min||1)*(bottom-top)
   const svg=['<svg width="100%" height="100%" viewBox="0 0 '+width+' '+height+'" aria-hidden="true">']
-  for(let n=0;n<=Math.round((max-min)/stride);n++){
-    let v=min+n*stride
-    if(Math.abs(v)<stride*1e-8) v=0
-    svg.push('<path d="M'+left+' '+y(v)+'H'+right+'" stroke="'+(v===0?'#c3d0cb':'#e4e9e7')+'" stroke-dasharray="'+(v===0?'none':'3 4')+'"/>',
-      '<text x="'+(left-9)+'" y="'+(y(v)+4)+'" text-anchor="end">'+axisLabel(v,format)+'</text>')
-  }
-  const ticks=Math.min(points.length,Math.max(2,Math.floor(size/86)))
+  for(const v of rows)svg.push('<path class="'+(v===0?'zero':'grid')+'" d="M'+left+' '+y(v)+'H'+right+'"/>',
+    '<text x="'+(left-10)+'" y="'+(y(v)+4)+'" text-anchor="end">'+axisLabel(v,format)+'</text>')
+  const ticks=Math.min(points.length,Math.max(2,Math.floor(size/96)))
   const singleDay = points.at(-1).t-points[0].t<86400000
   for(let i=0;i<ticks;i++) {
     const index=Math.round(i*(points.length-1)/(ticks-1||1))
     const label=singleDay?time(points[index].t):day(points[index].t)
-    svg.push('<text x="'+x(index)+'" y="'+(height-6)+'" text-anchor="'+(i===0?'start':i===ticks-1?'end':'middle')+'">'+label+'</text>')
+    svg.push('<text x="'+x(index)+'" y="'+(height-7)+'" text-anchor="'+(i===0?'start':i===ticks-1?'end':'middle')+'">'+label+'</text>')
   }
+  const last=points.at(-1)
   if (candle) {
+    if(practice&&!data.step)svg.push('<path d="'+shape(points,'c',x,y,size)+'" class="line ink-second"/>')
     points.forEach((p,i)=>{
-      const ink=p.c>=p.o?'#64e2b5':'#ff976f'
-      const w=Math.min(36,Math.max(1,unit*0.65))
-      svg.push('<path d="M'+x(i)+' '+y(p.h)+'V'+y(p.l)+'" stroke="'+ink+'"/><rect class="candle-body" x="'+(x(i)-w/2)+'" width="'+w+
-        '" height="'+Math.max(1,Math.abs(y(p.c)-y(p.o)))+'" y="'+y(Math.max(p.c,p.o))+'" rx="0.8" fill="'+ink+'"/>')
+      const tone=p.c>=p.o?'rise':'fall'
+      const w=Math.min(22,Math.max(1,unit*0.62))
+      svg.push('<g class="candle '+tone+'"><path d="M'+x(i)+' '+y(p.h)+'V'+y(p.l)+'"/><rect x="'+(x(i)-w/2)+'" width="'+w+
+        '" height="'+Math.max(1,Math.abs(y(p.c)-y(p.o)))+'" y="'+y(Math.max(p.c,p.o))+'"/></g>')
     })
-    const close=points.at(-1).c
-    svg.push('<path d="M'+left+' '+y(close)+'H'+right+'" stroke="#c6e0d9" opacity=".6" stroke-dasharray="2 5"/>')
-    const tags=levels?[['Stop',levels.stop,'#ff906e'],['Target',levels.target,'#7ef5cf'],['Entry',data.fill,'#ffd884']]:[]
+    svg.push('<path class="last-price" d="M'+left+' '+y(last.c)+'H'+right+'"/>')
+    const tags=levels?[['Stop',levels.stop,'loss'],['Target',levels.target,'gain'],['Entry',data.fill,'entry']]:[]
     tags.sort((a,b)=>y(a[1])-y(b[1]))
     let labelY=0
-    for(const [i,[label,level,color]] of tags.entries()) {
+    for(const [i,[label,level,tone]] of tags.entries()) {
       if(!Number.isFinite(level))continue
       labelY=Math.min(bottom+4-(tags.length-i-1)*16,Math.max(labelY+16,y(level)+4))
-      svg.push('<path d="M'+left+' '+y(level)+'H'+right+'" stroke="'+color+'" stroke-dasharray="5 4"/><text class="price-label" style="fill:'+color+'" x="'+(right+5)+'" y="'+labelY+'">'+label+'</text>')
+      svg.push('<path class="level '+tone+'" d="M'+left+' '+y(level)+'H'+right+'"/><text class="price-label '+tone+'" x="'+(right+7)+'" y="'+labelY+'">'+label+'</text>')
     }
   } else {
+    const main=lines[0][0],path=shape(points,main,x,y,size)
+    const whole=points.length>1&&points.every(p=>Number.isFinite(p[main]))
+    if(costs&&whole){
+      // The band between the two lines is the cost, drawn at true size.
+      const edge=shape([...points].reverse(),main,i=>x(points.length-1-i),y,size).replace('M','L')
+      svg.push('<path class="cost-band" d="'+shape(points,'gross',x,y,size)+edge+'Z"/>')
+    } else if(main==='drawdown'&&whole)svg.push('<path class="loss-band" d="'+path+'L'+right+' '+y(0)+'L'+left+' '+y(0)+'Z"/>')
     for(let j=lines.length-1;j>=0;j--) {
-      const [key,,color]=lines[j], path=shape(points,key,x,y,size)
-      if (!j && path && points.length>1 && points.every(p=>Number.isFinite(p[key]))) {
-        const base = y(0)
-        const reverse = key==='drawdown'
-        svg.push('<defs><linearGradient id="wash" x1="0" y1="'+(reverse?1:0)+'" x2="0" y2="'+(reverse?0:1)+'"><stop stop-color="'+color+'" stop-opacity="0.19"/><stop offset="1" stop-color="'+color+'" stop-opacity="0.015"/></linearGradient></defs>',
-          '<path d="'+path+'L'+right+' '+base+'L'+left+' '+base+'Z" fill="url(#wash)"/>')
-      }
-      svg.push('<path d="'+path+'" fill="none" stroke="'+color+'" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(j?1.9:2.6)+'" stroke-dasharray="'+(j?'6 5':'none')+'"/>')
-      if(Number.isFinite(points.at(-1)[key])) svg.push('<circle cx="'+x(points.length-1)+'" cy="'+y(points.at(-1)[key])+'" r="4.5" fill="'+color+'" stroke="white" stroke-width="2"/>')
+      const [key,,ink]=lines[j]
+      svg.push('<path class="line '+ink+'" d="'+shape(points,key,x,y,size)+'"/>')
+      if(Number.isFinite(last[key])) svg.push('<circle class="end '+ink+'" cx="'+x(points.length-1)+'" cy="'+y(last[key])+'" r="3.5"/>')
+    }
+    // Direct labels at the last value, spread apart when the lines are close.
+    // The figures above the chart name the lines, so only the values stand here.
+    const gap=17
+    const tags=((narrow&&!costs)||main==='drawdown'?[]:lines).filter(([key])=>Number.isFinite(last[key])).map(([key,,ink])=>({ink,value:signed[format](last[key]),at:y(last[key])})).sort((a,b)=>a.at-b.at)
+    const total=(tags.length-1)*gap
+    let from=tags.length?Math.max(top+6,Math.min(bottom-total,tags.reduce((s,t)=>s+t.at,0)/tags.length-total/2)):0
+    for(const tag of tags){
+      svg.push('<text class="direct '+tag.ink+'" x="'+(right+(costs?15:11))+'" y="'+(from+4)+'"><tspan>'+tag.value+'</tspan></text>')
+      from+=gap
     }
   }
   el.innerHTML=svg.join('')+'</svg><div class="cross" hidden></div><div class="tooltip" aria-live="polite" hidden></div>'
-  if(spatial) showRelief(el,{width,height,points,x,y,depth})
-  const box=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
-  const bracket=showCosts&&!rail?document.createElement('span'):null
+  const boxNode=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
+  const bracket=costs?document.createElement('span'):null
   if(bracket){
     bracket.className='fee-span'
     bracket.setAttribute('aria-hidden','true')
@@ -165,92 +208,61 @@ export function plot(el,data,openRow=null,spatial=false,selection=null) {
     bracket.style.cssText='left:'+(x(i)+6)+'px;top:'+y(p.gross)+'px;height:'+cost+'px'
   }
   setBracket(points.length-1)
-  const probe=el.closest('.plot-panel')?.querySelector('.price-probe')
-  const track=probe?.querySelector('input')
-  const pin=probe?document.createElement('span'):null
+  const pin=openRow?document.createElement('span'):null
   if(pin){
     pin.className='exit-pointer'
     pin.innerHTML='<i></i>'
     pin.setAttribute('aria-hidden','true')
     el.append(pin)
   }
-  const updateProbe=i=>{
-    if(!probe||!i)return
-    const p=points[i]
+  const probe=openRow?connectProbe(el.closest('.plot-panel'),points,openRow,i=>{
     setBracket(i)
+    pin.hidden=i===points.length-1
     pin.style.left=x(i)+'px'
-    pin.querySelector('i').style.top=(y(p[lines[0][0]])-top)+'px'
-    track.value=i
-    track.style.setProperty('--pct',(points.length===2?100:100*(i-1)/(points.length-2))+'%')
-    const values=lines.length===1?'Drawdown '+multiple(p.drawdown):
-      'Gross '+multiple(p.gross)+' · Costs '+multiple(-p.cost||0)+' · Net '+multiple(p.net)
-    for(const b of probe.querySelectorAll('[data-probe-step]')){
-      const next=i+Number(b.dataset.probeStep)
-      b.disabled=next<1||next>=points.length
-    }
-    track.setAttribute('aria-valuetext',i+' · '+exact(p.t)+' · '+values)
-    probe.querySelector('[data-probe-index]').textContent=i
-    probe.querySelector('time').textContent=exact(p.t).replace('.000','').replace(/:00 UTC$/,' UTC')
-    probe.querySelector('output').textContent=values
-    const details=probe.querySelector('.open-probe')
-    const name='Inspect '+p.id+' · This signal '+multiple(p.order.net)
-    details.setAttribute('aria-label',name)
-    details.title=name
-  }
-  const sync=rail?bindRail(el,points,x,y,openRow,selection):null
-  let index=rail?+rail.value:points.length-1
+    pin.querySelector('i').style.top=(y(points[i][lines[0][0]])-top)+'px'
+  },lines.length===1):null
+  let index=points.length-1
   const show=(i,commit=false)=>{
-    index=Math.max(rail?1:0,Math.min(points.length-1,i))
-    sync?.(index)
+    index=Math.max(0,Math.min(points.length-1,i))
     const p=points[index]
-    if(commit)updateProbe(index)
+    if(commit&&index)probe?.set(index)
     const when=candle&&data.step?'Open · ':''
-    box.innerHTML='<b>'+when+escape(exact(p.t).replace('.000',''))+'</b>'+(candle?['o','h','l','c'].map(k=>k.toUpperCase()+' '+price(p[k])).join(' · '):
+    boxNode.innerHTML='<b>'+when+escape(exact(p.t).replace('.000',''))+'</b>'+(candle?['o','h','l','c'].map(k=>'<div>'+{o:'Open',h:'High',l:'Low',c:'Close'}[k]+' <strong>'+price(p[k])+'</strong></div>').join(''):
       lines.map(([key,name])=>'<div>'+name+' <strong>'+formats[format](p[key])+'</strong></div>').join(''))
-    if(showCosts&&Number.isFinite(p.cost))box.innerHTML+='<div>Costs <strong>'+multiple(-p.cost||0)+'</strong></div>'
+    if(costs&&Number.isFinite(p.cost))boxNode.innerHTML+='<div>Costs <strong>'+multiple(-p.cost||0)+'</strong></div>'
     if(openRow&&p.order){
       const id=escape(p.id)
-      box.innerHTML+='<div class="trade-identity"><span>'+id+'</span><strong>'+multiple(p.order.net)+'</strong></div>'
+      boxNode.innerHTML+='<div class="trade-identity"><span>'+id+'</span><strong>'+multiple(p.order.net)+'</strong></div>'
     }
     setBracket(index)
-    ruler.hidden=box.hidden=false
+    ruler.hidden=boxNode.hidden=false
     ruler.style.left=x(index)+'px'
-    box.style.left=Math.max(0,Math.min(width-box.offsetWidth,x(index)>width/2?x(index)-box.offsetWidth-12:x(index)+12))+'px'
+    boxNode.style.left=Math.max(0,Math.min(width-boxNode.offsetWidth,x(index)>width/2?x(index)-boxNode.offsetWidth-12:x(index)+12))+'px'
   }
-  const hide=()=>{ ruler.hidden=box.hidden=true;if(track||rail)index=+(track||rail).value;setBracket(track||rail?index:points.length-1) }
+  const hide=()=>{
+    ruler.hidden=boxNode.hidden=true
+    if(probe)index=probe.index
+    setBracket(probe?probe.index:points.length-1)
+  }
   const point=e=>Math.round((e.clientX-el.getBoundingClientRect().left-left)/unit-(candle?0.5:0))
-  el.onpointermove=e=>show(point(e))
+  // A finger scrubs and keeps its place. Inspect then opens the signal.
+  const touch=e=>e.pointerType==='touch'
+  el.onpointerdown=e=>{if(touch(e))show(point(e),true)}
+  el.onpointermove=e=>show(point(e),touch(e))
   const inspect=()=>{
     const id=points[index].id
     if(openRow&&id!=null) {
-      updateProbe(index)
+      probe?.set(index)
       hide()
       openRow(id)
     }
   }
-  if(probe&&openRow) {
-    track.max=String(points.length-1)
-    track.oninput=()=>show(+track.value,true)
-    track.onblur=hide
-    for(const b of probe.querySelectorAll('[data-probe-step]')){
-      b.onclick=()=>{
-        const next=+track.value+Number(b.dataset.probeStep)
-        if(next<1||next>=points.length)return
-        index=next
-        updateProbe(index)
-        hide()
-        if(b.disabled)track.focus({preventScroll:true})
-      }
-    }
-    probe.querySelector('.open-probe').onclick=()=>openRow(points[+track.value].id)
-    index=Math.min(+track.value,points.length-1)
-    updateProbe(index)
-  }
+  if(probe)probe.set(probe.index)
+  if(probe)index=probe.index
   if(openRow) el.setAttribute('aria-label','Use arrows to inspect results. Press Enter or select a point to open the signal.')
-  el.onclick=e=>{show(point(e),true);inspect()}
+  el.onclick=e=>{show(point(e),true);if(!touch(e))inspect()}
   el.onpointerleave=el.onblur=hide
   el.onkeydown=e=>{
-    if(rail&&box.hidden)index=+rail.value
     if(e.key==='Escape') hide()
     if(e.key==='Enter' && openRow) {
       e.preventDefault()
