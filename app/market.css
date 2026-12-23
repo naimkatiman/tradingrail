@@ -22,7 +22,8 @@
 .fx-cut { fill:none; stroke:var(--loss); stroke-width:1.5; stroke-dasharray:5 4 }
 .fx-knob { position:absolute; transform:translate(-100%,-50%); min-height:28px; padding:0 8px; background:var(--loss); color:#fff; font-size:14px; line-height:1; cursor:ns-resize; touch-action:none }
 .fx-knob b { font-weight:500 } .fx-knob b:before { content:"−" }
-.fx-knob:before { content:""; position:absolute; inset:-8px -4px }
+/* On touch the button itself is 44 px tall; the painted tag inside it stays small. */
+@media(max-width:959px),(pointer:coarse) { .fx-knob { min-width:44px; min-height:44px; border-block:8px solid transparent; background-clip:padding-box; text-align:center } }
 .fx-reader { display:flex; align-items:center; gap:8px 14px; padding:8px var(--pad); border-top:1px solid var(--line) }
 .fx-jumps { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; flex:1 }
 .fx-jumps button { display:flex; align-items:baseline; justify-content:center; flex-wrap:wrap; gap:0 9px; min-height:max(36px,var(--hit)); align-content:center; padding:3px 6px; font-size:15px; line-height:1.25; border:1px solid var(--line-2) }

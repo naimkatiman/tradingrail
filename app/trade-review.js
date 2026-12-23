@@ -217,7 +217,7 @@ export function connectReview(ctx,r,save){
     indices.forEach((j,k)=>{const v=delta(k);split[v<0?1:0].push({v,k,name:r.rows[j].symbol+' '+money(v)})})
     const wide=strips.clientWidth
     if(!indices.length||wide<40){strips.innerHTML='';return}
-    const sides=tradeRows([{tone:'gain',trades:split[0]},{tone:'loss',trades:split[1]}],wide,matchMedia('(pointer:coarse)').matches?24:12)
+    const sides=tradeRows([{tone:'gain',trades:split[0]},{tone:'loss',trades:split[1]}],wide,matchMedia('(pointer:coarse)').matches?44:12)
     strips.innerHTML=sides.map((side,s)=>`<div class="ck-row ${side.tone}"><p>${rows[state.lens][s]} <b class="tone" data-tone="${side.tone}">${money(s?group.negative:group.positive)}</b> <small>${count(split[s].length)}</small></p>
       <div>${side.tiles.map((t,at)=>t.k<0?`<i style="left:${t.x.toFixed(1)}px;width:${t.wide.toFixed(1)}px" title="${t.more} smaller"></i>`:
         `<button type="button" data-trade="${t.k}" style="left:${t.x.toFixed(1)}px;width:${t.wide.toFixed(1)}px" title="${escape(t.name)}" aria-label="${escape(t.name)}, show it in the list" tabindex="${at?-1:0}"></button>`).join('')}</div></div>`).join('')

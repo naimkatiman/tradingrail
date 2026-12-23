@@ -21,7 +21,7 @@ export function signalChart(host,targets,handlers){
     if(!data)return
     const w=host.clientWidth,h=host.clientHeight
     if(w<2||h<2)return
-    const small=w<620,left=small?60:68,right=w-(small?12:158),n=data.n
+    const small=w<620,left=small?66:68,right=w-(small?12:158),n=data.n
     const top=12,foot=h-24,rows=data.rows.rows
     const tall=rows.length?Math.min((foot-top)*.34,rows.length*(small?24:34)):0
     const laneTop=foot-tall,floor=laneTop-(rows.length?22:0)

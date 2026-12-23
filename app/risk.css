@@ -34,4 +34,11 @@
 .risk-side .model-more { margin:0 -20px }
 @media(max-width:1100px) { .risk-stage { grid-template-columns:minmax(0,1fr) 320px } }
 @media(max-width:859px) { .risk-stage { grid-template-columns:minmax(0,1fr) } .risk-side { border-left:0; border-top:1px solid var(--line); padding-inline:var(--pad) } .risk-side .model-more { margin-inline:calc(-1*var(--pad)) } .risk-plot,.risk-view .space { min-height:380px } }
-@media(max-width:699px) { .risk-plot,.risk-view .space { min-height:330px } .risk-tag { font-size:14px; padding-inline:7px } .risk-tag:is(button):before { content:""; position:absolute; inset:-8px 0 } .risk-reader { flex-wrap:wrap } .risk-reader>small { margin:0; width:100% } }
+@media(max-width:699px) { .risk-plot,.risk-view .space { min-height:330px } .risk-tag { font-size:14px; padding-inline:7px } .risk-reader { flex-wrap:wrap } .risk-reader>small { margin:0; width:100% } }
+/* On touch the button itself is 44 px tall; the painted tag inside it stays small. */
+@media(max-width:959px),(pointer:coarse) {
+  .risk-tag:is(button) { min-height:44px; border:0 solid transparent; border-block-width:8px; background-clip:padding-box }
+  .risk-tag:is(button):is(:hover,[aria-pressed=true]) { border-color:transparent }
+  .risk-tag:is(button):before { content:""; position:absolute; inset:0; border:1px solid var(--line-2) }
+  .risk-tag[aria-pressed=true] { box-shadow:none } .risk-tag[aria-pressed=true]:before { border:2px solid var(--ink) }
+}

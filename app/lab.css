@@ -11,7 +11,7 @@
 .lab-room dd { font-size:15px }
 .lab-note { font-size:14px; color:var(--ink-3); padding:8px 0; border-top:1px solid var(--line) }
 .lab-panel .model-more { margin:12px -20px 0 }
-.lab-grid { flex:1; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto minmax(clamp(300px,calc(100vh - 440px),560px),1fr) auto auto; gap:0 10px; padding:6px var(--pad) 8px; font-size:14px; color:var(--ink-3) }
+.lab-grid { flex:1; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto minmax(clamp(316px,calc(100vh - 440px),560px),1fr) auto auto; gap:0 10px; padding:6px var(--pad) 8px; font-size:14px; color:var(--ink-3) }
 .lab-y { grid-column:1/-1; padding-bottom:4px }
 .lab-x { grid-column:2; text-align:center }
 .lab-delays,.lab-costs { display:grid }
@@ -96,7 +96,7 @@
 }
 @media(max-width:699px) {
   .lab-grid { grid-template-rows:auto 322px auto auto; gap:0 6px; padding-top:2px }
-  .lab-cells button { font-size:14px }
+  .lab-cells button { font-size:14px } .lab-mark { width:12px; height:12px }
   .lab-say { min-height:2.8em; font-size:15px }
   .lab-below>.lab-modes { display:flex; justify-self:stretch } .lab-modes button { flex:1; padding-inline:6px }
   .era-info { gap:8px; font-size:14px } .era-info strong { font-size:26px }
@@ -106,4 +106,10 @@
   .drop-top .segmented { margin:0 var(--pad) 8px; width:100% } .drop-top .segmented button { flex:1 }
   .scale-key i { width:90px }
   .key-zero:before,.key-mark:before { margin-left:0 }
+}
+/* Seven columns of touchable cells need every pixel here. */
+@media(max-width:379px) {
+  .lab-grid { padding-inline:5px; gap:0 3px } .lab-y { padding-left:5px }
+  .lab-delays span { font-size:13px }
+  .lab-cells { gap:0 } .lab-cells button { border:solid var(--surface); border-width:0 1px 1px 0 }
 }
