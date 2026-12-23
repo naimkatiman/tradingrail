@@ -11,7 +11,8 @@ const paths = {
   import:'M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
   export:'M12 3v13m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
   down:'M6 9l6 6 6-6',right:'m9 6 6 6-6 6',left:'m15 6-6 6 6 6',menu:'M3 5h18M3 12h18M3 19h18',
-  close:'m6 6 12 12M6 18 18 6', plus:'M4 12h16M12 4v16',
+  close:'m6 6 12 12M6 18 18 6', plus:'M5 12h14M12 5v14',minus:'M5 12h14',
+  cube:'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9',
   calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2',
   gold:'M3 17l3-9h8l4 9H3Zm11-9h3l4 9h-3M5 12h10',
   btc:'m9 4 8 2a3 3 0 1 1-2 6l-7-2m7 2a3 3 0 0 1-1 7l-9-2m6-13L7 17m6-14-1 2m4-1-.5 2M10 18l-.5 2m4-1-.5 2',
@@ -83,3 +84,23 @@ export function statsTable(headers,body) {
 export const tr = cells => '<tr>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>'
 export const note = text => '<div class="note">'+icon('info',16)+'<span>'+text+'</span></div>'
 export const badge = (text,cls='') => '<span class="tag '+cls+'">'+text+'</span>'
+
+// One exact number control: type it, step it or slide it. The range input is
+// the source; the number field and the step buttons drive it (main.js).
+export function control({id,label,min,max,step,value,unit='',hint='',name=label,attrs='',cls='',style=''}) {
+  const pct=(value-min)/(max-min)*100
+  const nudge=(dir,ico,word)=>`<button type="button" id="${dir>0?'inc':'dec'}-${id}" data-action="nudge" data-for="${id}" data-dir="${dir}"
+    aria-label="${word} ${name.toLowerCase()} by ${step}${unit}">${icon(ico,14)}</button>`
+  return `<div class="slider${cls?' '+cls:''}">
+    <label for="num-${id}">${label}${hint?'<small class="rate-hint">'+hint+'</small>':''}</label>
+    <span class="stepper">${nudge(-1,'minus','Decrease')}<span class="figure"><input type="number" id="num-${id}" data-range="${id}"
+      inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${value}">${unit?'<i>'+unit.trim()+'</i>':''}</span>${nudge(1,'plus','Increase')}</span>
+    <input type="range" id="${id}" aria-label="${name}${unit?', '+unit.trim():''}" ${attrs} style="--pct:${pct}%${style}" min="${min}" max="${max}" step="${step}" value="${value}">
+  </div>`
+}
+// Writes a range's value onto its fill and its number field.
+export function mirror(range,force=false) {
+  range.style.setProperty('--pct',100*(range.value-range.min)/(range.max-range.min||1)+'%')
+  const field=document.getElementById('num-'+range.id)
+  if(field?.dataset?.range&&(force||field!==document.activeElement))field.value=range.value
+}

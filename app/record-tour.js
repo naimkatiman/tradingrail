@@ -1,6 +1,5 @@
 import { archiveExercise, costExercise, changeExercise } from '../lib/exercises.js'
 import { checkFiles } from './record-view.js'
-import { chainStage,clearChain } from './proof-chain.js'
 import { icon, escape, multiple } from './ui.js'
 
 export const recordTour=`<div class="record-switch">
@@ -16,7 +15,6 @@ export const recordTour=`<div class="record-switch">
     <button type="button" data-source="costs" aria-pressed="false">TradeClaw costs</button>
   </div>
   <div class="chain-panel">
-    <div id="proof-chain" aria-hidden="true"><div class="chain-flat"><i></i><i></i><i></i></div></div>
     <div class="chain-items"></div>
     <div class="chain-hint"></div>
   </div>
@@ -32,37 +30,25 @@ function equation(files,index){
   return multiple(p.grossR)+' gross − '+multiple(p.modeledCostR,false)+' costs = '+multiple(p.modeledNetR)
 }
 
-export function connectTour(panel,lite=false) {
+export function connectTour(panel) {
   const area=panel.querySelector('.record-tour')
   const form=panel.querySelector('#records-form')
   const demo=panel.querySelector('[data-record-demo]'),user=panel.querySelector('[data-record-files]')
   const buttons=area.querySelectorAll('button[data-source]')
   const results=area.querySelector('.tour-result'),menu=area.querySelector('.chain-items')
-  const surface=area.querySelector('#proof-chain'),change=area.querySelector('#change-record')
-  let selected=0,edited=null,archive=true,request=0,draw=null
+  const change=area.querySelector('#change-record')
+  let selected=0,edited=null,archive=true,request=0
   const ready=code=>code===request&&area.isConnected&&!area.hidden&&panel.open
   function select(i){
     selected=i
     run(true)
   }
-  function mount(){
-    if(lite)return
-    try{draw=chainStage(surface,select)}catch{clearChain();draw=null}
-  }
-  function renderLinks(){
-    surface.classList.toggle('separate',!archive)
-    surface.querySelectorAll('i').forEach((link,i)=>{
-      link.classList.toggle('chosen',selected===i)
-      link.classList.toggle('broken',edited===i)
-    })
-    try{draw?.(selected,edited,archive)}catch{clearChain();draw=null}
-  }
   async function run(focus=false) {
     const code=++request
     results.textContent='Checking local example…'
     area.classList.remove('failed')
-    renderLinks()
-    area.querySelector(".chain-hint").textContent=(draw?"Drag to turn · ":"")+(archive?"Select an event":"Select an idea")
+    menu.classList.toggle('separate',!archive)
+    area.querySelector(".chain-hint").textContent=archive?"Three linked events. Select one to edit it.":"Three separate ideas. Select one to edit it."
     const labels=archive?['Publication','Trigger','Exit']:['First idea','Second idea','Third idea']
     buttons.forEach(b=>b.setAttribute('aria-pressed',String(archive===(b.dataset.source==='archive'))))
     area.querySelector('.tour-scope').textContent=archive?
@@ -82,7 +68,7 @@ export function connectTour(panel,lite=false) {
         'Try editing '+labels[selected].toLowerCase()+(archive?' price':' net')+' · '+amountOf(input,selected)+' → '+amountOf(proposed,selected):
         icon('reset',17)+'Restore original'
       menu.innerHTML=labels.map((label,i)=>`<button type="button" data-link="${i}" aria-pressed="${i===selected}"
-        class="${edited===i?'altered':''}"><span>${label}</span><b>${amountOf(files,i)}</b></button>`).join('')
+        class="${edited===i?'altered':''}"><span>${label}</span><b>${amountOf(files,i)}</b>${edited===i?'<small>Edited</small>':''}</button>`).join('')
       if(focus)menu.children[selected].focus({preventScroll:true})
       const r=await checkFiles(files,'','')
       if(!ready(code))return
@@ -113,12 +99,10 @@ export function connectTour(panel,lite=false) {
     form.hidden=!own
     user.setAttribute('aria-pressed',String(own))
     demo.setAttribute('aria-pressed',String(!own))
-    if(own){clearChain();draw=null}
-    else{mount();run()}
+    if(!own)run()
   }
   demo.onclick=()=>switchMode(false)
   user.onclick=()=>switchMode(true)
-  panel.addEventListener('close',()=>{if(!panel.open){request++;clearChain()}},{once:true})
-  mount()
+  panel.addEventListener('close',()=>{if(!panel.open)request++},{once:true})
   run()
 }

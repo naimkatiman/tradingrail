@@ -1,7 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {periods,splitContent} from '../app/periods.js'
+import {periods,splitContent,splitLabel} from '../app/periods.js'
 import {holdout} from '../lib/research.js'
+import {example} from '../lib/examples.js'
+import {analyze} from '../lib/workspace.js'
+import {report} from '../lib/reports.js'
 
 test('the time divider respects simultaneous signals and unknown earlier results',()=>{
   const rows=Array.from({length:100},(_,i)=>({t:1000*i, at:1000*i+50, state:'time',net:i%2?1:-2,gross:0,cost:0}))
@@ -25,4 +28,14 @@ test('the time divider respects simultaneous signals and unknown earlier results
 })
 test('withheld periods have a clear empty state',()=>{
   assert.match(splitContent([],.3),/No comparable/)
+})
+
+test('the page says the later sample is above zero while a saved report keeps its stored status',async()=>{
+  const data=example(),r=analyze('lab',data)
+  assert.equal(r.split.status,'Positive holdout')
+  assert.equal((await report('lab',data)).results.split.status,'Positive holdout')
+  const page=splitContent(r.rows,.3)
+  assert.match(page,/Later sample above zero/)
+  assert.doesNotMatch(page,/Positive holdout/)
+  for(const other of ['Small sample','Sign reversal','Non-positive holdout','Weaker holdout'])assert.equal(splitLabel(other),other)
 })

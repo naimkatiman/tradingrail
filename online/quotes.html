@@ -13,102 +13,93 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://tradingrail.com/og.png">
 <title>Live quotes · TradingRail</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23122344'/%3E%3Cpath fill='%23eef5ff' d='M1 18 16 3 24 11 34 1H39V6L24 21 16 13 1 28Z'/%3E%3Cpath fill='%23718eff' d='M1 34 16 19 24 27 39 12V22L24 37 16 29 6 39H1Z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='6' fill='%230d192e'/%3E%3Cpath fill='%23eef5ff' d='M1 18 16 3 24 11 34 1H39V6L24 21 16 13 1 28Z'/%3E%3Cpath fill='%23718eff' d='M1 34 16 19 24 27 39 12V22L24 37 16 29 6 39H1Z'/%3E%3C/svg%3E">
 <style>
+@font-face { font-family:Barlow; font-weight:400; font-display:swap; src:url(../app/barlow-regular.woff2) format("woff2") }
+@font-face { font-family:Barlow; font-weight:600; font-display:swap; src:url(../app/barlow-semibold.woff2) format("woff2") }
+@font-face { font-family:"Barlow Figures"; font-weight:600; font-display:swap; src:url(../app/barlow-condensed.woff2) format("woff2") }
 * { box-sizing:border-box }
-[hidden] { display:none !important }
-body { margin:0; background:#f4f6fb; color:#14233c; font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums }
-main,nav { width:min(1160px,92%); margin:auto }
-nav,nav a,.lead,.actions,#state,.line,.instrument,.stamp,footer { display:flex; align-items:center; gap:12px }
-nav,.lead,.line,.stamp,footer { justify-content:space-between }
-header { background:linear-gradient(115deg,#13274b,#0c172c) }
-nav { min-height:72px }
-a { color:#2d4fae; text-underline-offset:3px }
-nav a { color:#dce8ff; font-size:14px; font-weight:600; text-decoration:none; gap:8px }
-nav a:first-child { color:white; font-size:22px; letter-spacing:-.05em; font-weight:680; gap:11px }
+[hidden] { display:none!important }
+body { margin:0; background:#f3f5f8; color:#0f1a2e; font:16px/1.5 Barlow,"Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums lining-nums; font-synthesis:none; -webkit-text-size-adjust:100%; text-size-adjust:100% }
+h1,h2,p { margin:0 }
+h1 { font-size:30px; font-weight:600; line-height:1.2; margin-bottom:4px }
+h2 { font-size:18px; font-weight:600; line-height:1.35 }
+b { font-weight:600 }
+a { color:#2157e6; text-underline-offset:2px }
+p,small,#state,.stamp { color:#3c4860 }
+small,.stamp { font-size:15px }
+main,nav { width:min(1240px,100%); margin:auto; padding-inline:24px }
+header { background:#0d192e }
+nav,nav a,.lead,.actions,#state,.line,.stamp { display:flex; align-items:center; gap:12px }
+nav,.lead,.line,.stamp { justify-content:space-between }
+nav { min-height:56px }
+nav a { min-height:44px; color:#fff; text-decoration:none; gap:8px }
+nav a:first-child { font-size:22px; font-weight:600; gap:11px }
 nav a:hover { text-decoration:underline }
-h1,h2,h3,p { margin:0 }
-h1 { font-size:clamp(29px,3.3vw,41px); letter-spacing:-.046em; line-height:1.2; margin-bottom:6px }
-h2 { font-size:21px; letter-spacing:-.03em; font-weight:640 }
-p,small,#state,.stamp { color:#53637c }
-.lead { margin:clamp(22px,4vw,44px) 0 24px; flex-wrap:wrap; gap:18px }
-.actions { flex-wrap:wrap; gap:18px }
-button { cursor:pointer; border:0; color:inherit; font:inherit; border-radius:12px }
-:focus-visible { outline:3px solid #cd7905; outline-offset:4px }
-.actions button { display:flex; align-items:center; justify-content:center; gap:10px; background:#3456ca; color:white; font-weight:620; min-height:46px; min-width:146px; box-shadow:0 2px 6px #142a7a24 }
-#start:hover { background:#233fa6 }
-#stop { background:white; border:1px solid #cdd6e8; color:#223963 }
-#stop:hover { background:#ecf1ff }
-#state { font-size:14px; gap:9px; font-weight:560 }
-#state:before { content:""; width:8px; height:8px; border-radius:50%; background:#7f90aa }
-#state[data-mode=waiting]:before { background:#c37e13 }
-#state[data-mode=ready]:before { background:#048466; box-shadow:0 0 0 4px #d5f0e9 }
-.board { display:grid; grid-template-columns:1fr 1fr; gap:20px }
-section { min-width:0; padding:24px; background:white; border-radius:22px; box-shadow:0 6px 20px #1223510d; border:1px solid #dce2ee }
-.line { flex-wrap:wrap; gap:4px 12px }
-small,#count,.stamp,#origin { font-size:13px }
-#markets { margin-top:16px; display:grid; gap:10px }
-.row { border:1px solid #dce2ee; background:white; padding:13px 18px; text-align:left }
-.row:hover { border-color:#849be2 }
-.row[aria-pressed=true] { border-color:#4264d3; box-shadow:inset 0 0 0 1px #4264d3; background:#f0f4ff }
-.instrument { font-weight:650; gap:8px; font-size:16px; color:#14233c }
-.instrument svg { height:26px; width:26px }
-.stamp { gap:4px 8px; flex-wrap:wrap }
+.lead { margin:24px 0 18px; flex-wrap:wrap }
+.actions { flex-wrap:wrap; gap:16px }
+button { cursor:pointer; border:0; background:none; color:inherit; font:inherit; text-align:left; border-radius:3px }
+:focus-visible { outline:2px solid #2157e6; outline-offset:2px }
+nav :focus-visible { outline-color:#fff }
+.actions button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px; min-width:112px; padding:0 16px; background:#2157e6; color:#fff; font-weight:600 }
+#start:hover { background:#163f9f }
+#stop { background:#fff; border:1px solid #bcc4d1; color:#0f1a2e }
+#stop:hover,#share:hover { background:#edf0f5 }
+#state { gap:8px; font-weight:600 }
+#state:before { content:""; width:10px; height:10px; border:2px solid #5a667d; border-radius:50% }
+#state[data-mode=waiting]:before { border-color:#a8701a; border-right-color:transparent }
+#state[data-mode=ready]:before { border-color:#16704e; background:#16704e }
+.board { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); background:#fff; border:1px solid #dfe3ea }
+section { min-width:0 }
+.board section+section { border-left:1px solid #dfe3ea }
+.line { flex-wrap:wrap; gap:0 12px; padding:14px 20px 12px }
+.row { display:block; width:100%; border-top:1px solid #dfe3ea; border-radius:0; padding:14px 20px 16px; border-left:4px solid transparent }
+.row:hover { background:#f7f8fb }
+.row:focus-visible { outline-offset:-3px }
+.row[aria-pressed=true] { border-left-color:#2157e6; background:#e7eefc }
+.instrument { font-weight:600; font-size:18px; color:#0f1a2e }
+.stamp { gap:0 10px; flex-wrap:wrap }
 .method { margin-left:auto }
-.method[data-snapshot] { color:#81530a }
+.method[data-snapshot] { color:#8a5a0a; font-weight:600 }
 .values { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:6px }
-.values b { display:block; font-weight:630; font-size:clamp(18px,1.75vw,24px); letter-spacing:-.03em; line-height:1.25; overflow-wrap:anywhere }
-.bid { color:#02755e }
-.ask { color:#a4461f }
+.values b { display:block; font:600 27px/1.15 "Barlow Figures",Barlow,sans-serif; font-variant-numeric:tabular-nums lining-nums; color:#0f1a2e; overflow-wrap:anywhere }
 .values > :last-child { text-align:right }
-.chart { background:radial-gradient(ellipse at 58% 15%,#1d3969,#0b1931 80%); color:white; border:0; display:flex; flex-direction:column; gap:18px }
-.chart p,.chart small,#count,#origin { color:#bfceeb }
-.chart .values b { font-size:clamp(20px,2vw,28px); margin-top:4px }
-#latest { color:#ffce81 }
-.plot { flex:1; position:relative; margin-top:8px; min-height:148px; border-bottom:1px solid #788fb5; background:linear-gradient(#94afe637 1px,transparent 1px) 0 0/100% 25% }
+.chart { display:flex; flex-direction:column }
+.chart>.values { margin:0; padding:4px 20px 18px }
+.chart .values b { font-size:36px }
+#latest { color:#2157e6 }
+#count { color:#3c4860; font-size:15px }
+.plot { flex:1; position:relative; margin:0 20px 0 84px; min-height:240px; border-bottom:1px solid #0f1a2e; background:repeating-linear-gradient(#dfe3ea 0 1px,transparent 1px 25%) }
+.plot i { position:absolute; right:calc(100% + 10px); transform:translateY(-50%); font-style:normal; font-size:14px; color:#5a667d; white-space:nowrap }
+.plot i:first-of-type { top:0 }
+.plot i+i { top:100% }
 #bars,.empty { position:absolute; inset:0; width:100%; height:100% }
-#bars rect { fill:url(#blue) }
-#bars rect:last-child { fill:#ffce81 }
-.empty { display:grid; align-content:center; justify-items:center; gap:10px; color:#dce8ff; font-size:14px; text-align:center }
-.empty svg { color:#a5c3ff }
-#origin { min-height:20px; overflow-wrap:anywhere }
-.chart p { border-top:1px solid #b6cdff36; padding-top:14px; font-size:14px }
-footer { align-items:start; margin:22px 0 32px; gap:20px; font-size:14px }
-footer p { flex:1; padding-inline:4px }
-@media (max-width:990px) {
-  section { padding:18px }
-  .board { gap:14px }
-  .row { padding:12px }
-}
+#bars rect { fill:#8ea8e6 }
+#bars rect:last-child { fill:#2157e6 }
+.empty { display:grid; place-content:center; background:#f7f8fb; color:#3c4860; text-align:center; padding:10px }
+#origin { min-height:24px; padding:8px 20px 0; color:#3c4860; font-size:15px; overflow-wrap:anywhere }
+.chart p { padding:0 20px 16px }
+.share-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:8px 20px 12px }
+#share { display:inline-flex; align-items:center; gap:8px; padding:0 14px; min-height:44px; border:1px solid #bcc4d1; font-weight:600 }
+#share-url { width:100%; min-height:44px; font:inherit; border-radius:3px; border:1px solid #bcc4d1; padding-inline:10px }
+footer { display:grid; grid-template-columns:1fr 1fr; gap:12px 40px; margin:20px 0 36px }
 @media (max-width:840px) {
-  main { max-width:620px }
-  .board { grid-template-columns:1fr }
-  .lead { margin-bottom:16px }
+  .board { grid-template-columns:minmax(0,1fr) }
+  .board section+section { border-left:0; border-top:1px solid #bcc4d1 }
   .actions { flex-direction:row-reverse; justify-content:space-between; width:100%; gap:8px }
-  footer { display:grid; gap:10px }
-  .chart { gap:12px }
+  footer { grid-template-columns:1fr }
 }
 @media (max-width:480px) {
-  nav { min-height:60px }
-  nav a:first-child { font-size:19px; gap:7px }
-  nav a,small,#state,.stamp { font-size:12px }
-  .actions button { min-width:128px }
-  section { padding:14px; border-radius:17px }
-  h2 { font-size:18px }
-  .row { padding:10px }
-  .instrument { font-size:14px; gap:5px }
-  .instrument svg { width:21px; height:21px }
-  .values { gap:4px }
-  .values b,.chart .values b { font-size:clamp(15px,4.6vw,20px) }
-  #markets { gap:8px; margin-top:12px }
-  time { font-size:11px }
+  main,nav { padding-inline:14px }
+  .lead { margin:16px 0 12px }
+  h1 { font-size:26px }
+  .board { margin-inline:-14px; border-inline:0 }
+  .line,.row,.chart>.values,.chart p,.share-row,#origin { padding-inline:14px }
+  .row { padding-inline-start:10px }
+  .values b { font-size:22px }
+  .chart .values b { font-size:26px }
+  .plot { margin:0 14px 0 64px; min-height:200px }
 }
-.share-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
-#share { display:inline-flex; align-items:center; gap:7px; padding:9px 12px; border-radius:9px; background:#c6d9ff; color:#102545; font-weight:620; font-size:14px; min-height:40px }
-#share:hover { background:#e7efff }
-#share-url { width:100%; min-height:40px; font:inherit; font-size:14px; border-radius:7px; border:0; padding-inline:8px }
-.actions button { min-width:107px }
-@media(max-width:480px){ .lead { margin:17px 0 13px; gap:11px } .lead p { font-size:14px } .actions button { min-height:40px } }
 </style>
 </head>
 <body>
@@ -138,12 +129,11 @@ footer p { flex:1; padding-inline:4px }
         <div><small>Peak</small><b id="peak"></b></div>
       </div>
       <div class="plot">
+        <i id="top"></i><i>0</i>
         <svg id="bars" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">
-          <defs><linearGradient id="blue" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#a2d6ff"/><stop offset="1" stop-color="#547be3"/></linearGradient></defs>
           <g></g>
         </svg>
         <div class="empty">
-          <svg viewBox="0 0 52 38" width="52" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M1 20h12l8-16 8 30 7-14h8"/><circle cx="47" cy="20" r="3"/></svg>
           <span id="message">Waiting for a fresh quote</span>
         </div>
       </div>
@@ -153,7 +143,7 @@ footer p { flex:1; padding-inline:4px }
       <small id="share-status" role="status"></small>
       <input id="share-url" readonly hidden aria-label="Public market link">
     </div>
-    <p>Each bar shows ask minus bid in USD, scaled from zero to the peak. The newest bar is amber. The chart keeps up to 60 observations.</p>
+    <p>Each bar shows ask minus bid in USD, scaled from zero to the peak. The newest bar is the darkest. The chart keeps up to 60 observations.</p>
     </section>
   </div>
   <footer>

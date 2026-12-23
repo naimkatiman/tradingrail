@@ -1,98 +1,56 @@
 import { cardInfo,cardLabel } from './card-data.js'
 
-const pale='#eef5ff',blue='#718eff',ice='#a9c4ff',gold='#ffd083',muted='#bdcee7'
+const ink='#0f1a2e',soft='#3c4860',hair='#dfe3ea',navy='#0d192e',blue='#2157e6',loss='#b0322b',gain='#16704e',cost='#a8701a'
 
 // All coordinates refer to the exported 1440 by 960 PNG. CSS scales a
 // single canvas, so the review and the file contain identical pixels.
 export function drawCard(canvas,info) {
   const c=canvas.getContext('2d')
-  const background=c.createLinearGradient(0,0,1410,960)
-  background.addColorStop(0,'#172c4e')
-  background.addColorStop(.8,'#0d192e')
-  background.addColorStop(1,'#101f3a')
-  c.fillStyle=background
-  c.fillRect(0,0,1440,960)
-  const glow=c.createRadialGradient(1130,280,25,1130,280,465)
-  glow.addColorStop(0,'#718eff38')
-  glow.addColorStop(1,'#718eff00')
-  c.fillStyle=glow
-  c.fillRect(630,0,810,790)
-  function text(s,x,y,size,color=pale,weight=520,width=750,align='left'){
+  function block(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  function text(s,x,y,size,color=ink,weight=400,width=750,align='left',face='Barlow'){
     c.fillStyle=color
     c.textAlign=align
     c.textBaseline='middle'
-    c.font=weight+' '+size+'px "Segoe UI", system-ui, sans-serif'
+    c.font=weight+' '+size+'px "'+face+'", "Segoe UI", system-ui, sans-serif'
     c.fillText(String(s),x,y,width)
   }
-  function line(x,y,x2,y2,color,w=2){
-    c.beginPath()
-    c.moveTo(x,y)
-    c.lineTo(x2,y2)
-    c.lineWidth=w
-    c.strokeStyle=color
-    c.stroke()
-  }
+  block(0,0,1440,960,'#fff')
+  block(0,0,1440,150,navy)
   // Mirror mark.svg without a separate image load during offline export.
   c.save()
-  c.translate(66,59)
-  c.scale(2,2)
-  c.fillStyle=pale
+  c.translate(68,37)
+  c.scale(1.9,1.9)
+  c.fillStyle='#eef5ff'
   c.fill(new Path2D('M1 18 16 3 24 11 34 1H39V6L24 21 16 13 1 28Z'))
-  c.fillStyle=blue
+  c.fillStyle='#718eff'
   c.fill(new Path2D('M1 34 16 19 24 27 39 12V22L24 37 16 29 6 39H1Z'))
   c.restore()
-  text('TradingRail',166,99,53,pale,720,295)
-  text('/',487,100,48,blue,400)
-  text(info.tool,532,101,47,muted,600,405)
-  c.fillStyle=info.sample?'#493924':'#253f72'
-  c.beginPath()
-  c.roundRect(1000,59,374,80,40)
-  c.fill()
-  text(info.broker?'StocksTrader demo':info.sample?'Synthetic data':'Local data',1187,98,40,info.sample?gold:ice,650,326,'center')
-  line(68,188,1372,188,'#455d84',2)
-  text(info.title,69,309,54,muted,550,790)
-  text(info.value,60,454,148,info.negative?'#ffa59c':ice,720,800)
-  const cx=1122,cy=416
-  const start=-Math.PI/2
-  const full=2*Math.PI
+  text('TradingRail',166,77,54,'#fff',600,300)
+  block(478,48,2,56,'#4a5a78')
+  text(info.tool,506,77,44,'#b9c5da',400,440)
+  // What the figures are made from: synthetic, demo or the reader's own files.
+  const kind=info.broker?'StocksTrader demo':info.sample?'Synthetic data':'Local data'
+  block(1024,40,348,72,info.sample?'#f8ecd2':'#e7eefc')
+  text(kind,1198,77,38,info.sample?'#6a430a':'#163f9f',600,320,'center')
+  const signed=/^[+-]/.test(info.value)
+  text(info.title,68,224,46,soft,400,1300)
+  text(info.value,62,364,196,info.negative?loss:signed?gain:ink,600,1310,'left','Barlow Figures')
+  // One bar on a true zero: the counted part of the total.
   const fraction=info.total?info.part/info.total:0
-  const caution=info.tool==='CopyRisk'
-  const arc=(dy,r,angle,color,w)=>{
-    if(angle<=0)return
-    c.beginPath()
-    c.ellipse(cx,cy+dy,r,r*.87,0,start,start+angle)
-    c.lineWidth=w;c.strokeStyle=color;c.stroke()
-  }
-  for(let i=14;i>0;i--){
-    arc(i,177,full,'#0b1528',54)
-    arc(i,177,full*fraction,caution?'#955429':'#3e54a2',54)
-  }
-  arc(0,177,full,'#354c70',54)
-  const face=c.createLinearGradient(cx-200,cy-50,cx+170,cy+100)
-  face.addColorStop(0,caution?'#f8b674':'#90adff')
-  face.addColorStop(.52,caution?'#ffecb5':'#d8e9ff')
-  face.addColorStop(1,caution?'#eb8c41':blue)
-  arc(0,177,full*fraction,face,54)
-  for(let i=0;i<50;i++){
-    const t=start+i*full/50,p=i%5===0
-    const point=(r)=>[cx+r*Math.cos(t),cy+r*.87*Math.sin(t)]
-    const [x,y]=point(217),[x2,y2]=point(p?233:224)
-    line(x,y,x2,y2,p?gold:'#7994bd',p?4:2)
-  }
-  text(info.total?info.part+' / '+info.total:'–',cx,cy-22,52,pale,680,244,'center')
-  text(info.gauge,cx,cy+38,35,muted,500,225,'center')
-  c.fillStyle='#ffffff0e'
-  c.beginPath()
-  c.roundRect(56,645,1328,185,27)
-  c.fill()
+  text(info.gauge,68,530,40,soft,400,800)
+  text(info.total?info.part+' / '+info.total:'–',1372,530,46,ink,600,440,'right')
+  block(68,568,1304,26,hair)
+  if(fraction)block(68,568,Math.max(4,1304*fraction),26,info.tool==='CopyRisk'?cost:blue)
+  block(68,664,1304,2,ink)
   info.details.forEach(([k,v],i)=>{
-    const x=95+438*i
-    if(i)line(x-35,681,x-35,792,'#455d84')
-    text(k,x,699,40,muted,550,384)
-    text(v,x,769,58,pale,660,382)
+    const x=68+446*i
+    if(i)block(x-32,694,2,120,hair)
+    text(k,x,714,38,soft,400,390)
+    text(v,x,782,62,info.finding&&!i?loss:ink,600,390,'left','Barlow Figures')
   })
-  text(info.foot,68,893,37,muted,500,860)
-  text('tradingrail.com · Research only',1370,893,36,gold,640,450,'right')
+  block(68,846,1304,2,hair)
+  text(info.foot,68,900,36,soft,400,790)
+  text('tradingrail.com · Research only',1372,900,36,ink,600,490,'right')
   canvas.setAttribute('aria-label',cardLabel(info))
 }
 

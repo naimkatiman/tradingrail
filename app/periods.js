@@ -1,5 +1,8 @@
 import { holdout } from '../lib/research.js'
-import { badge,day,multiple,percent,stamp,tone } from './ui.js'
+import { badge,control,day,multiple,percent,stamp,tone } from './ui.js'
+
+// The status is stored in saved reports, whose digest covers it. Only the words on the page differ.
+export const splitLabel=status=>status==='Positive holdout'?'Later sample above zero':status
 
 // Preserve publication order in the display. Every row crossing the cutoff
 // stays out of the earlier score, even if its entry was known at the cutoff.
@@ -19,14 +22,14 @@ function outcomeBars(samples,boundary) {
   const span=900, step=span/samples.length, w=step*.78
   const bars=samples.map((p,i)=>{
     const x=i*step+step*.11, h=Math.max(Math.abs(p.net||0)*76/max,2)
-    if(p.net==null||p.purged) return `<rect x="${x}" y="80" width="${w}" height="8" rx="${Math.min(2,w/2)}" fill="#c5cbd6"/>`
-    return `<rect x="${x}" y="${p.net>0?84-h:84}" width="${w}" height="${h}" rx="${Math.min(2,w/2)}" fill="${p.net>0?'#4d9c82':'#c98466'}"/>`
+    if(p.net==null||p.purged) return `<rect x="${x}" y="80" width="${w}" height="8" class="none"/>`
+    return `<rect x="${x}" y="${p.net>0?84-h:84}" width="${w}" height="${h}" class="${p.later?'later':'earlier'}"/>`
   }).join('')
   const pct=boundary/samples.length*100
   return `<div class="split-plot" style="--cut:${pct}%">
     <div class="split-kpis"><span>+${max.toFixed(2)}R</span><span>0R</span><span>−${max.toFixed(2)}R</span></div>
     <svg viewBox="0 0 900 168" preserveAspectRatio="none" aria-label="Net R per published signal before and after the split" role="img">
-      <path d="M0 84H900" stroke="#b4bdcd" stroke-width="1.5"/>${bars}
+      <path class="zero" d="M0 84H900"/>${bars}
     </svg>
     <span class="divider" data-cut="${day(samples[boundary].time)}" aria-hidden="true"></span>
     <div class="split-days"><span>${day(samples[0].time)}</span><span>${day(samples.at(-1).time)}</span></div>
@@ -47,16 +50,14 @@ export function splitContent(rows,fraction) {
     ${outcomeBars(samples,boundary)}
     <div class="era-summary">
       <span>Split ${stamp(split.cutoff)} UTC · ${split.purged} excluded at cutoff</span>
-      ${badge(split.status,'neutral')}
+      ${badge(splitLabel(split.status),'neutral')}
     </div>`
 }
 
 export function splitPanel(rows,fraction) {
   return `<section class="panel split-panel" id="periods" aria-label="Earlier against later signals, net R per signal">
     <div class="era-result">${splitContent(rows,fraction)}</div>
-    <div class="era-controls"><label for="ctrl-fraction">Later share</label><output for="ctrl-fraction">${Math.round(100*fraction)}%</output>
-      <input id="ctrl-fraction" type="range" min="15" max="50" value="${Math.round(100*fraction)}" step="5" data-field="fraction" data-unit="%" style="--pct:${(100*fraction-15)/35*100}%">
-    </div>
+    ${control({id:'ctrl-fraction',label:'Later share',hint:'Or drag the divider',min:15,max:50,step:5,value:Math.round(100*fraction),unit:'%',attrs:'data-field="fraction" data-unit="%"'})}
     <p class="helper">Changing a rule after seeing these outcomes makes the later sample exploratory. Test again on new observations.</p>
   </section>`
 }
@@ -65,7 +66,7 @@ export function splitPanel(rows,fraction) {
 export function connectDivider() {
   const root=document.getElementById('periods')
   if(!root)return
-  const input=root.querySelector('input')
+  const input=root.querySelector('#ctrl-fraction')
   let pointer=null, start, bounds
   const drag=e=>{
     const pct=100*(1-(e.clientX-bounds.left)/bounds.width)
