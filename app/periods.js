@@ -1,6 +1,9 @@
 import { holdout } from '../lib/research.js'
 import { badge,control,day,multiple,percent,stamp,tone } from './ui.js'
 
+// The status is stored in saved reports, whose digest covers it. Only the words on the page differ.
+export const splitLabel=status=>status==='Positive holdout'?'Later sample above zero':status
+
 // Preserve publication order in the display. Every row crossing the cutoff
 // stays out of the earlier score, even if its entry was known at the cutoff.
 export function periods(rows,fraction) {
@@ -47,7 +50,7 @@ export function splitContent(rows,fraction) {
     ${outcomeBars(samples,boundary)}
     <div class="era-summary">
       <span>Split ${stamp(split.cutoff)} UTC · ${split.purged} excluded at cutoff</span>
-      ${badge(split.status,'neutral')}
+      ${badge(splitLabel(split.status),'neutral')}
     </div>`
 }
 

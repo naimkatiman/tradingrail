@@ -1,5 +1,6 @@
 import { signalMap, bucket, lossRun } from './outcome-map.js'
 import { timeline } from './timeline.js'
+import { splitLabel } from './periods.js'
 import { signalPanel } from './signals-view.js'
 import { control, icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
 import { explanations } from '../lib/proof.js'
@@ -177,7 +178,7 @@ export function research(r) {
   const a=card('Chronological holdout',statsTable(['Period','Scored','Wins','Avg. net'],periods)+
     `<p class="helper">${split.cutoff==null?'No entries.':'Split at '+stamp(split.cutoff)+' UTC.'} ${split.purged} earlier outcomes excluded at the boundary.</p>
     <p class="helper">${luckLine(r.rows)}</p>${randomLine(r)}`,
-    badge(split.status,'neutral'))
+    badge(splitLabel(split.status),'neutral'))
   const b=card('Execution sensitivity',statsTable(['Costs and delay','Scored','Avg. net','Drawdown'],
     sensitivity.map(x=>tr([x.name,x.n,multiple(x.avg),x.n?multiple(-x.drawdown):'–'])).join(''))+
     '<p class="helper">The delayed case waits one extra bar or 30 seconds for ticks. Observed bid/ask spreads remain in every tick test.</p>')
