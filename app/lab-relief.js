@@ -65,34 +65,4 @@ export function shore(field,steps=4,level=0){
   return out
 }
 
-// Where the break-even line leaves the map, so it can be named outside the
-// surface: the back edge first, then the left, the right and the front.
-// gain says which side of that point makes money: 'before' is toward a lower
-// cost (back and front edges) or a shorter delay (left and right edges).
-export function exitOf(field,segments){
-  const {cols,rows}=field,e=1e-6,ends={back:[],left:[],right:[],front:[]}
-  for(const s of segments)for(const [u,v] of [[s[0],s[1]],[s[2],s[3]]]){
-    if(v>=rows-1-e)ends.back.push({u,v:rows-1})
-    else if(u<=e)ends.left.push({u:0,v})
-    else if(u>=cols-1-e)ends.right.push({u:cols-1,v})
-    else if(v<=e)ends.front.push({u,v:0})
-  }
-  for(const edge of ['back','left','right','front']){
-    const list=ends[edge]
-    if(!list.length)continue
-    const across=edge==='back'||edge==='front'
-    list.sort((a,b)=>across?a.u-b.u:a.v-b.v)
-    const p=list[list.length>>1],d=.35
-    const before=across?field.at(p.u-d,p.v):field.at(p.u,p.v-d)
-    return {u:p.u,v:p.v,edge,gain:before>0?'before':'after'}
-  }
-  return null
-}
-
-// A step for contour lines that gives about four to eight levels over the span.
-export function bandStep(span){
-  for(const base of [.01,.02,.025,.05,.1,.2,.25,.5,1,2,5,10,20,50])if(span/base<=7)return base
-  return 100
-}
-
 export const delayUnit=rows=>rows.every(n=>n%60===0)?'min':'s'

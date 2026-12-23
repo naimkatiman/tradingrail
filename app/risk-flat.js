@@ -6,7 +6,7 @@ import { tagLayer, footprint } from './risk-labels.js'
 // runs from the first snapshot (0) to the latest (1), one stop per snapshot.
 // A press silences the headline so only the settled reading is spoken.
 // length() is the axis on screen in px. A hover previews the snapshot a press at the same place picks.
-export function scrubbing(handlers,count,hover,anchor,length=()=>0){
+export function scrubbing(handlers,count,hover,length=()=>0){
   const last=()=>Math.max(1,count()-1)
   // Keys step one snapshot at a time; only a finger or pointer is drawn to a named moment.
   const at=(p,e,still)=>{const x=p*last();return e&&!String(e.type).startsWith('key')&&handlers.detent?handlers.detent(x,length()/last(),!still):Math.round(x)}
@@ -16,8 +16,7 @@ export function scrubbing(handlers,count,hover,anchor,length=()=>0){
     start(p,e){handlers.quiet(true);handlers.clear();pick(p,true,e)},move:(p,e)=>pick(p,true,e),
     // The settled reading is written with the headline speaking again.
     end(p,e){handlers.quiet(false);handlers.select(at(p,e),false)},tap:(p,e)=>pick(p,false,e),
-    hover:(p,event)=>hover(p===null?null:at(p,event,true),event),
-    read:handlers.read,anchor
+    hover:(p,event)=>hover(p===null?null:at(p,event,true),event)
   }
 }
 
@@ -191,8 +190,8 @@ export function flatVault(host,targets,handlers){
     return x>=area.left-8&&x<=area.right+8
   }
   const count=()=>data?data.n:1
-  const scrub=scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null),()=>area&&selected>=0?at(data.lo,selected):null,
-    ()=>area?area.right-area.left:0),read:undefined,relay:targets.marks,span:()=>area?[area.left,area.bottom,area.right,area.bottom]:[0,0,host.clientWidth,0]})
+  const scrub=scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null),
+    ()=>area?area.right-area.left:0),relay:targets.marks,span:()=>area?[area.left,area.bottom,area.right,area.bottom]:[0,0,host.clientWidth,0]})
   const watch=new ResizeObserver(layout)
   watch.observe(host)
   return {

@@ -1,8 +1,7 @@
-import { netNote } from './experiment.js'
+import { netNote, comparisonControl } from './experiment.js'
 import { verdict, costSplit, costTerms } from './signals-shape.js'
 import { breakEven, evenWords, evenZone, evenFigure, evenRoom, evenCurve } from './signals-even.js'
 import { spaceTools } from './space.js'
-import { doubleCosts } from '../lib/experiment.js'
 import { icon, multiple, percent, note, small, control } from './ui.js'
 
 // The cost desk, shared by SignalProof and Strategy Lab. Left: the result after
@@ -54,11 +53,7 @@ export function signalPanel(ctx,r,parts) {
     parts.slider('delay','Entry delay',0,delayMax,ticks||ctx.data.market.step%30000?1:30,delay,' s'),
     parts.slider('minutes','Holding limit',1,1440,1,minutes,' min'),
     ticks?parts.slider('gap','Max tick gap',1,900,1,gap,' s'):''].join('')
-  const scenario=doubleCosts(ctx.controls.costs,ticks),base=ctx.experiment
-  const trial=signals?`<div class="cost-lab${base?' testing':''}">
-      <button id="stress-costs" class="btn" type="button" data-action="stress-costs" ${!base&&scenario.reason?'disabled':''} aria-pressed="${!!base}"
-        title="${base?'Return to your inputs':scenario.reason||'Hypothetical test. Fees and delay stay fixed.'}">${icon(base?'reset':'lab',16)}<span>${base?'Restore my costs':'Try '+(ticks?'2× slippage':'2× spread & slippage')}</span></button>
-    </div>`:''
+  const trial=signals?comparisonControl(ctx,s):''
   const modes=[['spread',ticks?'By slippage':'By spread'],['result','Over time'],['drawdown','Drawdown'],...(ctx.lite?[]:[['3d','3D']])].map(([id,text])=>
     `<button type="button" data-action="chart" data-key="${id}" aria-pressed="${id===mode}"${id==='3d'?' title="Over time at every '+(ticks?'slippage':'spread')+'"':''}>${text}</button>`).join('')
   const unscored=s.total-s.n

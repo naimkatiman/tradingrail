@@ -63,12 +63,6 @@ function shape(points,key,x,y,width) {
   return path.join('')
 }
 
-// Only the two-edge cost result can be replayed at several cost levels.
-export function canExtrude(data) {
-  return data.format==='r' && data.lines.length===2 && data.points.length>1 &&
-    data.points.every(p=>Number.isFinite(p.net)&&Number.isFinite(p.gross))
-}
-
 // Exit slider, step buttons and Inspect. Shared by the flat and 3D results.
 export function connectProbe(panel,points,openRow,onMove,drawdown=false) {
   const probe=panel?.querySelector('.price-probe'),track=probe?.querySelector('input')

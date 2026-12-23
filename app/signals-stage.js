@@ -127,4 +127,3 @@ function release(){
   live?.destroy?.()
   live=null
 }
-export const releaseSignals=release

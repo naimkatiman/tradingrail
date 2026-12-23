@@ -158,7 +158,7 @@ export function moment(i,{worst,e,flow,flowSign,last,recovery}){
 }
 
 // The recovery label calls its snapshot what the headline calls it there, the name kept on one line where the label folds.
-export const recoverChip=(series,e,flow,recovery)=>recoveryWords(series,e,flow).replace(/^Recovered/,moment(e.end,{e,recovery}).replace(/ /g,' '))
+export const recoverChip=(series,e,flow,recovery)=>recoveryWords(series,e,flow).replace(/^Recovered/,moment(e.end,{e,recovery}).replace(/ /g,'\u00a0'))
 
 // The equity line is named halfway up the fall into the worst moment, so the name points at the line that matters and
 // never competes with the Worst label for one place.

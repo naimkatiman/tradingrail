@@ -1,5 +1,4 @@
 import { decide, along, keyStep, holds, frameGate } from '../lib/gesture.js'
-import { readout } from './readout.js'
 
 // A layout change under a resting pointer fires a move with no travel.
 // Only real travel counts as a hover.
@@ -9,11 +8,11 @@ export function moved(event,seen){
   return real
 }
 
-// One owner for pointer, touch and keys on a scrubbed surface, 3D or flat.
+// One owner for pointer, touch and keys on a scrubbed chart.
 // The first 7 px decide a press: sideways is a scrub along the view's axis,
-// holds the pointer, never scrolls the page and never turns the camera;
+// holds the pointer and never scrolls the page;
 // vertical belongs to the page (the host keeps touch-action:pan-y, so the
-// browser scrolls and the stage does nothing). A press that never travelled
+// browser scrolls and the chart does nothing). A press that never travelled
 // is a tap. A mouse without buttons gives a hover reading. Arrow keys, Page
 // keys, Home and End drive the same callbacks.
 //
@@ -22,9 +21,7 @@ export function moved(event,seen){
 //   start(p,e) move(p,e) end(p,e)   a scrub, p from 0 at the axis start to 1 at its end
 //   tap(p,e)        a press that did not travel (default: start, then end)
 //   hover(p,e)      mouse over the host without buttons; p is null off the axis ends
-//   read()          lines for the chip: {what, value, money, sign}; omit for no chip
 //   steps()         stops on the axis for the keyboard; position() the current p
-//   anchor()        host px [x,y] the keyboard chip points at
 //   label           accessible name of the slider
 //   claim(e)        return false to leave a press alone (a handle inside the host)
 //   relay           elements laid over the host (chips, tags) whose presses
@@ -32,10 +29,9 @@ export function moved(event,seen){
 //                   stays the element's own click
 //
 // A second finger makes the press a pinch: the scrubber lets go and the
-// browser zooms the page. A scrub or key burst cut short (a pinch, explore
-// opening, the stage going) still ends with end(), at the last position.
+// browser zooms the page. A scrub or key burst cut short (a pinch, the
+// chart going) still ends with end(), at the last position.
 export function scrubber(host,options){
-  const chip=options.read?readout():null
   const view=host.ownerDocument.defaultView
   const relays=options.relay||[]
   let press=null,paused=false,keying=null,last=NaN,swallow=false
@@ -47,7 +43,6 @@ export function scrubber(host,options){
   host.setAttribute('aria-valuemin','0')
   host.setAttribute('aria-valuemax','100')
   if(options.label)host.setAttribute('aria-label',options.label)
-  const lines=()=>options.read?.()||null
   function where(event,clamp=true){
     const s=press.span
     return along(event.clientX-press.left,event.clientY-press.top,s[0],s[1],s[2],s[3],clamp)
@@ -56,17 +51,14 @@ export function scrubber(host,options){
   function settleValue(){
     const p=options.position?.()
     if(Number.isFinite(p))host.setAttribute('aria-valuenow',String(Math.round(p*100)))
-    const l=lines()
-    if(l)host.setAttribute('aria-valuetext',[l.what,l.value,l.money].filter(Boolean).join(', '))
   }
-  function apply(p,event,x,y){
+  function apply(p,event){
     if(p!==last){last=p;options.move?.(p,event)}
-    chip?.move(lines(),x,y)
   }
   // At most one move reaches the view per display frame, never a frame late.
   const gate=frameGate(apply,f=>view.requestAnimationFrame(f))
   // A scrub or key burst cut short still ends, so whatever the view silenced
-  // at start speaks again and the chip settles.
+  // at start speaks again.
   function finish(event){
     const was=press?.state==='scrub'||Boolean(keying)
     clearTimeout(keying?.timer)
@@ -76,7 +68,6 @@ export function scrubber(host,options){
     delete host.dataset.gesture
     if(!was)return
     options.end?.(last,event)
-    chip?.settle(lines())
     settleValue()
   }
   function down(event){
@@ -111,7 +102,6 @@ export function scrubber(host,options){
       options.hover?.(null,event)
       last=where(event)
       options.start?.(last,event)
-      chip?.hold(lines(),event.clientX,event.clientY)
     }
     if(press.state==='scrub')gate.feed(where(event),event,event.clientX,event.clientY)
   }
@@ -123,7 +113,6 @@ export function scrubber(host,options){
       const p=event.type==='pointerup'?where(event):last
       apply(p,event,event.clientX,event.clientY)
       options.end?.(p,event)
-      chip?.settle(lines())
       settleValue()
     }else if(held.state===null&&event.type==='pointerup'&&!held.relayed){
       // The tap moves the selection and the chips with it: the click a browser
@@ -133,7 +122,6 @@ export function scrubber(host,options){
       if(options.tap)options.tap(p,event)
       else{options.start?.(p,event);options.end?.(p,event)}
       last=p
-      if(chip){chip.hold(lines(),event.clientX,event.clientY);chip.settle(lines())}
       settleValue()
     }
     press=null
@@ -157,12 +145,6 @@ export function scrubber(host,options){
     const now=options.position(),p=keyStep(event.key,now,options.steps?.()??101)
     if(p===null)return
     event.preventDefault()
-    const anchor=()=>{
-      const a=options.anchor?.()
-      if(!a)return null
-      const box=host.getBoundingClientRect()
-      return [box.left+a[0],box.top+a[1]]
-    }
     if(!keying){
       options.start?.(now,event)
       keying={}
@@ -170,13 +152,10 @@ export function scrubber(host,options){
     clearTimeout(keying.timer)
     if(p!==now)options.move?.(p,event)
     last=p
-    const at=anchor()
-    if(chip&&at){if(chip.held)chip.move(lines(),at[0],at[1]);else chip.hold(lines(),at[0],at[1])}
     // A burst of keys is one scrub: it settles when the keys rest.
     keying.timer=setTimeout(()=>{
       keying=null
       options.end?.(last,event)
-      if(chip&&at)chip.settle(lines());else chip?.say(lines())
       settleValue()
     },450)
   }
@@ -204,7 +183,6 @@ export function scrubber(host,options){
       host.removeEventListener('keydown',key)
       host.classList.remove('stage-scrub')
       for(const name of ['role','tabindex','aria-orientation','aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext','aria-label'])host.removeAttribute(name)
-      chip?.hide()
     }
   }
 }

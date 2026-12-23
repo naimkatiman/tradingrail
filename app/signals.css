@@ -118,6 +118,7 @@
 .sp-compare { border-top:1px solid var(--line); padding:7px 20px; min-height:64px; display:grid; align-items:center }
 .cost-lab { padding:0 20px 8px }
 .cost-lab .btn { width:100% }
+.why-cost { display:inline-flex; align-items:center; gap:6px; min-height:max(36px,var(--hit)); font-size:14px; font-weight:500; color:var(--brand); text-decoration:underline; text-underline-offset:3px }
 .cost-lab.testing #stress-costs { background:var(--cost-weak); border-color:var(--charge) }
 .model-more { border-top:1px solid var(--line); padding:4px 20px 0 }
 .model-more .helper { padding-bottom:10px }
