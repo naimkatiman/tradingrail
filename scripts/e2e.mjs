@@ -111,7 +111,8 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     const count = await b.evaluate(`document.querySelector('.metrics')?.innerText ?? ''`)
     check(`${tag}: MT4 statement imports`, /loaded/.test(mt4Toast) && /2 positions|of 2/.test(count), mt4Toast + ' · ' + count.replace(/\s+/g,' ').slice(0,120))
     writeFileSync(`${out}/e2e-${tag}-mt4.png`, await b.shot())
-    // The share image names the entry window that lost most, in Results mode.
+    // The share image names the entry window that lost most, in Results mode, on this machine's clock:
+    // the losing trade opened at 14:02 UTC, 12–16 where the clock is UTC.
     if (tag === 'desk') {
       const card = await b.evaluate(`(async () => {
         document.querySelector('[data-action="export"]')?.click()
@@ -122,7 +123,8 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
         return c ? c.getAttribute('aria-label') + '|' + c.toDataURL('image/png') : ''
       })()`)
       const [label, png = ''] = card.split('|')
-      check(`${tag}: share image names the costliest entry hours`, /Entries 12–16/.test(label), label.slice(0, 160))
+      const window = await b.evaluate(`(()=>{const from=Math.floor(new Date(Date.UTC(2026,0,6,14,2)).getHours()/4)*4,two=n=>String(n).padStart(2,'0');return two(from)+'–'+two(from+4)})()`)
+      check(`${tag}: share image names the costliest entry hours`, label.includes('Entries ' + window), window + ' · ' + label.slice(0, 160))
       if (png) writeFileSync(`${out}/e2e-${tag}-card.png`, Buffer.from(png.split(',')[1], 'base64'))
       await b.evaluate(`document.getElementById('dialog').close()`)
     }
