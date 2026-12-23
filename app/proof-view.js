@@ -1,10 +1,7 @@
-import { railInspector } from './rail-inspector.js'
-import { comparisonControl, netNote } from './experiment.js'
 import { signalMap, bucket, lossRun } from './outcome-map.js'
 import { timeline } from './timeline.js'
 import { signalPanel } from './signals-view.js'
-import { icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
-import { frame } from './charts.js'
+import { control, icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
 import { explanations } from '../lib/proof.js'
 import { edgeTest, edgeSentence, asBets } from '../lib/edge.js'
 
@@ -27,30 +24,14 @@ function metrics(s) {
   </div>`
 }
 
-function outcomeLine(ctx,s) {
-  const draw=ctx.chart==='drawdown'
-  const title=draw?'Deepest decline':ctx.experiment?(ctx.data.market.step?'2× spread & slippage':'2× slippage'):'After costs'
-  const first=ctx.view==='signals'
-  const share=s.gross>0?s.cost/s.gross:null
-  const ratio=first&&share!=null&&share>=0&&share<=1?`<i class="fee-meter" aria-hidden="true" style="--share:${share*100}%"></i>`:''
-  const show=(n)=>s.n?multiple(n):'–'
-  return `<div class="equation">
-    <div class="headline"><span>${title}</span>
-    <strong class="${draw||s.net<0?'coral':''}">${show(draw?-s.drawdown:s.net)}</strong>${first?netNote(ctx,s):''}</div>
-    <div class="terms">${draw?
-      `<span>Worst streak <b>${s.n?s.longest:'–'}</b></span>`:
-      `<span>Before costs <b>${show(s.gross)}</b></span><span class="fee-label">Costs <b>${show(-s.cost||0)}</b></span>
-       ${s.gross>0&&Number.isFinite(s.cost/s.gross)?'<small>'+ratio+percent(s.cost/s.gross)+' of gross'+(first?'<span class="share-label"> went to costs</span>':'')+'</small>':''}`}
-    </div></div>`
+// The luck test and its caveat, word for word the same wherever a result is read.
+export function luckLine(rows) {
+  const luck=edgeSentence(edgeTest(asBets(rows)))
+  return `<b>Luck test.</b> ${luck} This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.`
 }
 
-export function slider(key,label,min,max,step,value,unit='') {
-  const pct=(value-min)/(max-min)*100
-  return `<div class="slider">
-    <label for="ctrl-${key}">${label}${key==='spread'?'<small class="rate-hint">'+(value/100).toFixed(3)+'%</small>':''}</label><output for="ctrl-${key}">${value}${unit}</output>
-    ${key==='spread'?'<span class="fine"><button type="button" aria-label="Decrease spread by 0.1 bps" data-action="decrease">−</button><button type="button" aria-label="Increase spread by 0.1 bps" data-action="increase">+</button></span>':''}
-    <input type="range" id="ctrl-${key}" data-field="${key}" data-unit="${unit}" style="--pct:${pct}%" min="${min}" max="${max}" step="${step}" value="${value}">
-  </div>`
+export function slider(key,label,min,max,step,value,unit='',extra={}) {
+  return control({id:'ctrl-'+key,label,min,max,step,value,unit,hint:key==='spread'?(value/100).toFixed(3)+'%':'',attrs:'data-field="'+key+'" data-unit="'+unit+'"',...extra})
 }
 
 function compareBar(ctx,s) {
@@ -73,56 +54,9 @@ function compareBar(ctx,s) {
   </div>`
 }
 
-export function model(ctx,r) {
-  const { spread, slip, delay, fee, minutes, gap } = ctx.controls.costs
-  const ticks = !ctx.data.market.step
-  const delayMax=ticks?120:Math.max(1800,Math.min(86400,Math.floor(ctx.data.market.step*6/1000)))
-  const feedback=compareBar(ctx,r.summary)
-  const body = `${ctx.view==='signals'?'':feedback}<div class="model-body">
-    ${ticks ? note('Uses recorded bid and ask quotes.') : slider('spread','Spread',0,20,0.1,spread,' bps')}
-    ${slider('slip','Slippage per side',0,10,0.1,slip,' bps')}
-    ${slider('delay','Entry delay',0,delayMax,ticks||ctx.data.market.step%30000?1:30,delay,' s')}
-    <details class="model-more" ${ctx.advanced?'open':''}>
-      <summary>${icon('settings',16)} More assumptions ${icon('down',14)}</summary>
-      ${slider('fee','Round-trip fee',0,20,0.1,fee,' bps')}
-      ${slider('minutes','Holding limit',1,1440,1,minutes,' min')}
-      ${ticks?slider('gap','Max tick gap',1,900,1,gap,' s'):''}
-      <p class="helper">1 bp = 0.01%. Prices use the first observation at or after the delay. An explicit signal expiry overrides the holding limit.</p>
-    </details>
-    <div class="cost-total">Modeled costs <b>${r.summary.n?multiple(-r.summary.cost):'–'}</b></div></div>${ctx.view==='signals'?feedback:''}`
-  return card((ctx.view==='signals'?'Costs':'Execution model')+'<small class="turn-hint">Turn dial</small>',body,small('reset-costs','Reset assumptions','reset'),'model')
-}
-
 export function resultPanel(ctx,r) {
   const s=r.summary
-  if(ctx.view==='signals')return signalPanel(ctx,r,{slider,compare:compareBar(ctx,s),metrics:metrics(s)})
-  const active=ctx.lite&&ctx.chart==='3d'?'result':ctx.chart
-  const modes=ctx.lite?[['result','Net result'],['drawdown','Drawdown']]:[['3d','3D'],['result','2D'],['drawdown','Drawdown']]
-  const buttons=modes.map(([k,label])=>`<button data-action="chart" data-key="${k}" aria-pressed="${active===k}">${label}</button>`).join('')
-  const probe=ctx.lite&&s.n?`<div class="price-probe">
-    <div class="probe-detail"><span>Exit <b data-probe-index></b> of ${s.n} <time></time></span><output for="probe-exit"></output></div>
-    <div class="probe-controls">
-      <button data-probe-step="-1" type="button" aria-label="Previous scored exit">${icon('left',16)}</button>
-      <input id="probe-exit" type="range" aria-label="Inspect cumulative result by scored exit" min="1" max="${s.n}" value="${s.n}" step="1">
-      <button data-probe-step="1" type="button" aria-label="Next scored exit">${icon('right',16)}</button>
-    </div>
-    <button type="button" class="open-probe">Inspect ${icon('arrow',14)}</button>
-  </div>`:ctx.lite?'<div class="price-probe" hidden></div>':''
-  const signal=ctx.view==='signals'
-  const impact=signal&&ctx.experiment
-  const foot = `<div class="chart-foot"><span>${icon('check',15)} ${s.n} scored</span>
-    <button data-action="unscored">${icon('info',15)} ${s.total-s.n} unscored</button>
-    ${r.skipped ? `<span>${r.skipped} skipped messages</span>`:''}
-    ${signal&&s.n&&!impact?'<button class="push" data-action="latest-exit">Inspect last exit '+icon('arrow',14)+'</button>':
-      `<button class="push" data-action="${impact?'review-costs':'units'}">${impact?'Compare exits':'What is R?'}</button>`}</div>`
-  const inspector=ctx.lite||active==='drawdown'?'':s.n?
-    '<div class="track-host">'+railInspector+'</div>':'<div class="track-host" hidden></div>'
-  const trial=signal?comparisonControl(ctx,s):''
-  const plot = card(ctx.chart==='drawdown'?'Net drawdown':'Cumulative result',
-    outcomeLine(ctx,s)+frame+probe+inspector+(active==='3d'&&s.n?
-    '<div class="depth-tools"><span class="key-net">After costs</span><span class="key-cost">Costs</span><details class="tilt-options"><summary>'+icon('settings',16)+' Tilt</summary><label>Tilt <input aria-label="Chart tilt" type="range" min="0" max="45" value="30" data-tilt></label></details></div>':'')+trial+foot,`<div class="segmented">${buttons}</div>`,'plot-panel'+(active==='3d'?' cutaway':''))
-  return `<div class="pair stage${signal?' workbench':''}">${plot}${model(ctx,r)}</div>`+metrics(s)+
-    (s.n<30 ? note('Fewer than 30 scored signals. Treat these results as a small sample.'):'')
+  return signalPanel(ctx,r,{slider,compare:compareBar(ctx,s),metrics:metrics(s),luck:luckLine(r.rows)})
 }
 
 export function pager(ctx,n) {
@@ -208,11 +142,10 @@ export function strategyControls(ctx) {
 
 export function research(r) {
   const { split, stress, regimes, sensitivity }=r
-  const luck=edgeSentence(edgeTest(asBets(r.rows)))
   const periods = [['Earlier',split.train],['Later',split.test]].map(([label,x])=>tr([label,x.n,percent(x.rate),multiple(x.avg)])).join('')
   const a=card('Chronological holdout',statsTable(['Period','Scored','Wins','Avg. net'],periods)+
     `<p class="helper">${split.cutoff==null?'No entries.':'Split at '+stamp(split.cutoff)+' UTC.'} ${split.purged} earlier outcomes excluded at the boundary.</p>
-    <p class="helper"><b>Luck test.</b> ${luck} This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.</p>`,
+    <p class="helper">${luckLine(r.rows)}</p>`,
     badge(split.status,'neutral'))
   const b=card('Execution sensitivity',statsTable(['Costs and delay','Scored','Avg. net','Drawdown'],
     sensitivity.map(x=>tr([x.name,x.n,multiple(x.avg),x.n?multiple(-x.drawdown):'–'])).join(''))+

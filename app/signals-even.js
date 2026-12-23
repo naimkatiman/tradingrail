@@ -1,6 +1,7 @@
 import { verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { zeroBand } from '../lib/landscape.js'
+import { multiple } from './ui.js'
 
 // How much the cost the stand's handle moves can grow before the history
 // stops making money: the same replay lib/landscape.js runs for the Lab, on
@@ -38,7 +39,7 @@ function sweep(market,signals,costs,axis){
   let last=-1
   for(let k=0;k<cells.length&&cells[k].avg>0;k++)last=k
   const allUp=text==='All sampled values positive',allDown=text==='All sampled values negative'
-  return {axis,band,columns,profit:allUp?columns.at(-1):last>=0?columns[last]:null,allUp,allDown,
+  return {axis,band,columns,profit:allUp?columns.at(-1):last>=0?columns[last]:null,allUp,allDown,cells,
     next:band&&last+1<cells.length?columns[last+1]:null}
 }
 
@@ -67,4 +68,47 @@ export function evenWords(even,named=false){
   if(even.allUp)return 'Still profitable at '+even.columns.at(-1)+' bps '+name
   if(even.allDown)return 'Loses money even at 0 bps '+name
   return ''
+}
+
+// The same words with the figure set out, for the head of the cost panel.
+export function evenFigure(even){
+  const words=evenWords(even)
+  return words?words.replace(/([\d.–]+ bps)/,'<b>$1</b>'):'No break-even in this sample'
+}
+
+// How far the cost in use stands from that band, on the side it stands.
+export function evenRoom(even,moved){
+  const cut=/^([\d.]+)(?:–([\d.]+))? bps$/.exec(even?.band??'')
+  if(!cut)return even?.allUp||even?.allDown?'Replayed at every whole step of the scale below.':'The sample cannot say where the result turns.'
+  const lo=+cut[1],hi=+(cut[2]??cut[1]),gap=v=>String(+Math.abs(v).toFixed(1)),span=(a,b)=>a===b?a:a+'–'+b
+  if(moved<lo)return span(gap(lo-moved),gap(hi-moved))+' bps above the '+moved+' bps in use.'
+  if(moved>hi)return span(gap(moved-hi),gap(moved-lo))+' bps below the '+moved+' bps in use.'
+  return 'The '+moved+' bps in use is inside this band.'
+}
+
+// Net R of the whole history at every whole step of the handle, on the handle's
+// own scale: the plot is inset by half a thumb, so a value stands over the
+// thumb that sets it. The marker is the exact result at the cost in use.
+export function evenCurve(even,moved,max,net){
+  const cells=even?.cells?.filter(c=>c.net!=null)??[]
+  if(cells.length<2)return ''
+  const all=[0,...cells.map(c=>c.net),...(Number.isFinite(net)?[net]:[])],hi=Math.max(...all),lo=Math.min(...all),span=hi-lo||1
+  const x=v=>v/max*100,y=v=>(hi-v)/span*100,f=v=>v.toFixed(2),name=even.axis==='spread'?'spread':'slippage'
+  let up='',down='',line=''
+  cells.forEach((c,k)=>{
+    line+=(k?'L':'M')+f(x(c.cost))+' '+f(y(c.net))
+    const d=cells[k+1]
+    if(!d)return
+    const part=(a,b)=>'M'+f(x(a.cost))+' '+f(y(0))+'L'+f(x(a.cost))+' '+f(y(a.net))+'L'+f(x(b.cost))+' '+f(y(b.net))+'L'+f(x(b.cost))+' '+f(y(0))+'Z'
+    if(c.net*d.net<0){
+      const mid={cost:c.cost+(d.cost-c.cost)*c.net/(c.net-d.net),net:0}
+      for(const [a,b] of [[c,mid],[mid,d]])if(a.net+b.net>0)up+=part(a,b);else down+=part(a,b)
+    } else if(c.net+d.net>0)up+=part(c,d);else down+=part(c,d)
+  })
+  const first=cells[0],last=cells.at(-1),flip=x(moved)>62
+  return `<div class="even-curve" role="img" aria-label="Result after costs by ${name}: ${multiple(first.net)} at ${first.cost} bps, ${multiple(last.net)} at ${last.cost} bps. ${evenWords(even)}.">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="even-up" d="${up}"/><path class="even-down" d="${down}"/><path class="zero" d="M0 ${f(y(0))}H100"/><path class="even-line" d="${line}"/></svg>
+    <span class="even-from" style="top:${f(y(0))}%">${first.cost} bps ${multiple(first.net)}</span><span class="even-to" style="top:${f(y(0))}%">${last.cost} bps ${multiple(last.net)}</span>
+    ${Number.isFinite(net)?`<i style="left:${f(x(moved))}%;top:${f(y(net))}%"></i><b class="${flip?'flip':''}" style="left:${f(x(moved))}%;top:${f(y(net))}%">${multiple(net)}</b>`:''}
+  </div>`
 }

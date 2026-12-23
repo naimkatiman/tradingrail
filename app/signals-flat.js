@@ -1,165 +1,116 @@
 import { scrubber } from './scrub.js'
-import { levels } from '../lib/levels.js'
-import { crossings, exitAt, placeOf, leanFor, dateTicks, rowButtons } from './signals-shape.js'
+import { niceScale } from './scale.js'
+import { crossings, exitAt, placeOf, dateTicks } from './signals-shape.js'
+import { multiple } from './ui.js'
 
-// What both the model and the flat chart hand to the kit's scrubber: p runs
-// from the first scored exit (0) to the last (1), one stop per exit. A press
-// silences the live text so only the settled reading is spoken.
-export function scrubbing(handlers,count,hover,anchor){
-  const pick=p=>{const i=exitAt(p,count());if(i&&i!==handlers.current())handlers.select(i)}
-  return {
-    label:'Scored exits, oldest to latest',steps:count,position:()=>placeOf(handlers.current(),count()),
-    start(p){handlers.quiet(true);pick(p)},move:pick,end(p){pick(p);handlers.quiet(false)},tap(p){handlers.quiet(true);pick(p);handlers.quiet(false)},
-    hover:(p,event)=>hover(p,event),read:handlers.read,anchor
-  }
-}
-
-// Same proportions as the porcelain stand, so Lite reads like the model.
-const SHARE={rise:6.4,gap:.5,lane:2.1,below:.36},TALL={rise:9.6,gap:.62,lane:3.6,below:.42}
 const f=v=>v.toFixed(1)
-const signed=v=>(v>0?'+':v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
 const plain=v=>(v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
+const rect=(kind,x,y,w,h)=>!(w>0&&h>0)?'':'<rect class="'+kind+'" x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'"/>'
+const text=(kind,x,y,body,anchor='end')=>'<text class="'+kind+'" x="'+f(x)+'" y="'+f(y)+'" text-anchor="'+anchor+'">'+body+'</text>'
+const short={target:'Target',stop:'Stopped',time:'Time'}
 
-// Flat drawing of the same picture for Lite, for browsers without WebGL and
-// after a lost context: the ridge after costs, the amber cost band, the trade
-// lane with its own zero, the selected exit and its path, numbered levels.
+// SignalProof's chart: three panes on one time axis. On top the result after
+// costs. Under it what the costs had taken by each exit, on the same R scale,
+// so a centimetre of cost equals a centimetre of result. At the foot one row
+// per way a trade closed, each trade a bar from its own zero line. The
+// drawdown chart keeps the first and the last pane.
 export function signalChart(host,targets,handlers){
   const svg=host.querySelector('svg')
-  let data=null,selected=0,area=null,room=null,lit=null
-  const put=(node,x,y,show=true)=>{
-    if(!node)return
-    node.style.visibility=show?'':'hidden'
-    if(show)node.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)'
-  }
-  const rect=(kind,x,y,w,h,r=0)=>!(w>0&&h>0)?'':'<rect class="'+kind+'" x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'" rx="'+f(Math.max(0,Math.min(r,w/2,h/2)))+'"/>'
-  const text=(kind,x,y,body,anchor='end')=>'<text class="'+kind+'" x="'+f(x)+'" y="'+f(y)+'" text-anchor="'+anchor+'">'+body+'</text>'
-  // measure: read the page's room again (resize, new data); a selection reuses it.
-  function layout(measure=true){
+  let data=null,selected=0,area=null,lit=null
+  function layout(){
     if(!data)return
-    if(measure||!room){
-      const w=host.clientWidth,h=host.clientHeight
-      if(w<2||h<2){room=null;return}
-      // No handle rides the flat drawing, so its right side only needs the lane's levels.
-      const inset=handlers.inset({width:w,height:h},w<700,false)
-      // A phone keeps 34 px: the last exit's tag leans left on a stem 24 px from its right end and stays off the screen edge.
-      room={w,h,inset:{...inset,right:w<700?Math.max(inset.right,34):Math.min(inset.right,64)}}
-      // The flat drawing centres its group row itself.
-      host.parentElement.style.setProperty('--kinds-shift','0px')
-    }
-    const {w,h,inset}=room,compact=w<700,k=compact?TALL:SHARE,small=handlers.small(compact),row=handlers.row?.(compact)??small
-    const left=inset.left+(compact?34:48),right=w-inset.right-(row?0:214),top=inset.top,bottom=h-inset.bottom-22
-    if(right-left<20||bottom-top<40){svg.innerHTML='';return}
-    const unit=(bottom-top)/(k.rise+k.gap+k.lane),n=data.n
-    const ridgeLow=top+k.rise*unit,laneTop=ridgeLow+k.gap*unit,laneLow=laneTop+k.lane*unit
-    const span=(data.top-data.bottom)||1,s=(ridgeLow-top)/span,zero=ridgeLow+data.bottom*s
-    // One row per way a trade closed, all on one R scale (signals-shape.js laneRows).
-    const sl=(laneLow-laneTop)/data.rows.span
-    const rows=data.rows.rows.map(r=>({key:r.key,top:laneTop+r.top*sl,zero:laneTop+r.zero*sl,bottom:laneTop+r.bottom*sl})),index={}
-    rows.forEach((r,j)=>{index[r.key]=j})
-    const rowOf=i=>rows[index[data.kind[i]]]||rows[0]
-    const x=i=>left+(n?i/n:0)*(right-left),y=v=>zero-v*s,ly=(v,i)=>rowOf(i).zero-v*sl
-    area={left,right,top,bottom,zero,laneZero:laneTop+(laneLow-laneTop)/2,x,y,n}
-    let body=rect('sp-wall',left-6,top-4,right-left+12,ridgeLow-top+4,10)
-    for(const v of levels(data.bottom,data.top,5))body+='<path class="sp-level'+(v===0?' zero':'')+'" d="M'+f(left-6)+' '+f(y(v))+'H'+f(right+6)+'"/>'+text('sp-axis',left-12,y(v)+4,plain(v))
-    // Ridge: after costs, split at zero, then the two cost strata and the lip.
+    const w=host.clientWidth,h=host.clientHeight
+    if(w<2||h<2)return
+    const small=w<620,left=small?60:68,right=w-(small?12:158),n=data.n
+    const top=12,foot=h-24,rows=data.rows.rows
+    const tall=rows.length?Math.min((foot-top)*.34,rows.length*(small?24:34)):0
+    const laneTop=foot-tall,floor=laneTop-(rows.length?22:0)
+    if(right-left<20||floor-top<40){svg.innerHTML='';return}
+    let lo=0,hi=0
+    for(const v of data.net){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+    const taken=data.draw||!n?0:Math.max(0,...data.gross.map((g,i)=>g-data.net[i]))
+    const scale=niceScale(lo,hi,h<330?3:5),between=taken?24:0
+    // One scale for both panes: pixels per R.
+    const s=(floor-top-between)/((scale.max-scale.min)+taken)
+    const y=v=>top+(scale.max-v)*s,zero=y(0),low=y(scale.min),costTop=low+between
+    const x=i=>left+(n?i/n:0)*(right-left)
+    let body=''
+    for(const v of scale.ticks)body+='<path class="'+(v===0?'zero':'grid')+'" d="M'+left+' '+f(y(v))+'H'+f(right)+'"/>'+text('sp-axis',left-9,y(v)+4,plain(v))
     if(n){
-      let up='',down=''
+      let up='',down='',line='M'+f(x(0))+' '+f(y(data.net[0]))
       for(const [xa,ya,xb,yb] of crossings(Array.from(data.net,v=>v*s),i=>x(i))){
         const piece='M'+f(xa)+' '+f(zero)+'L'+f(xa)+' '+f(zero-ya)+'L'+f(xb)+' '+f(zero-yb)+'L'+f(xb)+' '+f(zero)+'Z'
         if(ya+yb>=0)up+=piece;else down+=piece
       }
-      body+='<path class="sp-net'+(data.draw?' fall':'')+'" d="'+up+'"/><path class="sp-net loss" d="'+down+'"/>'
-      if(!data.draw){
-        const strip=(lo,hi)=>{
-          let d='M'+f(x(0))+' '+f(y(lo[0]))
-          for(let i=1;i<=n;i++)d+='L'+f(x(i))+' '+f(y(lo[i]))
-          for(let i=n;i>=0;i--)d+='L'+f(x(i))+' '+f(y(hi[i]))
+      for(let i=1;i<=n;i++)line+='L'+f(x(i))+' '+f(y(data.net[i]))
+      body+='<path class="sp-net" d="'+up+'"/><path class="sp-net loss" d="'+down+'"/><path class="sp-curve'+(data.draw?' fall':'')+'" d="'+line+'"/>'
+      if(taken){
+        // What the costs had taken: the spread from the pane's zero down, then fee and slippage under it.
+        const strip=(a,b)=>{
+          let d='M'+f(x(0))+' '+f(costTop)
+          for(let i=1;i<=n;i++)d+='L'+f(x(i))+' '+f(costTop+a(i)*s)
+          for(let i=n;i>=0;i--)d+='L'+f(x(i))+' '+f(costTop+b(i)*s)
           return d+'Z'
         }
-        let lip='M'+f(x(0))+' '+f(y(data.gross[0])),seam='M'+f(x(0))+' '+f(y(data.net[0]))
-        for(let i=1;i<=n;i++){lip+='L'+f(x(i))+' '+f(y(data.gross[i]));seam+='L'+f(x(i))+' '+f(y(data.net[i]))}
-        body+='<path class="sp-band fee" d="'+strip(data.net,data.fees)+'"/><path class="sp-band" d="'+strip(data.fees,data.gross)+'"/><path class="sp-seam" d="'+seam+'"/><path class="sp-lip" d="'+lip+'"/>'
+        const spread=i=>data.gross[i]-data.fees[i],all=i=>data.gross[i]-data.net[i]
+        body+='<path class="sp-band" d="'+strip(()=>0,spread)+'"/><path class="sp-band fee" d="'+strip(spread,all)+'"/><path class="zero" d="M'+left+' '+f(costTop)+'H'+f(right)+'"/>'+
+          text('sp-axis',left-9,costTop+4,'0R')+text('sp-pane',left,costTop-7,'Costs paid, same scale','start')
+        if(!small)body+=text('sp-end cost',right+10,costTop+all(n)*s+4,multiple(-all(n)),'start')
       }
+      if(data.draw){
+        // The deepest fall is this chart's figure, so it is named where it happened.
+        let k=0
+        for(let i=1;i<=n;i++)if(data.net[i]<data.net[k])k=i
+        const flip=x(k)>left+(right-left)*.7
+        if(k&&k!==selected)body+=text('sp-value fall',x(k)+(flip?-10:10),Math.min(low-4,y(data.net[k])+2),'Deepest '+multiple(data.net[k]),flip?'end':'start')
+      }else if(!small)body+=text('sp-end',right+10,Math.min(low,y(data.net[n]))+5,multiple(data.net[n]),'start')
     }
-    // Lane: one row per way a trade closed, each mark on its row's zero, losses
-    // hanging under it. Every mark has the same width, as on the model: its row
-    // says how the trade closed.
-    for(const r of rows)body+=rect('sp-lane',left-6,r.top-4,right-left+12,r.bottom-r.top+8,6)
-    const pitch=n?(right-left)/n:0,full=Math.max(.8,Math.min(pitch*.32,4))
+    // One row per way a trade closed, all on one R scale.
+    const sl=tall/data.rows.span,index={}
+    const lanes=rows.map((r,j)=>{index[r.key]=j;return {key:r.key,top:laneTop+r.top*sl,zero:laneTop+r.zero*sl,bottom:laneTop+r.bottom*sl}})
+    if(n)body+=text('sp-pane',left,laneTop-7,'Each trade, by how it closed','start')
+    const pitch=n?(right-left)/n:0,full=Math.max(.6,Math.min(pitch*.34,4))
     for(let i=0;i<n;i++){
-      if(i===selected-1&&!handlers.veiled?.())continue
-      const v=data.trade[i],r=rowOf(i),a=ly(v,i)
-      body+=rect('sp-mark '+(v>=0?'gain':'loss')+(lit&&data.kind[i]!==lit?' dim':''),x(i+1)-full,Math.min(a,r.zero),full*2,Math.max(1,Math.abs(a-r.zero)),Math.min(full,1.5))
+      const v=data.trade[i],r=lanes[index[data.kind[i]]]||lanes[0],tip=r.zero-v*sl,now=i===selected-1
+      body+=rect('sp-mark '+(v>=0?'gain':'loss')+(lit&&data.kind[i]!==lit&&!now?' dim':''),x(i+1)-full,Math.min(tip,r.zero),full*2,Math.max(1,Math.abs(tip-r.zero)))
     }
-    for(const r of rows)body+='<path class="sp-zero" d="M'+f(left-6)+' '+f(r.zero)+'H'+f(right+6)+'"/>'
-    // When the run began and ended, under the lane. A phone reads the date of
-    // a held exit in the headline, as on the model, so it prints none.
-    const ticks=small?[]:dateTicks(data.t,n,2),placed=[]
-    for(const tick of ticks){
-      const cx=x(tick.i),half=tick.text.length*3.4+4
-      if(cx-half<2||cx+half>w-2||placed.some(([a,b])=>cx+half>a-6&&cx-half<b+6))continue
-      placed.push([cx-half,cx+half])
-      body+=text('sp-axis',cx,laneLow+18,tick.text,'middle')
+    for(const r of lanes)body+='<path class="sp-zero" d="M'+left+' '+f(r.zero)+'H'+f(right)+'"/>'+text('sp-axis lane',left-9,(r.top+r.bottom)/2+4,short[r.key]||'Other')
+    const placed=[]
+    for(const tick of dateTicks(data.t,n,small?3:7)){
+      const cx=x(tick.i),half=22,at=Math.max(left+half,Math.min(right-half,cx))
+      if(placed.some(p=>Math.abs(p-at)<half*2+12))continue
+      placed.push(at)
+      body+=text('sp-axis',at,h-6,tick.text,'middle')
     }
-    // The selected exit: a hairline with a dot on each edge, its mark, its cost and its plan.
-    if(selected&&n&&!handlers.veiled?.()){
-      const cx=x(selected),i=selected-1,v=data.trade[i],g=data.tradeGross[i],r=rowOf(i),hx=Math.max(pitch*.42,3.5)
-      const net=data.net[selected],gross=data.gross[selected],high=y(Math.max(0,gross,net))
-      body+='<path class="sp-hair" d="M'+f(cx)+' '+f(high-14)+'V'+f(Math.max(y(Math.min(0,net)),zero))+'M'+f(cx)+' '+f(laneTop-4)+'V'+f(laneLow+4)+'"/>'
-      body+='<circle class="sp-dot '+(net>=0?'gain':'loss')+'" cx="'+f(cx)+'" cy="'+f(y(net))+'" r="4.5"/>'
-      if(!data.draw&&gross-net>1e-4)body+='<circle class="sp-dot gross" cx="'+f(cx)+'" cy="'+f(y(gross))+'" r="4.5"/>'
-      const stop=data.stop[i],target=data.target[i]
-      const clip=p=>Math.max(laneTop-3,Math.min(laneLow+3,p))
-      if(Number.isFinite(stop)&&Number.isFinite(target)){
-        const a=clip(ly(Math.max(stop,target),i)),b=clip(ly(Math.min(stop,target),i))
-        // The plan stands right of the bar, or left of it at the lane's right end.
-        const at=cx+hx+10>right+4?cx-hx-10:cx+hx+2
-        body+=rect('sp-rod',at+3,a,2,b-a,1)+rect('sp-notch stop',at,clip(ly(stop,i))-1.5,8,3,1.5)+
-          rect('sp-notch target',at,clip(ly(target,i))-1.5,8,3,1.5)+rect('sp-notch entry',at+1,r.zero-1.25,6,2.5,1.25)
+    if(selected&&n){
+      const cx=x(selected),net=data.net[selected],k=selected-1,r=lanes[index[data.kind[k]]]||lanes[0]
+      body+='<path class="sp-hair" d="M'+f(cx)+' '+top+'V'+f(foot)+'"/><circle class="sp-dot" cx="'+f(cx)+'" cy="'+f(y(net))+'" r="4.5"/>'
+      if(selected<n||small){
+        const flip=cx>left+(right-left)*.7
+        body+=text('sp-value',cx+(flip?-10:10),Math.max(top+12,y(net)-10),multiple(net),flip?'end':'start')
       }
-      const a=ly(v,i)
-      body+=rect('sp-mark now '+(v>=0?'gain':'loss'),cx-hx,Math.min(a,r.zero),hx*2,Math.max(1.5,Math.abs(a-r.zero)),2)
-      if(Math.abs(g-v)>1e-4)body+=rect('sp-cap',cx-hx,Math.min(ly(g,i),a),hx*2,Math.abs(ly(g,i)-a),1)
+      // The trade's own plan: how far its stop and its target sat, in R.
+      const stop=data.stop[k],target=data.target[k],clip=v=>Math.max(r.top-2,Math.min(r.bottom+2,r.zero-v*sl))
+      if(Number.isFinite(stop)&&Number.isFinite(target))for(const [v,kind] of [[stop,'stop'],[target,'target']])
+        body+='<path class="sp-notch '+kind+'" d="M'+f(cx-6)+' '+f(clip(v))+'h12"/>'
     }
     svg.innerHTML=body
-    // Readouts: the flag over the ridge, the exit groups on their rows (or under the lane on a phone).
-    const at=i=>Math.max(left,Math.min(right,x(i)))
-    const foot=[at(selected),selected?y(Math.max(0,data.gross[selected],data.net[selected]))-14:0]
-    const flagged=Boolean(selected&&n&&!handlers.veiled?.())
-    if(flagged){
-      const place=leanFor(n>1?(selected-1)/(n-1):.5,foot,null,small,w,(a,b)=>handlers.roof(small,a,b),left-4)
-      handlers.lean(place)
-      foot[1]=Math.max(place.top,foot[1])
-    }
-    put(targets.tag,foot[0],foot[1],flagged)
-    // Rows shorter than a button fan the buttons apart, as on the model.
-    const stand=row?null:rowButtons(rows,46)
-    // The row is centred, kept inside the screen and, on a landscape phone, between the bar and Explore.
-    const half=handlers.half()+8,mid=Math.max(half+handlers.lead(),Math.min(w-half-handlers.aside(),w/2))
-    targets.rows?.forEach((node,j)=>{const r=rows[j];put(node,left-24,r?(r.top+r.bottom)/2:0,n>0&&!!r)})
-    targets.kinds.forEach((node,j)=>{
-      const r=rows[j]
-      if(row)put(node,mid,laneLow+28,n>0&&!!r)
-      else put(node,right+12,r?stand[j]:0,n>0&&!!r)
-    })
+    area={x,n,y:laneTop-20}
+    host.parentElement.style.setProperty('--lane-top',f(laneTop)+'px')
+    host.parentElement.style.setProperty('--lane-tall',f(tall)+'px')
   }
-  const scrub=scrubber(host,{...scrubbing(handlers,()=>data?.n||0,(p,event)=>handlers.hover(p,event),()=>area&&selected?[area.x(selected),area.y(Math.max(0,data.gross[selected],data.net[selected]))-8]:null),
-    relay:targets.relay,span:()=>area&&area.n?[area.x(1),area.laneZero,area.x(area.n),area.laneZero]:[0,0,host.clientWidth,0]})
-  const watch=new ResizeObserver(()=>layout())
+  const pick=p=>{const i=exitAt(p,data?.n||0);if(i&&i!==handlers.current())handlers.select(i)}
+  const scrub=scrubber(host,{
+    label:'Scored exits, oldest to latest',steps:()=>data?.n||0,position:()=>placeOf(handlers.current(),data?.n||0),
+    start(p){handlers.quiet(true);pick(p)},move:pick,end(p){pick(p);handlers.quiet(false)},tap:pick,
+    hover:p=>{if(p!==null)pick(p)},
+    span:()=>area&&area.n?[area.x(1),area.y,area.x(area.n),area.y]:[0,0,host.clientWidth,0]})
+  const watch=new ResizeObserver(layout)
   watch.observe(host)
-  handlers.flat?.(true)
   return {
-    set(next){const fresh=!data||next.n!==data.n||next.draw!==data.draw;data=next;if(selected>next.n)selected=next.n;layout(fresh)},
-    point(i){if(i!==selected){selected=i;layout(false)}scrub.sync()},
-    synced(){scrub.sync()},
-    reveal(){layout(false)},
-    focus(key){if(key!==lit){lit=key;layout(false)}},
-    relabel(){layout()},
-    destroy(){
-      watch.disconnect()
-      scrub.destroy()
-      svg.innerHTML=''
-      handlers.flat?.(false)
-    }
+    set(next){data=next;if(selected>next.n)selected=next.n;layout()},
+    point(i,words){if(i!==selected){selected=i;layout()}scrub.sync();if(words)host.setAttribute('aria-valuetext',words)},
+    focus(key){if(key!==lit){lit=key;layout()}},
+    destroy(){watch.disconnect();scrub.destroy();svg.innerHTML=''}
   }
 }
