@@ -70,6 +70,22 @@ How often each check approves a strategy that has **no edge**, out of 4,000 simu
 
 Checked again after every new signal, as a CI gate does, a t-test wrongly approves 31% of coin flips and 71% of the tight-target replays. This test approved at most 3.1% of any of them. Its limit is 5%, as long as losses stay within twice the loss at the stop. Signals that were edited, or entered without a known result, count as losses. It cannot see posts that were deleted, or rewritten so they no longer read as signals. Run `npm run calibrate` to reproduce the table.
 
+### Did it beat random entries?
+
+The luck test asks whether signals with no profit after costs could look this good. It does not ask whether the market simply rose, so random buys in a strong uptrend can pass it. Strategy Lab's **Compare with random entries** replays each scored signal at random moments in the same market and period, with the same side, stop and target distances, time limit and costs, and reports how often the random sets did as well.
+
+Share of simulated runs called a pass, 60 runs per row, 126 signals with a 2% stop on hourly gold-like prices. Reproduce with `node scripts/random-entries-check.mjs 11 60`:
+
+| Signals | Luck test | Beat random entries |
+|---|---:|---:|
+| Random buys, flat market | 2% | 2% |
+| Random buys, market up 30% a year | 8% | 5% |
+| Random buys, market up 60% a year | 25% | 3% |
+| 60% of signals see two days ahead, flat market | 17% | 90% |
+| The same, market up 60% a year | 25% | 87% |
+
+The price model is ours and simple, so read these as sizes, not exact rates. The comparison lives in `lib/random-entries.js`.
+
 The price is patience: it approves a real +0.20R edge 37% of the time at 300 signals and 94% at 1,000. `UNPROVEN` means "not enough evidence yet", not "bad". A pass is about the signals you supplied. It cannot promise the next one.
 
 ### Does that Telegram signal channel make money after costs?
