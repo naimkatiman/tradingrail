@@ -39,7 +39,10 @@ export function costPicture(host,handlers){
     const cx=x(moved),band=evenBand(data.even),unit=axis==='spread'?'bps spread':'bps slippage'
     // Names stand inside their own colour, where that colour is thick enough to hold them.
     const thick=(c,a,b)=>Math.abs(y(b(c))-y(a(c))),at=u=>known.reduce((a,b)=>Math.abs(b.cost-u*max)<Math.abs(a.cost-u*max)?b:a)
-    const wide=at(small?.66:.6),end=at(.9)
+    let word=small?.66:.6
+    // The name steps past the break-even band instead of lying on it.
+    if(band&&Math.abs(x(word*max)-x((band[0]+band[1])/2))<(x(band[1])-x(band[0]))/2+(small?34:74))word=Math.min(.8,band[1]/max+(small?.13:.1))
+    const wide=at(word),end=at(.9)
     const seat=(c,a,b,kind,word,anchor='middle')=>{
       const hi=Math.min(zero,y(a(c))),lo=Math.min(zero,y(b(c)))
       if(lo-hi>24)body+=text(kind,x(c.cost),(hi+lo)/2+6,word,anchor)

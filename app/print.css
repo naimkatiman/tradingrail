@@ -1,1 +1,14 @@
-/* */
+/* Paper: the answer, the picture and the tables, without the controls. */
+@page { margin:12mm }
+@media print {
+  :root { --rail:0px; --edge:0px; --pad:10px; --page:#fff; font-size:12px }
+  body { print-color-adjust:exact; -webkit-print-color-adjust:exact }
+  #topbar,#rail,#menu,#backdrop,#toast,.skip,dialog,.pages,.segmented,.presets,.stepper button,.small,.space-tools,.sp-steps,.rp-bar,.rp-say,.rp-handle:before,.rp-hint,.rp-window,.rp-restart,
+  .slider>input[type=range],.push,.model-more,.ck-tools,.vault-bar { display:none!important }
+  #shell,#page { padding:0; margin:0; max-width:none }
+  .stepper,.figure { border:0; padding:0 }
+  .panel,.metric,tr,.sp-stage,.rp-stage { break-inside:avoid }
+  .table-scroll { overflow:visible; max-height:none }
+  table { font-size:10px } td { height:auto } td,th { padding:4px 6px }
+  a,td button { text-decoration:none }
+}

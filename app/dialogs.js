@@ -13,7 +13,7 @@ export const fields = {
   trades:['Closed positions','Single-currency CSV or English MT5 Positions HTML.','.csv,.txt,.tsv,.html,.htm'],
   equity:['Equity history','Balance, equity and any external cash flows. CSV or TSV.','.csv,.tsv,.txt']
 }
-export const requirements = {signals:'Add price history and signals for the same market.',lab:'Add candle history to test rules, or ticks and their signals.',journal:'Add an MT5 closed positions report or a trades CSV.',risk:'Add balance and equity observations with cash flows.',replay:'Add a price history file with at least two observations.'}
+export const requirements = {market:'Dated ECB rates are included. No file is needed.',signals:'Add price history and signals for the same market.',lab:'Add candle history to test rules, or ticks and their signals.',journal:'Add an MT5 closed positions report or a trades CSV.',risk:'Add balance and equity observations with cash flows.',replay:'Add a price history file with at least two observations.'}
 
 const routes = {
   signals:['Test my signals',['prices','signals']],
@@ -161,7 +161,7 @@ export function openDialog(el,action,ctx,r,index) {
   if(action==='review-attempt')bindAttempt(el,index<0?ctx.practiceSample:r.history[index],ctx.data.market)
   if (!el.open) el.showModal()
   if(action==='review-costs')bindImpact(el,ctx,r)
-  if(action==='records')connectTour(el,ctx.lite)
+  if(action==='records')connectTour(el)
   if(action==='export')connectCard(el,ctx,r)
   el.scrollTop=0
   el.querySelector('.small').focus()
