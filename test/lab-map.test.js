@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reader, costLimit, delayLimit, answer, quantize, verdict, rounded } from '../app/lab-reading.js'
-import { relief, shore } from '../app/lab-relief.js'
+import { frontier } from '../app/lab-relief.js'
+import { bracket } from '../app/landscape.js'
 import { connectPaths } from '../app/paths.js'
 import { multiple, amount } from '../app/ui.js'
 
@@ -170,68 +171,57 @@ test('the room left is measured from the marker to break-even on each axis',()=>
   assert.equal(verdict(read,grid,{cost:5.5,delay:0},use).spans.cost,null)
 })
 
-test('no break-even segment runs through a cell with an unscored corner',()=>{
-  // Two columns of gain then loss, with the middle row's crossing cell unscored.
-  const cols=4,rowsN=4
-  const cells=[]
+// The two cells a border segment stands between, in grid units.
+const sides=([x0,y0,x1,y1],cols)=>x0===x1?[y0*cols+x0-1,y0*cols+x0]:[(y0-1)*cols+x0,y0*cols+x0]
+const cellsOf=list=>list.flatMap(row=>row.map(avg=>({n:20,avg})))
+const borders=list=>frontier(cellsOf(list),list[0].length,list.length)
+
+test('no break-even border touches an unscored cell',()=>{
+  // Two columns of gain then loss, with the second row's first loss unscored.
+  const cols=4,rowsN=4,cells=[]
   for(let j=0;j<rowsN;j++)for(let i=0;i<cols;i++)cells.push({n:j===1&&i===2?0:20,avg:1-i*.6})
-  const field=relief(cells,cols,rowsN)
-  const segs=shore(field,4)
+  const segs=frontier(cells,cols,rowsN)
   assert.ok(segs.length>0)
-  for(const s of segs){
-    const i=Math.floor(Math.min(s[0],s[2])+1e-9),j=Math.floor(Math.min(s[1],s[3])+1e-9)
-    const corners=[[i,j],[i+1,j],[i,j+1],[i+1,j+1]]
-    assert.ok(corners.every(([a,b])=>field.known[Math.min(rowsN-1,b)*cols+Math.min(cols-1,a)]),'segment in an unscored cell: '+s)
-  }
+  for(const s of segs)assert.ok(sides(s,cols).every(k=>cells[k].n>0),'border at an unscored cell: '+s)
 })
 
 // The defect: a curve through the results dipped below zero between two
-// gains next to a steep drop, so the map drew break-even and a losing side
-// where every computed result made money.
-const gridOf=list=>{const cells=list.flatMap(row=>row.map(avg=>({n:20,avg})));return relief(cells,list[0].length,list.length)}
-const everyPoint=(field,steps=12)=>{const out=[];for(let b=0;b<=(field.rows-1)*steps;b++)for(let a=0;a<=(field.cols-1)*steps;a++)out.push(field.at(a/steps,b/steps));return out}
-
-test('a map whose every result is a gain has no break-even line and no losing side',()=>{
-  const field=gridOf(Array.from({length:7},()=>[1,.02,.02,.02,.02,.02,.02]))
-  const segs=shore(field,4)
-  assert.equal(segs.length,0)
-  assert.ok(everyPoint(field).every(r=>r>0),'lowest '+Math.min(...everyPoint(field)))
+// gains next to a steep drop, so the map drew break-even where every computed
+// result made money.
+test('a map whose every result is a gain has no break-even line',()=>{
+  assert.deepEqual(borders(Array.from({length:7},()=>[1,.02,.02,.02,.02,.02,.02])),[])
 })
 
-test('a map whose every result is a loss has no break-even line and no gaining side',()=>{
-  for(const list of [
-    Array.from({length:7},()=>[-1,-.02,-.02,-.02,-.02,-.02,-.02]),
-    Array.from({length:7},(_,j)=>Array.from({length:7},(_,i)=>i===0&&j===0?-1:-.02))
-  ]){
-    const field=gridOf(list),segs=shore(field,4)
-    assert.equal(segs.length,0)
-    assert.ok(everyPoint(field).every(r=>r<0),'highest '+Math.max(...everyPoint(field)))
-  }
+test('a map whose every result is a loss has no break-even line',()=>{
+  assert.deepEqual(borders(Array.from({length:7},()=>[-1,-.02,-.02,-.02,-.02,-.02,-.02])),[])
+  assert.deepEqual(borders(Array.from({length:7},(_,j)=>Array.from({length:7},(_,i)=>i===0&&j===0?-1:-.02))),[])
 })
 
 test('a real crossing keeps its line between the last gain and the first loss',()=>{
-  const field=gridOf(Array.from({length:7},()=>[1,.02,.02,.02,-.02,-.02,-1]))
-  const segs=shore(field,4)
-  assert.ok(segs.length>0)
-  for(const s of segs)assert.ok(s[0]>=3&&s[0]<=4&&s[2]>=3&&s[2]<=4,'segment outside cell 3 to 4: '+s)
+  assert.deepEqual(borders(Array.from({length:3},()=>[1,.02,.02,.02,-.02,-.02,-1])),[[4,0,4,1],[4,1,4,2],[4,2,4,3]])
 })
 
-// Holding the patch to the straight blend everywhere made the break-even line
-// fray: next to zero the height jumped between half and double the blend, and
-// the line is found by interpolating those heights.
-test('where the results change sign the surface is the smooth patch itself, so break-even is one clean curve',()=>{
-  const row=[.9,.35,.08,-.06,-.2,-.5,-1],field=gridOf(Array.from({length:7},()=>row))
-  const spline=(p0,p1,p2,p3,t)=>.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t)
-  for(let t=.05;t<1;t+=.05)assert.ok(Math.abs(field.at(2+t,2.5)-spline(row[1],row[2],row[3],row[4],t))<1e-12,'at '+(2+t))
-  // One crossing per lattice row, and it moves by the same amount from row to row.
-  const us=shore(field,4).flatMap(s=>[s[0],s[2]])
-  assert.ok(Math.max(...us)-Math.min(...us)<1e-9,'crossings spread '+(Math.max(...us)-Math.min(...us)))
-})
-
-test('the surface passes through every computed result exactly',()=>{
+// The line must never strike through a printed result, and never leave out a turn.
+test('break-even runs only along borders, one for every pair of neighbours that disagree',()=>{
   const list=Array.from({length:5},(_,j)=>Array.from({length:6},(_,i)=>[1,.02,-.3,.6,-1,.05][(i+j)%6]*(1+j/7)))
-  const field=gridOf(list)
-  for(let j=0;j<5;j++)for(let i=0;i<6;i++)assert.equal(field.at(i,j),list[j][i],'at '+i+','+j)
+  const cells=cellsOf(list),segs=borders(list)
+  for(const s of segs){
+    assert.ok(s.every(Number.isInteger)&&Math.abs(s[2]-s[0])+Math.abs(s[3]-s[1])===1,'not one cell border: '+s)
+    const [m,n]=sides(s,6);assert.ok((cells[m].avg>0)!==(cells[n].avg>0),'no turn at '+s)
+  }
+  let turns=0
+  for(let j=0;j<5;j++)for(let i=0;i<6;i++){
+    if(i<5&&(list[j][i]>0)!==(list[j][i+1]>0))turns++
+    if(j<4&&(list[j][i]>0)!==(list[j+1][i]>0))turns++
+  }
+  assert.equal(segs.length,turns)
+})
+
+test('a test between printed cells says so and names its neighbours; on a cell it says nothing',()=>{
+  assert.equal(bracket(grid,{cost:1.2,delay:0},'spread'),'Replayed at exactly 1.2 bps, between the 0 and 2 bps columns.')
+  assert.equal(bracket(grid,{cost:2,delay:600},'spread'),'Replayed at exactly 10 min delay, between the 0 min and 15 min rows.')
+  assert.equal(bracket(grid,{cost:7.4,delay:600},'spread'),'Replayed at exactly 7.4 bps and 10 min, between the printed rows and columns.')
+  assert.equal(bracket(grid,{cost:2,delay:900},'spread'),'')
 })
 
 // Enough DOM for mapLabels: elements that know their parent, and a pen that measures text.

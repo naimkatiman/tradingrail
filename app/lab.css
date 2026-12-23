@@ -11,19 +11,26 @@
 .lab-room dd { font-size:15px }
 .lab-note { font-size:14px; color:var(--ink-3); padding:8px 0; border-top:1px solid var(--line) }
 .lab-panel .model-more { margin:12px -20px 0 }
-.lab-grid { flex:1; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto minmax(clamp(316px,calc(100vh - 440px),560px),1fr) auto auto; gap:0 10px; padding:6px var(--pad) 8px; font-size:14px; color:var(--ink-3) }
-.lab-y { grid-column:1/-1; padding-bottom:4px }
-.lab-x { grid-column:2; text-align:center }
+.lab-grid { flex:1; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto minmax(clamp(316px,calc(100vh - 444px),560px),1fr) 34px; gap:0 10px; padding:6px var(--pad) 0; font-size:14px; color:var(--ink-3) }
+.lab-y { grid-column:1/-1; padding-bottom:7px; font-size:15px; line-height:1.4; color:var(--ink-2) }
+/* The map's own rail: costs along it, the block at the cost in test. */
+.lab-grid:after { content:""; grid-area:3/1/4/3; margin:0 calc(-1*var(--pad)); background:var(--navy) }
+.lab-delays { grid-area:2/1 } .lab-cells { grid-area:2/2 } .lab-unit { grid-area:3/1 } .lab-costs { grid-area:3/2 }
+.lab-unit,.lab-costs { z-index:1; line-height:34px; color:var(--navy-ink) } .lab-unit { text-align:right }
+.lab-costs { position:relative }
+.lab-block { position:absolute; left:0; top:0; height:34px; padding:0 12px; background:var(--brand); color:#fff; font-size:15px; white-space:nowrap }
+.lab-turn { position:absolute; top:0; width:4px; height:34px; margin-left:-2px; background:var(--navy-ink) }
+.lab-wait { position:absolute; right:-10px; transform:translateY(-50%); padding:0 8px; line-height:26px; background:var(--brand); color:#fff; font-size:14px; white-space:nowrap }
 .lab-delays,.lab-costs { display:grid }
-.lab-delays { grid-template-rows:repeat(var(--rows),1fr) } .lab-delays span { display:grid; align-items:center; justify-content:end; white-space:nowrap }
-.lab-costs { grid-column:2; grid-template-columns:repeat(var(--cols),1fr); text-align:center; padding-top:5px }
+.lab-delays { position:relative; min-width:52px; grid-template-rows:repeat(var(--rows),1fr) } .lab-delays span { display:grid; align-items:center; justify-content:end; white-space:nowrap }
+.lab-costs { grid-template-columns:repeat(var(--cols),1fr); text-align:center }
 .lab-cells { position:relative; display:grid; grid-template:repeat(var(--rows),1fr)/repeat(var(--cols),1fr); gap:1px; background:var(--surface); touch-action:pan-y; cursor:crosshair; user-select:none; -webkit-user-select:none }
 .lab-cells button { min-width:0; text-align:center; border-radius:0; font-size:16px; color:var(--ink); background:var(--sunk); cursor:inherit }
 .lab-cells button[aria-pressed=true] { font-weight:600; box-shadow:inset 0 0 0 3px var(--brand) }
 .lab-cells button:focus-visible { z-index:1; outline-offset:-3px }
 .lab-cells svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
-.zero-line { fill:none; stroke:var(--ink); stroke-width:2.25; stroke-linecap:round; vector-effect:non-scaling-stroke }
-.lab-cross { fill:none; stroke:var(--brand); stroke-width:3; vector-effect:non-scaling-stroke }
+.zero-line { fill:none; stroke:var(--ink); stroke-width:3; stroke-linecap:square; vector-effect:non-scaling-stroke }
+.lab-cells button span { display:block; transition:transform .14s }
 .lab-cells>i { position:absolute; pointer-events:none; transform:translate(-50%,-50%) }
 .lab-mark { width:16px; height:16px; border:2.5px solid var(--surface); outline:1.5px solid var(--brand); background:var(--brand); border-radius:50% }
 .lab-use { width:12px; height:12px; border:2px solid var(--ink-2); background:var(--surface); border-radius:50% }
@@ -95,8 +102,9 @@
   .lab-panel .model-more { margin-inline:calc(-1*var(--pad)) }
 }
 @media(max-width:699px) {
-  .lab-grid { grid-template-rows:auto 322px auto auto; gap:0 6px; padding-top:2px }
-  .lab-cells button { font-size:14px } .lab-mark { width:12px; height:12px }
+  .lab-grid { grid-template-rows:auto clamp(322px,calc(100svh - 472px),420px) 30px; gap:0 6px; padding-top:2px } .lab-y { min-height:2.8em; font-size:14.5px; padding-bottom:5px }
+  .lab-unit,.lab-costs { line-height:30px } .lab-block { height:30px; font-size:14px; padding:0 9px } .lab-turn { height:30px } .lab-delays { min-width:46px; font-size:13.5px } .lab-wait { right:-6px; padding:0 5px; font-size:13.5px }
+  .lab-cells button { font-size:14px } .lab-mark { width:14px; height:14px } 
   .lab-say { min-height:2.8em; font-size:15px }
   .lab-below>.lab-modes { display:flex; justify-self:stretch } .lab-modes button { flex:1; padding-inline:6px }
   .era-info { gap:8px; font-size:14px } .era-info strong { font-size:26px }
@@ -104,7 +112,7 @@
   .split-plot svg,.split-kpis,.divider { height:180px }
   .risk-flat { height:210px }
   .drop-top .segmented { margin:0 var(--pad) 8px; width:100% } .drop-top .segmented button { flex:1 }
-  .scale-key i { width:90px }
+  .scale-key { flex-wrap:nowrap; font-size:13.5px; gap:4px 8px; white-space:nowrap } .scale-key i { width:auto; flex:1; min-width:24px }
   .key-zero:before,.key-mark:before { margin-left:0 }
 }
 /* Seven columns of touchable cells need every pixel here. */
