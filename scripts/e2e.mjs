@@ -70,6 +70,11 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     await ready()
     await b.wait(1200)
     check(`${tag}: unticked import is not kept`, /Synthetic/.test(await b.evaluate(heading)))
+    // The Lab map leaves with a switch to 3D and comes back whole.
+    await b.evaluate(`location.hash='#lab'`)
+    await b.wait(900)
+    const switched = await b.evaluate(`(async()=>{const wait=()=>new Promise(r=>setTimeout(r,400));document.querySelector('[data-volume]').click();await wait();const space=Boolean(document.querySelector('#lab-probe'));document.querySelector('[data-flat]').click();await wait();return space+' '+document.querySelector('.lab-block')?.textContent})()`)
+    check(`${tag}: Lab switches to 3D and back`, switched === 'true 1.2 bps', switched)
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
   } catch (err) {
     check(`${tag}: run`, false, err.message)

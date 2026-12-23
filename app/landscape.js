@@ -200,7 +200,9 @@ export function mountLandscape(ctx,r,apply){
       b.firstElementChild.style.transform=near?`translateY(${((dy<0?-1:1)*(r+9)-dy).toFixed(1)}px)`:''
     })
   }
-  if(cells){watch?.disconnect();watch=new ResizeObserver(()=>ready&&refresh(true));watch.observe(cells)}
+  // The map is rebuilt on every render and leaves with a switch to 3D, so an old watcher must stop.
+  watch?.disconnect()
+  if(cells){watch=new ResizeObserver(()=>cells.isConnected&&ready&&refresh(true));watch.observe(cells)}
   function pick(cost,delay){
     const c=quantize(Math.min(most,Math.max(0,cost))),d=Math.min(longest,Math.max(0,delay))
     if(c===mark.cost&&d===mark.delay)return
