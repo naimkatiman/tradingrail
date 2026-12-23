@@ -16,7 +16,7 @@ Try it with your own data
 
 | You want to know | Bring this | Open |
 | --- | --- | --- |
-| Which hours, sizes and charges cost you money | MT5 desktop: History tab, set to Positions, right-click, Report, HTML. Or a trades CSV | [Checkup](https://tradingrail.com/#journal) |
+| Which hours, sizes and charges cost you money | MT5 desktop: History tab, set to Positions, right-click, Report, HTML. MT4: Account History, right-click, Save as Detailed Report. Or a trades CSV | [Checkup](https://tradingrail.com/#journal) |
 | Whether a signal channel's calls made money after spread | Telegram Desktop: chat menu, Export chat history, JSON. Plus MT5 M1 bars for the same symbol (View, Symbols, Bars, Export) | [SignalProof](https://tradingrail.com/#signals) |
 | What your broker really quotes, hour by hour | MT5: View, Symbols, Ticks, Request, Export | [FX](https://tradingrail.com/#market), then Check my broker spread |
 | Whether a simple rule survives costs and a later period | Candles for one market | [Strategy Lab](https://tradingrail.com/#lab) |
@@ -164,7 +164,7 @@ The hosted site keeps the quote screen, demo connection and private review separ
 Review your trading history
 ---------------------------
 
-[Open Checkup](https://tradingrail.com/#journal) and choose Import trades. You can also use Review my trades from the home page. Start with a closed-positions CSV or an English MT5 Positions report in one account currency. Use the With charges example for the itemized CSV format. All processing happens in your browser.
+[Open Checkup](https://tradingrail.com/#journal) and choose Import trades. You can also use Review my trades from the home page. Start with a closed-positions CSV, an English MT5 Positions report or an MT4 Detailed Statement in one account currency. Use the With charges example for the itemized CSV format. All processing happens in your browser.
 
 ![Personal trade checkup using synthetic positions](docs/checkup.png)
 
@@ -225,7 +225,7 @@ Six tools
 | FX exposure | How much did an exposure change over real historical windows? | ECB daily rates included. Optional MT5 ticks for a separate spread check |
 | SignalProof | Which signals had an entry after publication, and which are uncertain? | One market's candles or bid/ask ticks plus signal CSV or a supported Telegram Desktop JSON export |
 | Strategy Lab | Do the results hold up in a later period, after costs or in another market regime? | Candles for built-in rules, or prices with your own signal history |
-| TraderDNA | Which trades contributed to a result by entry time, size cap or reported charge? | Completed trades in CSV or an English MT5 Positions HTML table |
+| TraderDNA | Which trades contributed to a result by entry time, size cap or reported charge? | Completed trades in CSV, an English MT5 Positions report or an MT4 Detailed Statement |
 | CopyRisk | Did the closed balance hide open losses? | Time-aligned equity, balance and external cash flows |
 | MarketReplay | What would I do before the next observation? | Candle or tick history for a simulated session |
 

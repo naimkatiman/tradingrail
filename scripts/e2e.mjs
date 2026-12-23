@@ -3,6 +3,8 @@
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { launch } from './cdp.mjs'
 import { template } from '../lib/examples.js'
+import { readFileSync } from 'node:fs'
+const mt4 = readFileSync(new URL('../test/fixtures/mt4-statement.htm', import.meta.url), 'utf8')
 
 const [chrome, out = 'shots'] = process.argv.slice(2)
 mkdirSync(out, { recursive: true })
@@ -12,14 +14,14 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
 
 const heading = `document.querySelector('#topbar')?.innerText ?? ''`
 // Opens the import form, attaches the trades template and submits it.
-const importTrades = remember => `(async () => {
+const importTrades = (remember, text = template('trades'), name = 'my-trades.csv') => `(async () => {
   document.querySelector('[data-action="import"]').click()
   await new Promise(r => setTimeout(r, 400))
   const form = document.getElementById('import-form')
   form.querySelector('#use-case').value = 'journal'
   form.querySelector('#use-case').dispatchEvent(new Event('change', { bubbles: true }))
   const dt = new DataTransfer()
-  dt.items.add(new File([${JSON.stringify(template('trades'))}], 'my-trades.csv', { type: 'text/csv' }))
+  dt.items.add(new File([${JSON.stringify(text)}], ${JSON.stringify(name)}, { type: 'text/plain' }))
   const input = document.getElementById('file-trades')
   input.files = dt.files
   input.dispatchEvent(new Event('change', { bubbles: true }))
@@ -69,6 +71,11 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     await ready()
     await b.wait(1200)
     check(`${tag}: unticked import is not kept`, /Synthetic/.test(await b.evaluate(heading)))
+    // An MT4 Detailed Statement opens the Checkup with its two closed trades.
+    const mt4Toast = await b.evaluate(importTrades(false, mt4, 'Statement.htm'))
+    const count = await b.evaluate(`document.querySelector('.metrics')?.innerText ?? ''`)
+    check(`${tag}: MT4 statement imports`, /loaded/.test(mt4Toast) && /2 positions|of 2/.test(count), mt4Toast + ' · ' + count.replace(/\s+/g,' ').slice(0,120))
+    writeFileSync(`${out}/e2e-${tag}-mt4.png`, await b.shot())
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
   } catch (err) {
     check(`${tag}: run`, false, err.message)

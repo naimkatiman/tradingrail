@@ -10,10 +10,10 @@ import { recordsForm } from './record-view.js'
 export const fields = {
   prices:['Price history','Midpoint OHLC candles or bid/ask ticks. CSV, TSV or MT5 text.','.csv,.tsv,.txt'],
   signals:['Signal history','Single-target CSV or Telegram Desktop JSON. Requires prices.','.csv,.tsv,.txt,.json'],
-  trades:['Closed positions','Single-currency CSV or English MT5 Positions HTML.','.csv,.txt,.tsv,.html,.htm'],
+  trades:['Closed positions','Single-currency CSV, an English MT5 Positions report or an MT4 Detailed Statement.','.csv,.txt,.tsv,.html,.htm'],
   equity:['Equity history','Balance, equity and any external cash flows. CSV or TSV.','.csv,.tsv,.txt']
 }
-export const requirements = {signals:'Add price history and signals for the same market.',lab:'Add candle history to test rules, or ticks and their signals.',journal:'Add an MT5 closed positions report or a trades CSV.',risk:'Add balance and equity observations with cash flows.',replay:'Add a price history file with at least two observations.'}
+export const requirements = {signals:'Add price history and signals for the same market.',lab:'Add candle history to test rules, or ticks and their signals.',journal:'Add an MT4 Detailed Statement, an MT5 positions report or a trades CSV.',risk:'Add balance and equity observations with cash flows.',replay:'Add a price history file with at least two observations.'}
 
 const routes = {
   signals:['Test my signals',['prices','signals']],
@@ -24,7 +24,7 @@ const routes = {
   all:['Mix files',['prices','signals','trades','equity']]
 }
 const symbols = {prices:'chart',signals:'signals',trades:'journal',equity:'risk'}
-const hints = {prices:'Price CSV · Candles or bid/ask ticks',signals:'Signal CSV or Telegram JSON',trades:'MT5 positions or trade CSV',equity:'Balance, equity and cash flows'}
+const hints = {prices:'Price CSV · Candles or bid/ask ticks',signals:'Signal CSV or Telegram JSON',trades:'MT4 or MT5 report, or trade CSV',equity:'Balance, equity and cash flows'}
 
 function importForm(view) {
   const inputs=Object.entries(fields).map(([key,[title,,accept]])=>`

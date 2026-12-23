@@ -8,8 +8,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 export const guides = [
   {
     slug: 'mt5-trade-journal',
-    title: 'A free MT5 trade journal that runs in your browser',
-    description: 'Drop your MetaTrader 5 positions report into TradingRail Checkup to see which entry hours, oversized trades and charges cost you money. No sign-up, nothing uploaded.',
+    title: 'A free MT5 and MT4 trade journal that runs in your browser',
+    description: 'Drop your MetaTrader 5 positions report or MetaTrader 4 statement into TradingRail Checkup to see which entry hours, oversized trades and charges cost you money. No sign-up, nothing uploaded.',
     lead: 'Export one report from MetaTrader 5 and drop it into Checkup. In a few seconds you see which entry hours lose money, whether larger trades after a loss hurt you, and what commission and swap took from your result.',
     sections: [
       ['Export the report from MT5', `<ol>
@@ -17,6 +17,7 @@ export const guides = [
         <li>Open the <b>History</b> tab, right-click inside it and choose <b>Positions</b>.</li>
         <li>Pick the period you want, then right-click again and choose <b>Report</b>, then <b>HTML</b>. Save the file.</li>
       </ol>
+      <p>On <b>MetaTrader 4</b>, open the <b>Account History</b> tab in the Terminal (Ctrl+T), right-click, choose the period, then right-click again and choose <b>Save as Detailed Report</b>.</p>
       <p>Use a report in English and in one account currency. A trades CSV also works. The import form has a CSV example with the column names.</p>`],
       ['Open it in Checkup', `<ol>
         <li>Open <a href="${site}/#journal">Checkup</a> and choose <b>Import trades</b>.</li>
