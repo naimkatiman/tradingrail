@@ -2,10 +2,8 @@ import { levels } from '../lib/levels.js'
 import { day, amount } from './ui.js'
 
 // The view's two meaning colours. A loss is a cool red, so it never reads as
-// the amber of the cost layer; a gain is the shell's green. mark fills the
+// the blue-grey of the cost layer; a gain is the shell's green. mark fills the
 // model and the flat chart, text is the readable tone (5:1 or better on white).
-export const GAIN={mark:'#3f9a7c',edge:'#2c7a5f',text:'#1c7559'}
-export const LOSS={mark:'#cc4b61',edge:'#a8304a',text:'#b0283f'}
 
 // Date ticks along the run, in priority order: the first exit, the last,
 // then evenly spaced exits between that fall on a new day. t: the exit times
@@ -126,23 +124,6 @@ export function costSplit(rows){
   return {spread,charges}
 }
 
-// The trade lane is one row per way a trade closed, in the order of the exit
-// groups, all on one R scale so a +1.5R target stands half again as tall as a
-// 1R stop hangs. Each row spans its own lowest to highest exit (before or
-// after costs) and has its own zero. Offsets run down from the lane's top in
-// R: top, zero and bottom of each row, with gap R between rows; span is the
-// whole lane in R.
-// Where each exit group's button stands beside the lane: world heights or
-// screen pixels, either way up. Rows whose middles sit closer than one button
-// (need) fan away from the lowest row, so the buttons never overlap and the
-// lowest stays clear of the dates under the lane; roomy rows keep their middles.
-export function rowButtons(rows,need){
-  const mids=rows.map(r=>(r.top+r.bottom)/2)
-  if(mids.length<2)return mids
-  const pitch=Math.min(...mids.slice(1).map((m,j)=>Math.abs(mids[j]-m))),low=mids[mids.length-1]
-  return pitch>=need?mids:mids.map(m=>low+(m-low)*need/pitch)
-}
-
 export function laneRows(kinds,gap=.32){
   let at=0
   const rows=kinds.map(g=>{
@@ -200,22 +181,6 @@ export function reach(order){
 export const exitAt=(p,n)=>n<1?0:1+Math.max(0,Math.min(n-1,Math.round(p*(n-1))))
 export const placeOf=(i,n)=>n<2?1:(i-1)/(n-1)
 
-// The trades the lane draws when there are more exits than marks fit: each
-// slot keeps its most telling trade (the largest move either way), so the
-// largest gain and the deepest loss always stand on the lane.
-export function laneSlots(trade,most){
-  const n=trade.length
-  if(n<=most)return Array.from({length:n},(_,i)=>i)
-  const out=[]
-  for(let s=0;s<most;s++){
-    const a=Math.floor(s*n/most),b=Math.max(a+1,Math.floor((s+1)*n/most))
-    let pick=a
-    for(let i=a;i<b;i++)if(Math.abs(trade[i])>Math.abs(trade[pick]))pick=i
-    out.push(pick)
-  }
-  return out
-}
-
 // One run of a profile on one side of zero: [x0,y0,x1,y1] pieces, split
 // where the line crosses zero so a gain and a loss never share a face.
 export function crossings(ys,x){
@@ -228,58 +193,6 @@ export function crossings(ys,x){
     }else out.push([xa,a,xb,b])
   }
   return out
-}
-
-// Where the selected tag sits: side is '' (centred on its stem), 'sp-left'
-// (the card to the left of the exit) or 'sp-right'; lift raises the card
-// above a wide screen's cost card when no side clears it. Near an end of the
-// run it leans inward; it never covers the card or leaves the screen. foot
-// and knob (the card's top-left corner) are screen points in CSS pixels; knob
-// is null where the cost control sits in the bar. roof(a,b)
-// is the highest the foot may sit for a card spanning a to b (below the
-// headline where the card would meet it), or one number for every span.
-// left is where the card may start (right of the value levels). top is
-// where the foot ends up for that side; shift moves a right-leaning card
-// right of the levels.
-// A wide screen's tag is the whole reading (three lines); a phone's is the result and how it closed.
-export const TAG={narrow:{w:112,h:44},small:{w:176,h:44},wide:{w:272,h:86}}
-// The cost card on a wide screen's right column (signals-stage.css .sp-handle).
-export const CARD={w:228,h:108}
-export function leanFor(p,foot,knob,small,width,roof=0,left=4){
-  // Under 360 px the tag drops the closing reason (signals-stage.css), so it is narrower.
-  const {w,h}=!small?TAG.wide:width<360?TAG.narrow:TAG.small
-  const ceiling=typeof roof==='function'?roof:()=>roof
-  const first=p>.62?'sp-left':p<.22?'sp-right':''
-  const order=[first,...['','sp-left','sp-right'].filter(k=>k!==first)]
-  // A card leaning right steps off the value levels by up to 14 px, its stem moving toward its corner.
-  const nudge=k=>k==='sp-right'?Math.max(0,Math.min(14,left-(foot[0]-24))):0
-  const span=k=>k==='sp-left'?[foot[0]-w+24,foot[0]+24]:k==='sp-right'?[foot[0]-24+nudge(k),foot[0]+w-24+nudge(k)]:[foot[0]-w/2,foot[0]+w/2]
-  const low=k=>{const [a,b]=span(k);return ceiling(a,b)}
-  const y=k=>Math.max(foot[1],low(k))
-  // The card runs right of its corner and down to its break-even line.
-  const handle=knob&&!small&&[knob[0]-4,knob[0]+CARD.w+4,knob[1]-4,knob[1]+CARD.h+4]
-  const inside=k=>{const [a,b]=span(k);return a>=left&&b<=width-4}
-  const clear=k=>{const [a,b]=span(k);return !handle||b<=handle[0]||a>=handle[1]||y(k)<=handle[2]||y(k)-h>=handle[3]}
-  const side=order.find(k=>inside(k)&&clear(k))
-  if(side!==undefined)return {side,lift:0,top:low(side),shift:nudge(side)}
-  // Nothing clears the handle: the inward card rises over it, as far as the headline allows.
-  const fallback=order.find(inside)??first
-  const shift=nudge(fallback)
-  // A card that only misses the screen or the levels stays at its point.
-  if(clear(fallback))return {side:fallback,lift:0,top:low(fallback),shift}
-  return {side:fallback,lift:Math.max(0,Math.min(y(fallback)-handle[2]+4,y(fallback)-low(fallback))),top:low(fallback),shift}
-}
-
-// The money line of one exit's readout: that trade's own cost, then where
-// the run stands. The running total is left out at the last exit, where it is
-// the headline; the drawdown chart reads the fall below the high instead.
-// format: a number to its signed text (ui.js multiple).
-export function exitMoney(p,i,n,draw,format){
-  const o=p?.order
-  const paid=Number.isFinite(o?.cost)&&!draw?'Cost '+format(-o.cost):''
-  const run=draw?(p.drawdown?format(p.drawdown)+' below the high':'At a new high'):i<n?'running '+format(p.net):''
-  const money=[paid,run].filter(Boolean).join(' · ')
-  return money&&money[0].toUpperCase()+money.slice(1)
 }
 
 // Plain words for the answer, from the signs of the totals.

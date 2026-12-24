@@ -12,7 +12,8 @@ const url = 'http://127.0.0.1:4173/'
 const results = []
 const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' · ' + detail : '')) }
 
-const heading = `document.querySelector('#topbar')?.innerText ?? ''`
+// The dataset chip (its name, Synthetic or Local files) stands in the view heading.
+const heading = `document.querySelector('#heading')?.innerText ?? ''`
 // Opens the import form, attaches the trades template and submits it.
 const importTrades = (remember, text = template('trades'), name = 'my-trades.csv') => `(async () => {
   document.querySelector('[data-action="import"]').click()
@@ -54,6 +55,21 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     await ready()
     await b.wait(1500)
     check(`${tag}: welcome shows only once`, !(await b.evaluate(`document.getElementById('dialog').open`)))
+    // Strategy Lab compares the sample signals with random entries on request.
+    await b.evaluate(`location.hash='#lab'`)
+    await b.wait(2500)
+    const compared = await b.evaluate(`(async () => {
+      const box = document.querySelector('.lab-extra'); if (!box) return 'no section'
+      box.open = true
+      const go = box.querySelector('[data-action="random-entries"]'); if (!go) return 'no button'
+      const t = performance.now(); go.click()
+      for (let i = 0; i < 150 && !/made/.test(box.querySelector('.random-line')?.textContent ?? ''); i++) await new Promise(r => setTimeout(r, 100))
+      return Math.round(performance.now() - t) + 'ms ' + box.querySelector('.random-line').textContent
+    })()`)
+    check(`${tag}: Lab compares signals with random entries`, /Random entries in the same market made/.test(compared), compared.slice(0, 220))
+    await b.evaluate(`document.querySelector('.random-line')?.scrollIntoView({block:'center'})`)
+    await b.wait(400)
+    writeFileSync(`${out}/e2e-${tag}-random.png`, await b.shot())
     // The daily P&L calendar sits under the Checkup on the synthetic account.
     await b.evaluate(`location.hash='#journal'`)
     await b.wait(2500)
@@ -85,12 +101,18 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     await ready()
     await b.wait(1200)
     check(`${tag}: unticked import is not kept`, /Synthetic/.test(await b.evaluate(heading)))
+    // The Lab map leaves with a switch to 3D and comes back whole.
+    await b.evaluate(`location.hash='#lab'`)
+    await b.wait(900)
+    const switched = await b.evaluate(`(async()=>{const wait=()=>new Promise(r=>setTimeout(r,400));document.querySelector('[data-volume]').click();await wait();const space=Boolean(document.querySelector('#lab-probe'));document.querySelector('[data-flat]').click();await wait();return space+' '+document.querySelector('.lab-block')?.textContent})()`)
+    check(`${tag}: Lab switches to 3D and back`, /^true 1\.2( bps)?$/.test(switched), switched)
     // An MT4 Detailed Statement opens the Checkup with its two closed trades.
     const mt4Toast = await b.evaluate(importTrades(false, mt4, 'Statement.htm'))
     const count = await b.evaluate(`document.querySelector('.metrics')?.innerText ?? ''`)
     check(`${tag}: MT4 statement imports`, /loaded/.test(mt4Toast) && /2 positions|of 2/.test(count), mt4Toast + ' · ' + count.replace(/\s+/g,' ').slice(0,120))
     writeFileSync(`${out}/e2e-${tag}-mt4.png`, await b.shot())
-    // The share image names the entry window that lost most, in Results mode.
+    // The share image names the entry window that lost most, in Results mode, on this machine's clock:
+    // the losing trade opened at 14:02 UTC, 12–16 where the clock is UTC.
     if (tag === 'desk') {
       const card = await b.evaluate(`(async () => {
         document.querySelector('[data-action="export"]')?.click()
@@ -101,7 +123,8 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
         return c ? c.getAttribute('aria-label') + '|' + c.toDataURL('image/png') : ''
       })()`)
       const [label, png = ''] = card.split('|')
-      check(`${tag}: share image names the costliest entry hours`, /Entries 12–16/.test(label), label.slice(0, 160))
+      const window = await b.evaluate(`(()=>{const from=Math.floor(new Date(Date.UTC(2026,0,6,14,2)).getHours()/4)*4,two=n=>String(n).padStart(2,'0');return two(from)+'–'+two(from+4)})()`)
+      check(`${tag}: share image names the costliest entry hours`, label.includes('Entries ' + window), window + ' · ' + label.slice(0, 160))
       if (png) writeFileSync(`${out}/e2e-${tag}-card.png`, Buffer.from(png.split(',')[1], 'base64'))
       await b.evaluate(`document.getElementById('dialog').close()`)
     }

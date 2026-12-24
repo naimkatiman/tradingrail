@@ -1,0 +1,92 @@
+/* Replay: the revealed candles and the hidden part after them, with the practice order beside. */
+.rp-stage { display:grid; grid-template-columns:minmax(0,1fr) 356px }
+.rp-main { min-width:0; display:flex; flex-direction:column }
+.rp-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px 20px; padding:14px var(--pad) 8px }
+.rp-figure { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 14px; font-size:18px; font-weight:500 }
+.rp-figure strong { font:600 72px/1 var(--figures); font-variant-numeric:tabular-nums lining-nums; letter-spacing:-.012em }
+.rp-side-tag { color:var(--ink-2) }
+.rp-line { font-size:16px; line-height:1.4; color:var(--ink-2) }
+.rp-line b { color:var(--ink) }
+.rp-corner { display:grid; justify-items:end; gap:6px }
+.rp-when { font-size:15px; color:var(--ink-2); white-space:nowrap }
+.rp-history { display:inline-flex; align-items:center; gap:8px; min-height:var(--hit); padding:0 12px; border:1px solid var(--line-2); font-size:15px }
+.rp-history i { font-style:normal }
+.rp-history:hover { background:var(--hover) }
+.rp-board { position:relative; flex:1; min-height:clamp(330px,calc(100vh - 424px),640px); overflow:hidden }
+.rp-scene { position:absolute; inset:0; cursor:ew-resize; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none }
+.rp-scene:focus-visible { outline-offset:-3px }
+.rp-scene svg { display:block; position:absolute; inset:0 }
+.rp-labels { position:absolute; inset:0; pointer-events:none }
+.rp-pin { position:absolute; left:0; top:0; visibility:hidden; white-space:nowrap; font-size:14px; line-height:1.3 }
+.rp-tick { color:var(--ink-3) } .rp-time { color:var(--navy-ink); background:var(--navy) }
+.rp-body.up,.rp-wick.up { fill:var(--gain-strong) } .rp-body.down,.rp-wick.down { fill:var(--loss) }
+.rp-body.on,.rp-wick.on { stroke:var(--ink); stroke-width:1.5 }
+.rp-column { stroke:var(--ink-3); stroke-width:1; stroke-dasharray:3 3; fill:none }
+.rp-veil { fill:#e6eaf1 }
+.rp-edge { stroke:var(--navy); stroke-width:2; fill:none }
+.rp-now { stroke:var(--ink); stroke-width:1; stroke-dasharray:2 3; fill:none }
+.rp-zone.gain { fill:var(--gain-strong); fill-opacity:.17 } .rp-zone.loss { fill:var(--loss-strong); fill-opacity:.17 } .rp-zone.draft { fill-opacity:.13 }
+.rp-rail { stroke-width:2; fill:none } .rp-rail.target { stroke:var(--gain) } .rp-rail.stop { stroke:var(--loss) }
+.rp-rail.thin { stroke-width:1.25 } .rp-rail.draft { stroke-dasharray:6 4 } .rp-rail.on { stroke-width:3 }
+.rp-cord { stroke:var(--brand); stroke-width:1.5; fill:none }
+.rp-path { stroke:var(--gain); stroke-width:1.5; stroke-dasharray:5 3; fill:none } .rp-path.loss { stroke:var(--loss) }
+.rp-stud { fill:var(--brand) } .rp-stud.gain { fill:var(--gain) } .rp-stud.loss { fill:var(--loss) }
+.rp-tag,.rp-exit b { padding:3px 9px; background:var(--ink); color:#fff; font-size:15px }
+.rp-tag b { margin-left:8px; color:#fff } .rp-tag:empty { padding:0 } .rp-exit b { display:block }
+.rp-hint { color:var(--ink-2) } .rp-hint .rp-press { display:none }
+@media(hover:none) { .rp-hint .rp-point { display:none } .rp-hint .rp-press { display:inline } }
+.rp-hidden { font-size:15px; color:var(--ink-2) } .rp-hidden b { font-weight:500 }
+/* A level's name, price and distance in R, standing at its own price. */
+.rp-level { display:flex; align-items:baseline; gap:7px; padding:3px 8px; background:var(--surface); border:1px solid var(--ink-3); line-height:20px }
+.rp-level[hidden] { display:none }
+.rp-level em { font-style:normal; font-weight:500 } .rp-level small { font-size:14px }
+.rp-level>i { position:absolute; left:-4px; top:calc(50% + var(--lead-top,0px)); height:var(--lead-h,0); border-left:1px solid var(--ink-3); }
+span.rp-now { background:var(--ink); border-color:var(--ink); color:#fff } span.rp-now small { color:#fff }
+:is(.rp-was-target,.rp-try-target) { border-color:var(--gain) } :is(.rp-was-stop,.rp-try-stop) { border-color:var(--loss) }
+.rp-handle { cursor:ns-resize; touch-action:none; background:var(--gain); border-color:var(--gain); color:#fff; padding-left:22px }
+.rp-handle.rp-stop { background:var(--loss); border-color:var(--loss) }
+.rp-handle em[data-tone] { color:#fff }
+.rp-handle:before { content:""; position:absolute; left:8px; top:8px; bottom:8px; width:6px; border-block:2px solid #ffffffb0; box-sizing:border-box }
+.rp-handle:after { content:""; position:absolute; inset:-9px -3px }
+.rp-handle[aria-disabled=true] { cursor:default; padding-left:8px } .rp-handle[aria-disabled=true]:before { content:none }
+.rp-stage[data-trial]:not([data-hover],[data-scrub]) .rp-handle { opacity:.6 }
+.rp-level[data-off=up] b:after { content:" ↑" } .rp-level[data-off=down] b:after { content:" ↓" }
+
+.rp-bar { display:flex; align-items:center; gap:10px 14px; flex-wrap:wrap; padding:10px var(--pad) }
+.rp-orders,.rp-transport { display:flex; gap:8px }
+.rp-orders .btn { min-width:104px; min-height:44px; font-size:16px } .rp-orders .rp-go { min-width:200px }
+.btn.rp-buy { background:var(--gain); border-color:var(--gain); color:#fff } .btn.rp-buy:hover { background:#0e5a3d }
+.btn.rp-sell { background:var(--loss); border-color:var(--loss); color:#fff } .btn.rp-sell:hover { background:#8f2620 }
+.rp-transport :is(button,select) { height:44px }
+.rp-transport button { display:inline-flex; align-items:center; gap:8px; padding:0 16px; border:1px solid var(--line-2); font-size:16px }
+.rp-transport button:enabled:hover { background:var(--hover) }
+.rp-transport #desk-step { border-color:var(--ink-3) } .rp-transport button[aria-pressed=true] { background:var(--brand-dark); color:#fff }
+.rp-progress { flex:1; min-width:150px; font-size:15px; color:var(--ink-2); display:grid; gap:4px } .rp-progress b { color:var(--ink) }
+.rp-progress i { height:4px; background:var(--line-2) } .rp-progress em { display:block; height:100%; background:var(--brand) }
+.rp-say { min-height:32px; padding:0 var(--pad) 8px; font-size:15px; color:var(--ink-2) }
+
+.rp-side { border-left:1px solid var(--line); min-width:0; padding:14px 20px 4px; display:grid; align-content:start; gap:12px }
+.rp-ticket { display:flex; align-items:baseline; justify-content:space-between; gap:10px }
+.rp-plan { display:grid; gap:6px } .rp-plan[hidden] { display:none }
+.rp-costs { border-top:1px solid var(--line); padding-top:10px }
+.rp-side dl div { padding:5px 0; border:0; font-size:15px } .rp-side dd { font-weight:600 } .rp-costs dd { font-weight:500 }
+.rp-window { display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--line); padding-top:12px; font-size:15px }
+.rp-note { font-size:15px; color:var(--ink-2) }
+.rp-side .model-more { margin:0 -20px }
+.practice-history { grid-column:1/-1; border-top:1px solid var(--line); min-width:0; scroll-margin-top:20px } .practice-history:focus { outline:none }
+
+@media(max-width:1100px) { .rp-stage { grid-template-columns:minmax(0,1fr) 320px } }
+@media(max-width:859px) {
+  .rp-stage { grid-template-columns:minmax(0,1fr) }
+  .rp-side { border-left:0; border-top:1px solid var(--line); padding-inline:var(--pad) } .rp-side .model-more { margin-inline:calc(-1*var(--pad)) }
+  .rp-board { min-height:340px }
+}
+@media(max-width:699px) {
+  .rp-head { flex-wrap:wrap; padding-block:8px 4px } .rp-corner { width:100%; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between } .rp-figure { font-size:16px } .rp-figure strong { font-size:58px } .rp-line { font-size:15px } .rp-when { font-size:14px }
+  .rp-board { min-height:clamp(270px,calc(100svh - 486px),420px) } .rp-pin { font-size:13px }
+  .rp-level { display:grid; grid-template-columns:auto auto; justify-content:space-between; gap:0 6px; padding:2px 6px; line-height:17px } .rp-level[hidden] { display:none }
+  .rp-level b { grid-column:1/-1; grid-row:2 } .rp-level small { grid-column:1/-1; font-size:13px } span.rp-now b { grid-row:auto }
+  .rp-handle { padding-left:16px } .rp-handle:before { left:5px } .rp-handle[aria-disabled=true] { padding-left:6px }
+  .rp-bar { gap:8px } .rp-orders,.rp-transport { width:100% } .rp-orders .btn { flex:1 } .rp-transport button { flex:1; justify-content:center } .rp-progress { min-width:100% }
+}
+@media(max-height:500px) { .rp-board { min-height:240px } }

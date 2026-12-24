@@ -1,6 +1,7 @@
 // Static how-to guides for the hosted site. Plain HTML with one hashed style
 // block: no script, no external request, nothing read from the visitor.
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 
 const site = 'https://tradingrail.com'
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -81,16 +82,18 @@ export const guides = [
   }
 ]
 
-const css = `*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#14233c;font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
-header{background:linear-gradient(115deg,#13274b,#0c172c)}nav,main,footer{width:min(760px,92%);margin:auto}nav{display:flex;justify-content:space-between;align-items:center;min-height:64px}
-nav a{color:#dce8ff;font-weight:600;text-decoration:none}nav a:first-child{color:#fff;font-size:20px}a{color:#2d4fae;text-underline-offset:3px}
-h1{font-size:clamp(28px,5vw,40px);line-height:1.15;letter-spacing:-.02em;margin:40px 0 14px}h2{font-size:21px;margin:34px 0 8px}.lead{font-size:18px;color:#33476a}
-ol,ul{padding-left:22px}li{margin:6px 0}code{background:#e6ebf5;padding:1px 5px;border-radius:5px;font-size:14px}
-.cta{display:inline-block;margin:30px 0 10px;padding:12px 22px;border-radius:999px;background:#1f4fd8;color:#fff;font-weight:650;text-decoration:none}
-.cards{list-style:none;padding:0}.cards li{background:#fff;border:1px solid #dfe5f0;border-radius:14px;padding:16px 18px;margin:12px 0}.cards a{font-weight:650;font-size:18px}
-footer{color:#5b6b85;font-size:14px;margin-top:48px;padding:20px 0 40px;border-top:1px solid #dfe5f0}`
+const face = (file, weight) => `@font-face{font-family:Barlow;font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${readFileSync(new URL('../app/'+file+'.woff2', import.meta.url)).toString('base64')}) format("woff2")}`
+const css = `${face('barlow-regular', 400)}${face('barlow-semibold', 600)}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#0f1a2e;font:17px/1.6 Barlow,"Segoe UI",system-ui,sans-serif;font-synthesis:none}
+header{background:#0d192e}nav,main,footer{width:min(760px,100%);margin:auto;padding-inline:20px}nav{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+nav a{color:#fff;text-decoration:none;line-height:44px}nav a:first-child{font-size:22px;font-weight:600}nav a:hover{text-decoration:underline}a{color:#2157e6;text-underline-offset:2px}
+b{font-weight:600}h1{font-size:clamp(28px,5vw,38px);font-weight:600;line-height:1.18;margin:36px 0 14px}h2{font-size:22px;font-weight:600;line-height:1.3;margin:32px 0 8px;padding-top:20px;border-top:1px solid #dfe3ea}.lead{font-size:19px;color:#3c4860}
+ol,ul{padding-left:22px}li{margin:6px 0}code{background:#edf0f5;padding:1px 5px;border-radius:3px;font-size:15px;overflow-wrap:anywhere}:focus-visible{outline:2px solid #2157e6;outline-offset:2px}nav :focus-visible{outline-color:#fff}
+.cta{display:inline-block;margin:28px 0 10px;padding:9px 20px;border-radius:3px;background:#2157e6;color:#fff;font-weight:600;text-decoration:none}.cta:hover{background:#163f9f}
+.cards{list-style:none;padding:0;border-top:1px solid #dfe3ea}.cards li{border-bottom:1px solid #dfe3ea;padding:16px 0;margin:0}.cards a{font-weight:600;font-size:19px}.cards p{margin:4px 0 0;color:#3c4860}
+footer{color:#3c4860;font-size:15px;margin-top:44px;padding-block:20px 40px;border-top:1px solid #dfe3ea}`
 
-const policy = `default-src 'none'; style-src 'sha256-${createHash('sha256').update(css).digest('base64')}'; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'`
+const policy = `default-src 'none'; style-src 'sha256-${createHash('sha256').update(css).digest('base64')}'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; object-src 'none'`
 
 function page({ path, title, description, body }) {
   const url = site + path

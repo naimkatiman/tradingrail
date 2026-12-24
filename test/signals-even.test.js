@@ -72,6 +72,6 @@ test('the notch on the spread track marks the band the words state, and nothing 
   assert.match(html,new RegExp('class="slider sp-dial zoned notched"'))
   assert.match(html,new RegExp('--from:'+a/20*100+'%;--to:'+b/20*100+'%'))
   const {readFileSync}=await import('node:fs')
-  const css=readFileSync(new URL('../app/signals-stage.css',import.meta.url),'utf8')
+  const css=readFileSync(new URL('../app/signals.css',import.meta.url),'utf8')
   assert.doesNotMatch(css,/\(var\(--profit\) \+ var\(--loss\)\) \/ 2/)
 })

@@ -46,30 +46,28 @@ export function timeline(row,market,fit=false) {
   const y=v=>max===min?96:15+(max-v)*162/(max-min)
   const x=i=>18+384*(i+0.5)/bars.length
   const high=row.dir===1?row.target:row.stop, low=row.dir===1?row.stop:row.target
-  const mint='#83eec2',peach='#ff9a86'
-  const levels=[[high,row.dir===1?mint:peach],[row.planned,'#dcefe8'],[low,row.dir===1?peach:mint]]
+  const levels=[[high,row.dir===1?'gain':'loss'],[row.planned,'entry'],[low,row.dir===1?'loss':'gain']]
   const entered=row.entryAt==null?-1:Math.max(0,lowerBound(bars,row.entryAt+1)-1)
   const w=Math.min(22,228/bars.length)
   const through=b=>b.through??b.t+(b.instant?0:market.step)
   const candles=bars.map((b,i)=>{
-    const cx=x(i), color=b.t<row.t?'#83a29f':b.c>=b.o?mint:peach
-    return `<g class="path-candle" data-step="${i}" data-instant="${Boolean(b.instant)}" data-t="${through(b)}" data-price="${price(b.c)}" data-x="${cx}">
-      <path d="M${cx} ${y(b.h)}V${y(b.l)}" stroke="${color}" stroke-width="1.4"/>
-      <rect x="${cx-w/2}" width="${w}" y="${y(Math.max(b.o,b.c))}" height="${Math.max(2,Math.abs(y(b.c)-y(b.o)))}" fill="${color}" rx="1.5"/>
+    const cx=x(i), tone=(b.t<row.t?'before ':'')+(b.c>=b.o?'rise':'fall')
+    return `<g class="path-candle candle ${tone}" data-step="${i}" data-instant="${Boolean(b.instant)}" data-t="${through(b)}" data-price="${price(b.c)}" data-x="${cx}">
+      <path d="M${cx} ${y(b.h)}V${y(b.l)}"/>
+      <rect x="${cx-w/2}" width="${w}" y="${y(Math.max(b.o,b.c))}" height="${Math.max(2,Math.abs(y(b.c)-y(b.o)))}" />
       <rect x="${cx-192/bars.length}" width="${384/bars.length}" height="193" fill="transparent"/></g>`
   }).join('')
-  const levelLines=levels.filter(([v])=>v>=min&&v<=max).map(([v,ink])=>`<path d="M5 ${y(v)}H415" stroke="${ink}" stroke-width="1.25" opacity=".75" stroke-dasharray="6 4"/>`).join('')
+  const levelLines=levels.filter(([v])=>v>=min&&v<=max).map(([v,ink])=>`<path class="level ${ink}" d="M5 ${y(v)}H415"/>`).join('')
   const last=bars.at(-1)
   const mode=Number.isInteger(row.observedCount)
-  const stage=entered===-1?'':`<path d="M${x(entered)} 3V${mode&&row.entry!=null?y(row.entry):186}" stroke="#ffd083" stroke-width="1" stroke-dasharray="4 3"/>
-    <path d="M${x(entered)-6} 3h12l-6 8Z" fill="#ffd083"/>`
+  const stage=entered===-1?'':`<path d="M${x(entered)} 3V${mode&&row.entry!=null?y(row.entry):186}" class="entry-line"/>
+    <path d="M${x(entered)-6} 3h12l-6 8Z" class="entry-mark"/>`
   const exit=Number.isFinite(row.exit)?`<g class="exit-mark" pointer-events="none">
-    ${mode?`<path d="M${x(bars.length-1)} ${y(row.exit)}V192" stroke="white" vector-effect="non-scaling-stroke" stroke-dasharray="4 3"/>`:''}
-    <circle cx="${x(bars.length-1)}" cy="${y(row.exit)}" r="${mode?9:7}" fill="#0b2420" stroke="white" stroke-width="2.5"/>
-    <circle cx="${x(bars.length-1)}" cy="${y(row.exit)}" r="2.3" fill="white"/>
+    ${mode?`<path d="M${x(bars.length-1)} ${y(row.exit)}V192" class="entry-line"/>`:''}
+    <path d="M${x(bars.length-1)} ${y(row.exit)}h.01" class="exit-ring"/><path d="M${x(bars.length-1)} ${y(row.exit)}h.01" class="exit-ring inner"/><path d="M${x(bars.length-1)} ${y(row.exit)}h.01" class="exit-dot"/>
     </g>`:''
-  const cursor=`<rect id="trace-cursor" x="${x(bars.length-1)-w}" width="${2*w}" y="0" height="192" fill="white" opacity="0.09" rx="4" data-radius="${w}"/>`
-  const mark=mode&&entered>=0&&Number.isFinite(row.entry)?`<circle cx="${x(entered)}" cy="${y(row.entry)}" r="7" stroke="#132e25" stroke-width="2" fill="#ffd083" pointer-events="none"/>`:''
+  const cursor=`<rect id="trace-cursor" x="${x(bars.length-1)-w}" width="${2*w}" y="0" height="192" data-radius="${w}"/>`
+  const mark=mode&&entered>=0&&Number.isFinite(row.entry)?`<path d="M${x(entered)} ${y(row.entry)}h.01" class="entry-dot" pointer-events="none"/>`:''
   const timeAt=t=>exact(t).slice(11,t%1000?23:t%60000?19:16)
   const from=mark?`<span class="trade-in" style="--anchor:${100*x(entered)/420}%">Entry ${timeAt(row.entryAt)} · ${price(row.entry)}</span>`:''
   const to=mode&&exit?`<span class="trade-out" style="--anchor:${100*x(bars.length-1)/420}%">Exit ${timeAt(row.at)} · ${price(row.exit)}</span>`:''

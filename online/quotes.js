@@ -2,11 +2,6 @@ const $ = id => document.getElementById(id)
 const symbols = ['XAUUSD', 'EURUSD', 'BTCUSD']
 const digits = [3, 5, 2]
 const symbolLabel = i => symbols[i].slice(0, 3) + '/USD'
-const icons = [
-  '<circle cx="15" cy="15" r="15" fill="#ffedbe"/><path fill="#995e04" d="m9 11 4-3h10l3 9-5 4H5zm2 1-3 7h11l-2-7zm2-2h5l2-1h-6z"/>',
-  '<circle cx="15" cy="15" r="15" fill="#dbe6ff"/><path fill="none" stroke="#3050bd" stroke-width="2" d="M21 9a7 8 0 1 0 0 12M7 13h12M7 17h11"/>',
-  '<circle cx="15" cy="15" r="15" fill="#ffe2c8"/><path stroke="#a24b0a" stroke-width="2" fill="none" d="M12 9v12M9 9h8a3 3 0 0 1 0 6h-5 6a3 3 0 0 1 0 6H9M14 6v3m3-3v3m-3 12v3m3-3v3"/>'
-]
 const maxAge = 10000
 const quotes = new Map()
 function marketIndex(){
@@ -23,8 +18,7 @@ const rows = symbols.map((symbol, i) => {
   row.className = 'row'
   row.dataset.symbol = symbol
   row.setAttribute('aria-controls', 'focus bars')
-  row.innerHTML = '<span class="stamp"><span class="instrument"><svg viewBox="0 0 30 30" aria-hidden="true">' +
-    icons[i] + '</svg>' + symbolLabel(i) + '</span><span class="method"></span><time></time></span>' +
+  row.innerHTML = '<span class="stamp"><span class="instrument">' + symbolLabel(i) + '</span><span class="method"></span><time></time></span>' +
     '<span class="values">' + ['Bid', 'Ask', 'Spread'].map(key =>
       '<span><small>' + key + '</small><b class="' + key.toLowerCase() + '"></b></span>').join('') + '</span>'
   row.onclick = () => {
@@ -130,6 +124,7 @@ function draw(quote) {
   $('latest').textContent = format(quote?.spread)
   $('median').textContent = format(sorted[Math.floor((sorted.length - 1) / 2)])
   $('peak').textContent = format(peak)
+  $('top').textContent = peak === undefined ? '' : format(peak)
   $('origin').textContent = quote ? quote.method + ' · ' + quote.source + ' via BiQuote' : ''
   $('message').parentElement.hidden = !!quote
   $('message').textContent = active ? 'Waiting for a fresh quote' : 'Resume to measure spreads'

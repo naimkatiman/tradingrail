@@ -42,6 +42,17 @@ test('shareable text summary preserves privacy guarantees and cites tradingrail.
   assert.doesNotMatch(text,/XAUUSD|BTC|2026-/)
 })
 
+test('the saved image signs every gain and loss as the page does, and a rounded zero has no sign',()=>{
+  const data=example(),of=(view,r)=>{const info=cardInfo(view,false,r,false);return {...info,details:new Map(info.details)}}
+  const risk=of('risk',analyze('risk',data))
+  assert.equal(risk.value,'+5.6%')
+  assert.equal(risk.details.get('Equity drawdown'),'-19.6%')
+  assert.equal(risk.details.get('Max open loss'),'-1,851.12')
+  assert.equal(of('journal',analyze('journal',data)).value,'+609.44')
+  const hair=of('risk',{series:[{dd:0},{dd:.00004}],under:0,equityReturn:-.00004,maxDD:.00004,balanceDD:.00003,worstFloat:.001})
+  assert.deepEqual([hair.value,hair.negative,...hair.details.values()],['0.0%',false,'0.0%','0.0%','0.00'])
+})
+
 test('the Checkup image names the entry window that lost most on the trader clock', async () => {
   const { readFileSync } = await import('node:fs')
   const { loadFiles, analyze } = await import('../lib/workspace.js')

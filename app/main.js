@@ -11,11 +11,10 @@ import { connectPattern } from './position-review.js'
 import { connectWeek, offsets } from './week.js'
 import { connectPaths, pathSlot } from './paths.js'
 import { splitPanel,splitContent,connectDivider } from './periods.js'
-import { mountLandscape, landscapeSlot, releaseLandscape } from './landscape.js'
+import { mountLandscape, landscapeSlot } from './landscape.js'
 import { bindSignalMap } from './outcome-map.js'
-import { connectDial } from './dial.js'
-import { releaseRelief } from './relief.js'
 import { signalStage } from './signals-stage.js'
+import { chartMode } from './signals-view.js'
 import { defaults, verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
@@ -23,9 +22,9 @@ import { decode, FILE_LIMIT } from '../lib/files.js'
 import { exampleWithCharges as example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
-import { escape, icon, small, button, names, badge, date } from './ui.js'
+import { escape, icon, small, button, mirror, names, badge, date } from './ui.js'
 import { chartData, plot } from './charts.js'
-import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
+import { ledger, research, resultPanel, strategyControls, compareRandom, randomLine } from './proof-view.js'
 import { risk, trader } from './portfolio-view.js'
 import { replay } from './desk.js'
 import { startDesk } from './replay-model.js'
@@ -33,6 +32,8 @@ import { openDialog, fields, requirements, syncImport } from './dialogs.js'
 import { checkFiles, verificationResult } from './record-view.js'
 import { cardInfo } from './card-data.js'
 import { shareSummary } from './scorecard.js'
+import { paperSize } from './paper.js'
+import { watchMinus } from './minus.js'
 import { remember, recall, forget, welcomed, markWelcomed } from './memory.js'
 import { snapshot, restore, viewFor } from '../lib/saved.js'
 
@@ -43,13 +44,14 @@ function inputById(id) {
   if (!(input instanceof HTMLInputElement)) throw Error('Missing input '+id)
   return input
 }
-const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
 const hashView = () => location.hash==='#market' ? 'market' : views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
-  data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
+  data:example(), view:hashView(), controls:null, chart:null, space:{}, depth:{}, views:{surface:{},paths:{},market:{},week:{},risk:{}}, page:0, filter:'all', query:'', flagged:false,
   snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'periods', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, practiceSample:null, practicePlan:null, playing:false, speed:1,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, practiceSide:1, advanced:false
 }
+paperSize()
+watchMinus()
 let closeMarket, closeReview, desk, current, timer, notice, generation=0
 // Entry windows open on the visitor's own clock, when the week picker offers it.
 const localOffset=()=>{const o=-new Date().getTimezoneOffset();return offsets.includes(o)?o:0}
@@ -83,81 +85,94 @@ function intervalText(market) {
   if (!market.step) return 'Bid/ask ticks'
   return (market.step%60000?market.step/1000+'s':market.step/60000+'m')+' candles'
 }
-// The shell owns the top bar: menu (below 960px), view title, dataset chip, Lite, Export and one primary action.
-// Views receive #heading for their caption line and place nothing inside the top bar.
+// The shell owns the masthead (product name, Lite, Export and one primary
+// action) and the heading of every view: its name, its dataset and its period.
+const questions={signals:'What is left of these signals after trading costs?',lab:'How much cost and delay can this strategy absorb?',market:'What did holding this position do before?',
+  journal:'Where do these trades lose money?',risk:'How far did equity fall below balance?',replay:'Practice entries on hidden prices'}
 function header() {
   const { data:d, view }=ctx
   const m=d.market
   const source=d.broker?d.broker.currency:view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
   if(!el('rail').querySelector('nav')) {
-    el('rail').querySelector('.brand').insertAdjacentHTML('beforeend',small('menu','Close menu','close'))
-    el('rail').insertAdjacentHTML('beforeend',`<nav aria-label="Tools">${navigation()}</nav>
+    el('rail').innerHTML=`<div class="rail-top"><b>Tools</b>${small('menu','Close menu','close')}</div>
+    <nav aria-label="Tools">${navigation()}</nav>
     <div class="rail-view" role="group" aria-label="This view"></div>
-    ${railMore()}`)
+    ${railMore()}`
     connectMore(el('rail'))
   }
   updateTools(ctx)
   el('rail').querySelector('button[data-action="clear"]').toggleAttribute('hidden',d.demo)
   document.body.dataset.view=view
   document.body.classList.toggle('lite',ctx.lite)
-  const lite=`<button type="button" id="lite" class="lite-switch" data-action="lite" aria-pressed="${ctx.lite}"
-    title="Flat charts without WebGL" aria-label="Lite view, flat charts"><i aria-hidden="true"></i><span>Lite</span></button>`
-  const menuButton=`<button type="button" class="small menu-button" data-action="menu" aria-label="Open navigation" title="Open navigation" aria-controls="rail" aria-expanded="${!el('backdrop').hidden}">${icon('menu')}</button>`
   const exporting=view!=='market'
   const invite=view==='market'?'Use my data':view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import'
-  // Below 960px the button shows only "Import", so its accessible name starts with that word at every width.
+  // On a phone the button shows only "Import", so its accessible name starts with that word at every width.
   const named=invite.startsWith('Import')?invite:'Import: '+invite
   el('rail').querySelector('.rail-view').innerHTML=`<h2>This view</h2>
-    <button type="button" id="menu-lite" class="rail-link lite-switch" data-action="lite" aria-pressed="${ctx.lite}" aria-label="Lite view, flat charts">${icon('chart',20)}<span class="tool-title">Lite view</span><i aria-hidden="true"></i></button>
+    <button type="button" id="menu-lite" class="rail-link lite-switch" data-action="lite" aria-pressed="${ctx.lite}" aria-label="Lite view, flat charts only">${icon('chart',20)}<span class="tool-title">Lite view</span><i class="switch" aria-hidden="true"></i></button>
     ${exporting?`<button type="button" class="rail-link" data-action="export" ${current?'':'disabled'}>${icon('export',20)}<span class="tool-title">Export report</span></button>`:''}`
-  const key=JSON.stringify([view,source,Boolean(d.broker),d.demo,Boolean(current),ctx.lite])
+  const key=JSON.stringify([view,Boolean(current),ctx.lite])
   if (key!==el('topbar').dataset.key) {
-    const kind=d.broker?'StocksTrader demo':d.demo?'Synthetic':'Local files'
-    const chip=view==='market'?connections():`<button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}, ${kind}" title="Choose a dataset">
-      <span class="asset-symbol">${icon(source.startsWith('BTC')?'btc':source.includes('XAU')?'gold':'stack',18)}</span>
-      <span class="asset-name"><b>${escape(source)}</b>${badge(kind,d.demo||d.broker?'sample':'positive')}</span>${icon('down',15)}
-    </button>`
-    const tools=`<div class="bar-tools">${lite}${exporting?`<button type="button" class="btn quiet" data-action="export" aria-label="Export report" title="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>`:''}</div>`
-    el('topbar').innerHTML=`${menuButton}<h1 class="view-title">${titles[view]??names[view]}</h1>${chip}<span class="spacer"></span>${tools}
+    el('topbar').innerHTML=`<button type="button" id="lite" class="lite-switch" data-action="lite" aria-pressed="${ctx.lite}"
+        title="Flat charts only" aria-label="Lite view, flat charts only"><span>Lite</span><i class="switch" aria-hidden="true"></i></button>
+      ${exporting?`<button type="button" class="btn quiet" data-action="export" aria-label="Export report" title="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>`:''}
       <button type="button" class="btn primary" data-action="import" aria-label="${named}" title="${invite}">${icon('import')}<span>${invite}</span><b class="bar-short" aria-hidden="true">Import</b></button>`
     el('topbar').dataset.key=key
   }
-  document.title=names[view]+' · TradingRail'
+  document.title='TradingRail · '+names[view]
+  const kind=d.broker?'StocksTrader demo':d.demo?'Synthetic':'Local files'
+  const chip=view==='market'?connections():`<button class="asset" type="button" data-action="source" aria-label="Select dataset. Current ${escape(source)}, ${kind}" title="Choose a dataset">
+    <b>${escape(source)}</b>${badge(kind,d.demo||d.broker?'sample':'positive')}${icon('down',15)}</button>`
+  const name=`<div class="tool-name"><h1>${names[view]}</h1><p>${questions[view]}</p></div>`
   if(view==='market'){
-    el('heading').innerHTML=''
+    el('heading').innerHTML=name+'<div class="dataset">'+chip+'</div>'
+    el('sheet-line').textContent=''
     return
   }
   const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars
   const count={ journal:d.trades.length+(d.broker?' settled deals':' positions'),risk:d.equity.length+' snapshots',replay:'Practice session',
     signals:d.signals.length+' signals', lab:(current?.rows?.length??0)+' candidates' }[view]
-  const sub=[names[view]===titles[view]?'':names[view],count,!['journal','risk'].includes(view)&&m?intervalText(m):'','UTC'].filter(Boolean)
   const last=view==='replay'&&ctx.practice?ctx.practice.cursor-1:rows?.length-1
   const start=rows?.length?date(rows[0].t):'',end=rows?.length?date(rows[last].t):''
-  const period=start?`<span class="period">${icon('calendar',16)} ${start}${end===start?'':' – '+end}</span>`:''
-  const privacy=view==='signals'?'<span class="on-device">'+icon('lock',13)+'Local only</span>':''
-  el('heading').innerHTML=`<div><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}</div>`
+  const period=start?(start.slice(-4)===end.slice(-4)&&start!==end?start.slice(0,-5):start)+(end===start?'':' – '+end):''
+  const sub=[count,!['journal','risk'].includes(view)&&m?intervalText(m):'',period,'UTC'].filter(Boolean)
+  el('heading').innerHTML=name+`<div class="dataset">${chip}<div class="sub">${sub.map(x=>'<span'+(x===period?' class="period"':'')+'>'+x+'</span>').join('')}</div></div>`
+  // A phone heading keeps the period; the dataset's whole line stands at the foot of the page.
+  el('sheet-line').textContent=sub.join(' · ')
 }
 
 const exitSelection={id:null}
 function refreshChart(r=current) {
   const node=document.querySelector('.plot')
-  releaseRelief()
   if (!node || !r) return
   const openRow = id => {
     const i=r.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,r,i)
   }
-  if(ctx.view==='signals')return signalStage(node,chartData(ctx,r),openRow,ctx.lite,exitSelection)
-  plot(node,chartData(shown(),r),['lab','signals'].includes(ctx.view)?openRow:null,!shown().lite&&ctx.chart==='3d',exitSelection)
+  if(!node.closest('.sp-stage'))return void plot(node,chartData(ctx,r))
+  const drive=(axis,cost,done)=>{
+    const input=inputById('ctrl-'+axis)
+    if(input.value!==String(cost)){
+      input.value=String(cost)
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+    }
+    if(!done||Number(input.value)===ctx.controls.costs[axis])return
+    // Committing a cost redraws the view; the keyboard stays on the picture.
+    const held=document.activeElement?.closest('.sp-picture')
+    input.dispatchEvent(new Event('change',{bubbles:true}))
+    if(held)document.querySelector('.sp-picture')?.focus({preventScroll:true})
+  }
+  signalStage(node,chartData(shown(),r),openRow,{mode:chartMode(shown(),r.summary),market:ctx.data.market,inputs:r.inputs,summary:r.summary,costs:r===current?ctx.controls.costs:r.costs,state:ctx.space,
+    move:(cost,done)=>drive(ctx.data.market.step?'spread':'slip',cost,done),use:(axis,cost)=>drive(axis,cost,true)},exitSelection)
 }
-// The lab owns the one 3D stage of its screen, so its result panel and dial use their flat forms.
+// The lab has its own 3D view of cost and delay, so its result panel stays flat.
 const shown=()=>ctx.view==='lab'?{...ctx,lite:true}:ctx
 function labPanel(r) {
   const modes=[['periods','Holdout','history'],['paths','Stress','bars']]
   const tabs=modes.map(([key,label,ico])=>`<button id="mode-${key}" type="button" data-action="study" data-key="${key}" aria-pressed="${ctx.labPane===key}">${icon(ico,16)}${label}</button>`).join('')
   const experiment=ctx.labPane==='periods'?splitPanel(r.rows,ctx.controls.fraction):pathSlot(r)
-  return landscapeSlot()+`<div class="lab-below lite"><div class="lab-modes" role="group" aria-label="Research checks">${tabs}</div>`+experiment+resultPanel(shown(),r)+
-    `<details class="lab-extra"><summary>${icon('table',17)}Sensitivity and regimes${icon('down',15)}</summary>${research(r)}</details>`+ledger(ctx,r)+'</div>'
+  return landscapeSlot()+strategyControls(ctx)+`<div class="lab-below"><div class="lab-tabs"><div class="lab-modes" role="group" aria-label="Research checks">${tabs}</div></div>`+experiment+resultPanel(shown(),r)+
+    `<details class="lab-extra"><summary>${icon('table',17)}Sensitivity, regimes and random entries${icon('down',15)}</summary>${research(r)}</details>`+ledger(ctx,r)+'</div>'
 }
 
 function render(focus='') {
@@ -171,8 +186,6 @@ function render(focus='') {
   desk?.destroy()
   desk=null
   if(ctx.view==='market'){
-    releaseRelief()
-    releaseLandscape()
     clearVault()
     header()
     closeMarket=mountMarket(el('content'),ctx.lite,download)
@@ -203,7 +216,6 @@ function render(focus='') {
   el('content').innerHTML=html
   if(ctx.view==='journal')el('heading').insertAdjacentHTML('beforeend',connections(true))
   refreshChart()
-  connectDial(shown().lite)
   connectDivider()
   connectPaths(ctx,current)
   connectWeek(ctx,current,render)
@@ -248,7 +260,7 @@ function clearFilters() {
   ctx.subset=null
   ctx.scenarioIndex=null
   ctx.comparison=null
-  Object.assign(ctx,{filter:'all',query:'',flagged:false,page:0,chart:'3d'})
+  Object.assign(ctx,{filter:'all',query:'',flagged:false,page:0,chart:null,space:{}})
 }
 function replace(data) {
   generation++
@@ -302,7 +314,7 @@ function menu(show) {
   for(const b of document.querySelectorAll('.menu-button'))b.setAttribute('aria-expanded',String(show))
   if(show) el('rail').querySelector('button').focus()
   // From 960px the menu button is gone and the drawer is the rail again: focus its current view instead.
-  else settle([el('topbar').querySelector('.menu-button'),el('rail').querySelector('nav a[aria-current]')],describe(document.activeElement))
+  else settle([document.querySelector('.menu-button'),el('rail').querySelector('nav a[aria-current]')],describe(document.activeElement))
 }
 async function textFile(file) {
   if (file.size>FILE_LIMIT) throw Error('Limit each file to 24 MiB.')
@@ -447,21 +459,77 @@ function play() {
   },1000/ctx.speed)
 }
 
-function nudge(direction) {
-  const input=inputById('ctrl-spread')
+// Step buttons commit one step at a time through the same events as a drag.
+function nudge(id,direction,trigger) {
+  const input=inputById(id)
   const before=input.value
   if(direction>0) input.stepUp()
   else input.stepDown()
   if(input.value===before)return
+  mirror(input,true)
   input.dispatchEvent(new Event('input',{bubbles:true}))
   input.dispatchEvent(new Event('change',{bubbles:true}))
-  const trigger=document.querySelector('[data-action="'+(direction>0?'increase':'decrease')+'"]')
-  if(trigger instanceof HTMLElement)trigger.focus({preventScroll:true})
+  el(trigger)?.focus({preventScroll:true})
+}
+
+let pressed=false
+document.addEventListener('pointerdown',()=>pressed=true,true)
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>pressed=false,true)
+// Tab applies the number first, so focus moves on from the redrawn field.
+document.addEventListener('keydown',event=>{
+  const field=event.target
+  if(event.key==='Tab'&&field instanceof HTMLInputElement&&field.dataset.range&&field.value!==field.defaultValue)typeNumber(field,true)
+},true)
+
+// A typed number drives its range input. The range enforces limits and step.
+function typeNumber(field,commit) {
+  const range=inputById(field.dataset.range)
+  const value=Number(field.value)
+  if(field.value===''||!Number.isFinite(value)) {
+    if(commit)field.value=range.value
+    return
+  }
+  const old=range.value
+  range.value=field.value
+  if(range.value!==old)range.dispatchEvent(new Event('input',{bubbles:true}))
+  if(!commit)return
+  if(value<Number(range.min)||value>Number(range.max))toast(range.getAttribute('aria-label')+': enter '+range.min+' to '+range.max+'.')
+  field.value=range.value
+  const id=field.id,stay=document.activeElement===field
+  const apply=()=>{
+    if(!range.isConnected)return
+    range.dispatchEvent(new Event('change',{bubbles:true}))
+    if(stay)el(id)?.focus({preventScroll:true})
+  }
+  // Applying redraws the page, which would swallow a click already under way.
+  // Wait for that click and apply just before its own action runs.
+  if(!pressed)return apply()
+  document.addEventListener('click',apply,{once:true,capture:true})
+  document.addEventListener('pointerup',()=>setTimeout(()=>{document.removeEventListener('click',apply,true);apply()}),{once:true})
 }
 
 async function action(btn) {
   const {action:a,key,index}=btn.dataset
   if(a==='menu') return menu(el('backdrop').hidden)
+  if(a==='random-entries'){
+    // Replaced in place, so the open section stays open.
+    const r=current,line=btn.closest('.random-line'),label=btn.textContent,problemLine=line?.querySelector('.random-problem')
+    btn.disabled=true;btn.textContent='Comparing…'
+    if(problemLine)problemLine.textContent=''
+    await new Promise(done=>setTimeout(done,20))
+    try{compareRandom(r,ctx.data.market)}catch(problem){
+      btn.disabled=false;btn.textContent=label;btn.focus({preventScroll:true})
+      if(problemLine)problemLine.textContent='Could not compare: '+problem.message
+      return
+    }
+    if(line?.isConnected&&r===current){
+      // The button is gone, so the answer takes its place and is read out.
+      const home=line.parentElement
+      line.outerHTML=randomLine(r)
+      home.querySelector('.random-line').focus({preventScroll:true})
+    }
+    return
+  }
   if(!el('backdrop').hidden) menu(false)
   if(a==='lite'){
     stop()
@@ -536,7 +604,7 @@ async function action(btn) {
   if(a==='save') return download('tradingrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
   if(a==='rows') return download('tradingrail-results.csv',rowCSV(current.rows),'text/csv')
   if(a==='print') {dialog.close();window.print();return}
-  if(a==='increase'||a==='decrease') return nudge(a==='increase'?1:-1)
+  if(a==='nudge') return nudge(btn.dataset.for,Number(btn.dataset.dir),btn.id)
   if(a==='risk-mode'){
     ctx.riskMode=btn.dataset.riskMode
     render(btn.id)
@@ -580,7 +648,7 @@ async function action(btn) {
   if(a==='chart') {
     ctx.chart=key
     render()
-    const active=document.querySelector('.plot-panel button[aria-pressed="true"],.sp-switch button[aria-pressed="true"]')
+    const active=document.querySelector('.sp-head .segmented button[aria-pressed="true"]')
     if(active instanceof HTMLElement) active.focus({preventScroll:true})
     return
   }
@@ -673,10 +741,10 @@ function compareCost(input) {
       // Only replay one price path during a drag. Stress simulations and the
       // full tables are recomputed on commit and never feed this measurement.
       const rows=verifySignals(current.inputs,ctx.data.market,costs)
-      const trial={...current,rows,summary:summary(rows)}
+      const trial={...current,rows,costs,summary:summary(rows)}
       const template=document.createElement('template')
       template.innerHTML=resultPanel({...shown(),controls:{...ctx.controls,costs}},trial)
-      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab','.track-host','.sp-result','.sp-foot','.sp-sum']) {
+      for (const q of ['.sp-result','.sp-even-line','.even-curve','.sp-compare','.cost-lab','.luck','.sp-honest','.metrics']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
       }
@@ -696,6 +764,7 @@ function restoreCost() {
 document.addEventListener('input',event=>{
   const input=event.target
   if (!(input instanceof HTMLInputElement)) return
+  if(input.dataset.range) return typeNumber(input,false)
   if(input.form?.id==='records-form') {
     generation++
     el('verification').replaceChildren()
@@ -709,8 +778,7 @@ document.addEventListener('input',event=>{
     inputById('query').setSelectionRange(pos,pos)
   }
   if(input.type==='range' && input.dataset.field) {
-    input.style.setProperty('--pct',100*(+input.value-Number(input.min))/(+input.max-Number(input.min))+'%')
-    input.parentElement.querySelector('output').textContent=input.value+input.dataset.unit
+    mirror(input)
     if(input.dataset.field==='fraction' && el('periods')){
       el('periods').querySelector('.era-result').innerHTML=splitContent(current.rows,Number(input.value)/100)
     }
@@ -722,6 +790,7 @@ document.addEventListener('input',event=>{
   }
 })
 async function change(input) {
+  if(input.dataset.range) return typeNumber(input,true)
   if(input.id==='use-case'||input.id.startsWith('file-')) {
     if(input.id.startsWith('file-') && input.closest('[data-slot]').hidden) {
       input.form.querySelector('#use-case').value='all'
@@ -762,7 +831,6 @@ async function change(input) {
 document.addEventListener('change',event=>change(event.target).catch(problem))
 window.addEventListener('resize',()=>{
   if(window.innerWidth>=960&&!el('backdrop').hidden)menu(false)
-  refreshChart()
 })
 window.addEventListener('beforeprint',()=>refreshChart())
 window.addEventListener('afterprint',()=>refreshChart())

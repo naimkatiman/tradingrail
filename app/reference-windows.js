@@ -48,3 +48,21 @@ export function keepEnd(windows,end){
   const i=end?windows.findIndex(p=>p.end>=end):-1
   return i<0?windows.length-1:i
 }
+
+// The value range a period is drawn on: its own lowest and highest change,
+// and always the loss limit, with a little air. Each period fits its own
+// bars; the numbered levels say which scale is in use.
+export function extent(values,limit){
+  let low=-limit,high=0
+  for(const v of values){if(v<low)low=v;if(v>high)high=v}
+  const air=(high-low)*.03
+  return {lo:low-air,hi:Math.max(high,(high-low)*.04)+air}
+}
+
+// Windows ranked from the best change to the worst; ties keep date order.
+export function ranked(values){
+  const order=values.map((v,i)=>i).sort((a,b)=>values[b]-values[a]||a-b)
+  const rank=new Array(values.length)
+  order.forEach((i,k)=>{rank[i]=k})
+  return {order,rank}
+}
