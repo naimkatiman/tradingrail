@@ -6,6 +6,7 @@ import { control, icon, option, small, card, metric, tr, statsTable, badge, note
 import { explanations } from '../lib/proof.js'
 import { edgeTest, edgeSentence, asBets } from '../lib/edge.js'
 import { randomEntries, randomSentence } from '../lib/random-entries.js'
+import { sharpeGate, sharpeSentence } from '../lib/sharpe-gate.js'
 
 // The random-entry comparison replays every signal hundreds of times, so it runs on request and
 // is kept per result. The key names the scored rows and the cost settings.
@@ -177,7 +178,8 @@ export function research(r) {
   const periods = [['Earlier',split.train],['Later',split.test]].map(([label,x])=>tr([label,x.n,percent(x.rate),multiple(x.avg)])).join('')
   const a=card('Chronological holdout',statsTable(['Period','Scored','Wins','Avg. net'],periods)+
     `<p class="helper">${split.cutoff==null?'No entries.':'Split at '+stamp(split.cutoff)+' UTC.'} ${split.purged} earlier outcomes excluded at the boundary.</p>
-    <p class="helper">${luckLine(r.rows)}</p>${randomLine(r)}`,
+    <p class="helper">${luckLine(r.rows)}</p>${randomLine(r)}
+    <p class="helper"><b>Sharpe gate.</b> ${sharpeSentence(sharpeGate(r.rows,{cutoff:split.cutoff}))}</p>`,
     badge(splitLabel(split.status),'neutral'))
   const b=card('Execution sensitivity',statsTable(['Costs and delay','Scored','Avg. net','Drawdown'],
     sensitivity.map(x=>tr([x.name,x.n,multiple(x.avg),x.n?multiple(-x.drawdown):'–'])).join(''))+
