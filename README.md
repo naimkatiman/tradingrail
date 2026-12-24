@@ -88,6 +88,26 @@ Share of simulated runs called a pass, 60 runs per row, 126 signals with a 2% st
 
 The price model is ours and simple, so read these as sizes, not exact rates. The comparison lives in `lib/random-entries.js`.
 
+### Kill what fails on unseen data
+
+Strategy Lab's **Sharpe gate** judges only the later part of the record, the holdout the Lab already shows. It passes a strategy when two things hold:
+
+1. Its Sharpe ratio after costs on that unseen part is at least the bar, 1.5 a year by default.
+2. It is clearly above what luck alone would show, given how many versions were tried. Try 20 rules with no edge and the best holdout Sharpe is the largest of 20 noisy numbers, not zero. The gate needs a 95% chance that the true Sharpe is above that luck level, allowing for sample length, skew and fat tails (the deflated Sharpe ratio of Bailey and López de Prado).
+
+Net R per signal is booked on the UTC day each signal closed, every calendar day counts, and the daily ratio is scaled by √365. Booking at the close hides swings while a trade is open, so long holds look smoother than they were. Below 30 unseen signals or 60 unseen days the gate does not judge and fails closed.
+
+How often a family of strategies gets at least one pass, 200 families per row, 300 signals a year each, 1.5R target and 1R stop. Reproduce with `node scripts/sharpe-gate-check.mjs 3`:
+
+| Strategies tried | Tries counted | Tries ignored |
+|---|---:|---:|
+| 1 with no edge | 4% | 6% |
+| 20 with no edge | 0% | 65% |
+| 100 with no edge | 0% | 99% |
+| 1 with a +0.25R edge (unseen Sharpe about 3) | 63% | 64% |
+
+The gate lives in `lib/sharpe-gate.js`. A rule that passes has survived one honest test, not proved it will keep working.
+
 ### Does that Telegram signal channel make money after costs?
 
 1. In Telegram Desktop, open the channel, choose Export chat history, pick JSON and untick photos and files.
