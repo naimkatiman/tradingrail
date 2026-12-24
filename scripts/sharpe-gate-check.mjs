@@ -14,3 +14,8 @@ for(const [name,p] of [['no edge',0.4],['edge +0.10R',0.44],['edge +0.25R',0.5]]
   console.log(name.padEnd(13),'tries',String(N).padStart(3),'any passes, tries counted',(100*any/R).toFixed(1)+'%','| ignoring tries',(100*naive/R).toFixed(1)+'%')}}
 // typical annual sharpe of each
 for(const [name,p] of [['no edge',0.4],['edge +0.10R',0.44],['edge +0.25R',0.5]]){let a=0;for(let r=0;r<200;r++)a+=sharpeGate(strat(p),{}).sharpe/200;console.log(name,'mean unseen sharpe',a.toFixed(2))}
+// A short unseen part: how often a no-edge strategy clears 1.5 on the bar alone, and passes the gate.
+for(const span of [200,365,1200]){let pass=0,over=0;const R=2000
+ for(let r=0;r<R;r++){const rows=[];for(let k=0;k<span;k++){const t=t0+Math.floor(u()*span*D);rows.push({t,at:t+D*(1+Math.floor(u()*3)),net:u()<.4?1.5:-1})}
+  const g=sharpeGate(rows);if(g.status==='pass')pass++;if(g.sharpe>1.5)over++}
+ console.log('no edge, unseen about',Math.round(span*.3),'days: Sharpe over 1.5',(100*over/R).toFixed(1)+'%','passes gate',(100*pass/R).toFixed(1)+'%')}

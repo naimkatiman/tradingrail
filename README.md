@@ -106,6 +106,16 @@ How often a family of strategies gets at least one pass, 200 families per row, 3
 | 100 with no edge | 0% | 99% |
 | 1 with a +0.25R edge (unseen Sharpe about 3) | 63% | 64% |
 
+A short unseen period is where a bar alone fails. One no-edge strategy, one signal a day, from the same script:
+
+| Unseen part | Sharpe above 1.5 by luck | Passes the gate |
+|---|---:|---:|
+| About 60 days | 19% | 4% |
+| About 110 days | 20% | 5% |
+| About 360 days | 7% | 6% |
+
+The gate keeps a no-edge strategy's pass rate near its 5% limit at any length, because a short sample needs a much higher Sharpe to reach 95% confidence.
+
 The gate lives in `lib/sharpe-gate.js`. A rule that passes has survived one honest test, not proved it will keep working.
 
 ### Does that Telegram signal channel make money after costs?
