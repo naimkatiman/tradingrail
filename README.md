@@ -118,6 +118,8 @@ A short unseen period is where a bar alone fails. One no-edge strategy, one sign
 
 The gate keeps a no-edge strategy's pass rate near its 5% limit at any length, because a short sample needs a much higher Sharpe to reach 95% confidence.
 
+From the command line and in CI, `--min-sharpe 1.5` exits with code 3 unless the gate passes, counting `--trials` as the versions tried, and fails on too little unseen data. The GitHub Action takes `min-sharpe: '1.5'`, and the MCP tools return `sharpeGate` (with `minSharpe` as a gate on `audit_signals`).
+
 The gate lives in `lib/sharpe-gate.js`. A rule that passes has survived one honest test, not proved it will keep working.
 
 ### Does that Telegram signal channel make money after costs?

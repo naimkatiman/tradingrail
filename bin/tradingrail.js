@@ -12,7 +12,8 @@ import { spreadStats } from '../lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex } from '../lib/spread-index.js'
 import { startMcpServer } from '../mcp.js'
 import { extractTelegram, extractedCsv, SKIP_REASONS } from '../lib/telegram-extract.js'
-import { beatRandom } from '../lib/beat-random.js'
+import { beatRandom, unseenSharpe } from '../lib/beat-random.js'
+import { sharpeSentence } from '../lib/sharpe-gate.js'
 import { randomSentence } from '../lib/random-entries.js'
 import { formatAuditText, formatAuditMarkdown, formatIndexMarkdown } from '../lib/cli-format.js'
 import { edgeSentence } from '../lib/edge.js'
@@ -43,6 +44,8 @@ CI gate options for "tradingrail audit":
   --require-edge                        Exit code 3 unless the result is unlikely to be luck
   --beat-random                         Exit code 3 unless the signals beat random entries in the
                                         same market (removes a rising market's free profit)
+  --min-sharpe <n>                      Exit code 3 unless the unseen part's Sharpe after costs is at
+                                        least n a year and clearly above luck for --trials versions
   --trials <n>                          Versions you tried before keeping this one (default 1);
                                         more versions need more evidence
   --quiet                               Suppress report stdout
@@ -94,6 +97,10 @@ function evaluateGates(doc, gates) {
     if (!doc.beatRandom) failures.push('Gate --beat-random requires signals or lab view.')
     else if (doc.beatRandom.status !== 'beats') failures.push(randomSentence(doc.beatRandom))
   }
+  if (gates.minSharpe !== undefined) {
+    if (!doc.sharpeGate) failures.push('Gate --min-sharpe requires signals or lab view.')
+    else if (doc.sharpeGate.status !== 'pass') failures.push(sharpeSentence(doc.sharpeGate))
+  }
   if (gates.requireEdge) {
     if (!doc.evidence) failures.push('Gate --require-edge requires signals or lab view.')
     else if (doc.evidence.status !== 'proven') failures.push(edgeSentence(doc.evidence))
@@ -106,7 +113,7 @@ async function runAudit(args) {
   const numeric = [
     'offset', 'interval', 'gap', 'delay', 'minutes', 'spread', 'slip', 'fee',
     'length', 'stopBps', 'reward', 'fraction', 'riskPct', 'trials',
-    'fail-if-net-lte', 'fail-if-expectancy-lte', 'fail-if-cost-share-gte'
+    'fail-if-net-lte', 'fail-if-expectancy-lte', 'fail-if-cost-share-gte', 'min-sharpe'
   ]
   const text = /** @type {const} */ ({ type: 'string', multiple: false })
   const { values: v } = parseArgs({
@@ -120,7 +127,7 @@ async function runAudit(args) {
       prices: text, signals: text, trades: text, equity: text, view: text, rule: text, symbol: text, demo: text, verify: text,
       offset: text, interval: text, gap: text, delay: text, minutes: text, spread: text, slip: text, fee: text,
       length: text, stopBps: text, reward: text, fraction: text, riskPct: text,
-      'fail-if-net-lte': text, 'fail-if-expectancy-lte': text, 'fail-if-cost-share-gte': text
+      'fail-if-net-lte': text, 'fail-if-expectancy-lte': text, 'fail-if-cost-share-gte': text, 'min-sharpe': text
     }
   })
   if (v.help) return console.log(usage)
@@ -150,12 +157,17 @@ async function runAudit(args) {
     const compared = beatRandom(view, data, controls)
     if (compared) doc.beatRandom = compared
   }
+  if (params['min-sharpe'] !== undefined || format !== 'json' || v.summary) {
+    const gate = unseenSharpe(view, data, controls, params['min-sharpe'] ?? 1.5)
+    if (gate) doc.sharpeGate = gate
+  }
   const failures = evaluateGates(doc, {
     netLte: params['fail-if-net-lte'],
     expectancyLte: params['fail-if-expectancy-lte'],
     costShareGte: params['fail-if-cost-share-gte'],
     requireEdge: v['require-edge'],
-    beatRandom: v['beat-random']
+    beatRandom: v['beat-random'],
+    minSharpe: params['min-sharpe']
   })
   if (!v.quiet) {
     if (format === 'text') console.log(formatAuditText(doc, failures))

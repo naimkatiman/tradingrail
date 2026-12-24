@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { callMcpTool } from '../mcp.js'
@@ -67,4 +67,47 @@ test('MCP audit_signals reports beatRandom and honours requireBeatRandom', async
   assert.equal(out.gatePassed, true)
   const lab = await callMcpTool('stress_test_strategy', { demo: 'XAUUSD' })
   assert.ok(['beats', 'matches', 'losing', 'none'].includes(lab.beatRandom.status))
+})
+
+test('--min-sharpe fails closed on too little unseen data and reports the Sharpe gate', async () => {
+  const short = cli('--demo', 'XAUUSD', '--quiet', '--min-sharpe', '1.5')
+  assert.equal(short.status, 3)
+  assert.match(short.stderr, /Too little unseen data to judge/)
+  assert.equal(cli('--demo', 'XAUUSD', '--quiet', '--min-sharpe', '50').status, 1)
+  const text = cli('--demo', 'XAUUSD', '--format', 'text')
+  assert.match(text.stdout, /Sharpe gate\s+/)
+  const out = await callMcpTool('audit_signals', { demo: 'XAUUSD', minSharpe: 1.5 })
+  assert.equal(out.sharpeGate.status, 'too-few')
+  assert.equal(out.gatePassed, false)
+  const dir = mkdtempSync(join(tmpdir(), 'tr-sharpe-'))
+  const saved = join(dir, 'r.json')
+  writeFileSync(saved, cli('--demo', 'XAUUSD', '--format', 'json', '--min-sharpe', '0').stdout)
+  assert.ok(JSON.parse(readFileSync(saved, 'utf8')).sharpeGate)
+  assert.equal(cli('--demo', 'XAUUSD', '--verify', saved).status, 0)
+})
+
+test('--min-sharpe passes a long holdout with a real edge', () => {
+  // Two years of hourly gold-like prices with a daily signal that sees four hours ahead.
+  let s = 5
+  const u = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+  const g = () => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u())
+  const bars = [], t0 = Date.UTC(2025, 0, 1), dt = 1 / (252 * 24)
+  let x = Math.log(2000)
+  for (let i = 0; i < 730 * 24; i++) {
+    const o = Math.exp(x); let hi = o, lo = o
+    for (let k = 0; k < 4; k++) { x += 0.18 * Math.sqrt(dt / 4) * g(); hi = Math.max(hi, Math.exp(x)); lo = Math.min(lo, Math.exp(x)) }
+    bars.push({ t: t0 + i * 36e5, o, h: hi, l: lo, c: Math.exp(x) })
+  }
+  const iso = t => new Date(t).toISOString()
+  const rows = ['id,time,symbol,side,entry,stop,target']
+  for (let d = 1; d < 728; d++) {
+    const i = d * 24 + 10, e = bars[i].o, up = bars[i + 4].c > e, dir = up ? 1 : -1
+    rows.push(['S' + d, iso(bars[i].t), 'XAUUSD', up ? 'BUY' : 'SELL', e.toFixed(3), (e * (1 - dir * 0.004)).toFixed(3), (e * (1 + dir * 0.004)).toFixed(3)].join(','))
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'tr-edge-'))
+  const p = join(dir, 'p.csv'), q = join(dir, 's.csv')
+  writeFileSync(p, ['time,symbol,open,high,low,close', ...bars.map(b => [iso(b.t), 'XAUUSD', b.o.toFixed(3), b.h.toFixed(3), b.l.toFixed(3), b.c.toFixed(3)].join(','))].join('\n') + '\n')
+  writeFileSync(q, rows.join('\n') + '\n')
+  const res = cli('--prices', p, '--signals', q, '--minutes', '1440', '--quiet', '--min-sharpe', '1.5')
+  assert.equal(res.status, 0, res.stderr)
 })

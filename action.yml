@@ -56,6 +56,9 @@ inputs:
   require-beat-random:
     description: "Fail unless the signals beat random entries in the same market, so a rising market's free profit does not count (true or false)."
     required: false
+  min-sharpe:
+    description: Fail unless the unseen part's Sharpe after costs is at least this a year and clearly above luck for the versions tried (for example 1.5).
+    required: false
   trials:
     description: How many versions you tried before keeping this one. More versions need more evidence (default 1).
     required: false
@@ -99,6 +102,7 @@ runs:
         TR_EDGE: ${{ inputs.require-edge }}
         TR_TRIALS: ${{ inputs.trials }}
         TR_RANDOM: ${{ inputs.require-beat-random }}
+        TR_SHARPE: ${{ inputs.min-sharpe }}
       run: |
         args=(audit)
         add() { if [ -n "$2" ]; then args+=("$1" "$2"); fi; }
@@ -109,6 +113,7 @@ runs:
         add --trials "$TR_TRIALS"
         if [ "$TR_EDGE" = "true" ]; then args+=(--require-edge); fi
         if [ "$TR_RANDOM" = "true" ]; then args+=(--beat-random); fi
+        add --min-sharpe "$TR_SHARPE"
         report="$RUNNER_TEMP/tradingrail-report.json"
         summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
         set +e

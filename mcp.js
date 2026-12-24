@@ -11,7 +11,8 @@ import { spreadStats } from './lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex, SPREAD_SCHEMA } from './lib/spread-index.js'
 import { checkArchive, checkCosts } from './lib/records.js'
 import { tradeReview } from './lib/trade-review.js'
-import { beatRandom } from './lib/beat-random.js'
+import { beatRandom, unseenSharpe } from './lib/beat-random.js'
+import { sharpeSentence } from './lib/sharpe-gate.js'
 import { randomSentence } from './lib/random-entries.js'
 import { extractTelegram, extractedCsv, SKIP_REASONS } from './lib/telegram-extract.js'
 
@@ -67,7 +68,8 @@ export const TOOLS = [
         failIfExpectancyLte: { type: 'number', description: 'Optional CI gate threshold: flags gatePassed=false when expectancy R <= value.' },
         requireEdge: { type: 'boolean', description: 'Optional CI gate: flags gatePassed=false unless the after-cost result is unlikely to be luck.' },
         trials: { type: 'integer', minimum: 1, maximum: 1000000, description: 'How many versions were tried before keeping this one (default 1). More versions need more evidence.' },
-        requireBeatRandom: { type: 'boolean', description: 'Optional gate: gatePassed=false unless the signals beat random entries in the same market (beatRandom.status is beats).' }
+        requireBeatRandom: { type: 'boolean', description: 'Optional gate: gatePassed=false unless the signals beat random entries in the same market (beatRandom.status is beats).' },
+        minSharpe: { type: 'number', minimum: 0, maximum: 20, description: 'Optional gate: gatePassed=false unless the unseen holdout Sharpe after costs is at least this a year and clearly above luck for trials versions (sharpeGate.status is pass). Fails on too little unseen data.' }
       }
     }
   },
@@ -216,9 +218,13 @@ export async function callMcpTool(name, args = {}) {
     if (args.requireBeatRandom !== undefined && typeof args.requireBeatRandom !== 'boolean') throw Error('requireBeatRandom must be true or false.')
     const compared = beatRandom('signals', data, { costs, rule: 'import' })
     if (args.requireBeatRandom && compared?.status !== 'beats') gateReasons.push(compared ? randomSentence(compared) : 'random entries unavailable')
+    const minSharpe = asFiniteNumber(args.minSharpe, 'minSharpe')
+    const sharpe = unseenSharpe('signals', data, { costs, rule: 'import', trials: asFiniteNumber(args.trials, 'trials') }, minSharpe ?? 1.5)
+    if (minSharpe !== undefined && sharpe?.status !== 'pass') gateReasons.push(sharpe ? sharpeSentence(sharpe) : 'Sharpe gate unavailable')
     return {
       ...doc,
       ...(compared ? { beatRandom: { ...compared, sentence: randomSentence(compared) } } : {}),
+      ...(sharpe ? { sharpeGate: { ...sharpe, sentence: sharpeSentence(sharpe) } } : {}),
       costSharePct,
       gatePassed: gateReasons.length === 0,
       gateReasons
@@ -239,7 +245,12 @@ export async function callMcpTool(name, args = {}) {
     }
     const doc = await report('lab', data, controls)
     const compared = beatRandom('lab', data, controls)
-    return compared ? { ...doc, beatRandom: { ...compared, sentence: randomSentence(compared) } } : doc
+    const sharpe = unseenSharpe('lab', data, controls)
+    return {
+      ...doc,
+      ...(compared ? { beatRandom: { ...compared, sentence: randomSentence(compared) } } : {}),
+      ...(sharpe ? { sharpeGate: { ...sharpe, sentence: sharpeSentence(sharpe) } } : {})
+    }
   }
   if (name === 'measure_broker_spreads') {
     if (args.ticksPath && args.ticksText) throw Error('Supply ticksPath or ticksText, not both.')
