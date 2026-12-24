@@ -1,0 +1,43 @@
+/* Risk: equity against balance, one snapshot in figures, and every decline's way back. */
+.risk-stage { display:grid; grid-template-columns:minmax(0,1fr) 356px }
+.risk-main { min-width:0; display:flex; flex-direction:column }
+.risk-result.loss strong { color:var(--loss) } .risk-result.gain strong { color:var(--gain) }
+.risk-result .sp-label b { margin-left:10px; padding:1px 8px; background:var(--ink); color:#fff; font-size:14px; font-weight:500; border-radius:2px } .risk-result .sp-label b:empty { display:none }
+.risk-view { flex:1; display:flex; flex-direction:column; min-width:0 }
+.risk-plot { position:relative; flex:1; min-height:clamp(330px,calc(100vh - 412px),640px); cursor:crosshair; touch-action:pan-y; user-select:none; -webkit-user-select:none; overflow:hidden }
+.risk-plot>svg { position:absolute; inset:0; display:block } .risk-ties { pointer-events:none }
+.risk-plot:focus-visible { outline-offset:-3px }
+.risk-view .space { flex:1; height:auto; min-height:clamp(330px,calc(100vh - 458px),600px) }
+.risk-span { fill:var(--brand); fill-opacity:.07 } .risk-span.open { fill:var(--ink); fill-opacity:.05 }
+.risk-band { fill:var(--loss-strong); fill-opacity:.42 } .risk-band.gain { fill:var(--gain-strong) }
+.risk-balance,.risk-equity,.risk-climb { fill:none; stroke-linejoin:round }
+.risk-balance { stroke:var(--ink); stroke-width:2 } .risk-equity { stroke:var(--brand); stroke-width:1.75 } .risk-climb { stroke:var(--brand); stroke-width:3.5 } .risk-climb.open { stroke-dasharray:6 4 }
+.risk-bead { fill:var(--brand); stroke:var(--surface); stroke-width:2 } .risk-bead.worst { fill:var(--loss) } .risk-bead.flow { fill:var(--ink) } .risk-bead.now { stroke-width:2.5 }
+.risk-ties path { fill:none; stroke:var(--ink-3); stroke-width:1 }
+.risk-tag { position:absolute; left:0; top:0; display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:2px 7px; background:var(--surface); font-size:15px; font-weight:500; line-height:1.2; white-space:nowrap }
+/* The named moments share one look; the one being read is a blue block, as on the rail. */
+.risk-tag:is(button):hover { background:var(--hover) } .risk-tag[aria-pressed=true],.risk-tag[aria-pressed=true] b { background-color:var(--brand); color:#fff }
+.risk-money { color:var(--ink-3) } .risk-money:before { content:"\00b7"; margin:0 6px } .risk-money[hidden] { display:none }
+.risk-tag.name { min-height:0; padding:0 3px; font-weight:600; pointer-events:none } .risk-tag.equity { color:var(--brand) }
+.risk-reader { display:flex; align-items:center; gap:8px 14px; padding:8px var(--pad); border-top:1px solid var(--line); font-size:15px } .risk-goto span { white-space:nowrap }
+.risk-reader>small { margin-left:auto; color:var(--ink-2) }
+.risk-goto { display:flex; align-items:center; gap:8px } .risk-goto input { width:74px; text-align:right }
+.risk-none { margin:auto; padding:40px var(--pad); color:var(--ink-2) }
+.risk-side { border-left:1px solid var(--line); min-width:0; padding:16px 20px 4px }
+.risk-side dl { margin-top:6px } .risk-side dl div { padding:7px 0; font-size:15px } .risk-side dd { font-weight:600 }
+.risk-episode { border-top:1px solid var(--ink); padding:14px 0 12px; display:grid; gap:12px }
+.episode-pick { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px 12px; font-size:15px } .episode-pick label { font-weight:600; font-size:17px } .episode-pick .presets { grid-column:1/-1 }
+.episode-none b { display:block }
+.duration { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:14px; color:var(--ink-2) } .duration strong { grid-column:1/-1; font-size:17px; color:var(--ink) } .duration b { display:block; font-size:16px; color:var(--ink) }
+.phase-bar { grid-column:1/-1; height:12px; background:var(--brand); margin:2px 0 4px } .phase-bar i { display:block; height:100%; background:var(--loss-strong); border-right:2px solid var(--surface) } .phase-bar.unresolved { background:var(--none) }
+.risk-side .model-more { margin:0 -20px }
+@media(max-width:1100px) { .risk-stage { grid-template-columns:minmax(0,1fr) 320px } }
+@media(max-width:859px) { .risk-stage { grid-template-columns:minmax(0,1fr) } .risk-side { border-left:0; border-top:1px solid var(--line); padding-inline:var(--pad) } .risk-side .model-more { margin-inline:calc(-1*var(--pad)) } .risk-plot,.risk-view .space { min-height:380px } }
+@media(max-width:699px) { .risk-plot,.risk-view .space { min-height:clamp(290px,calc(100svh - 402px),460px) } .risk-tag { font-size:14px; padding-inline:7px } .risk-reader { flex-wrap:wrap } .risk-reader>small { margin:0; width:100% } }
+/* On touch the button itself is 44 px tall; the painted tag inside it stays small. */
+@media(max-width:959px),(pointer:coarse) {
+  .risk-tag:is(button) { min-height:44px; border:0 solid transparent; border-block-width:8px; background-clip:padding-box }
+}
+/* One line on a phone, so the chart keeps its place under a moving finger. */
+@media(max-width:699px) { .risk-result .sp-label { white-space:nowrap } .risk-money:has(+b:not(:empty,.sr)) { display:none } }
+@media(max-width:379px) { .risk-money { font-size:13px } .risk-result .sp-figure strong { font-size:48px } }

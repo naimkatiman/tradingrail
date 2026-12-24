@@ -1,25 +1,17 @@
 import { landscape } from '../lib/landscape.js'
-import { terrainScene } from './terrain.js'
-import { relief, shore, exitOf, bandStep, delayUnit } from './lab-relief.js'
+import { frontier, delayUnit } from './lab-relief.js'
 import { reader, verdict, costText, delayText, quantize, rounded, toneOf } from './lab-reading.js'
-import { levelsOf } from './lab-labels.js'
-import { KEY_STEP } from './lab-gesture.js'
-import { readout } from './readout.js'
-import { strategyControls } from './proof-view.js'
-import { multiple, amount, escape, icon, date } from './ui.js'
+import { box, trace, spaceTools, connectSpace } from './space.js'
+import { niceScale } from './scale.js'
+import { multiple, escape, icon, control, mirror } from './ui.js'
 
 // The cost map: how much spread (or slippage) and entry delay the strategy
-// absorbs before it stops making money. Every point of the map replays all
-// signals at one cost and one delay; the marker is the costs being tested,
-// and the headline is the exact replay at the marker, never a blend.
-// The 49 replays of the grid and every exact reading depend on the data, the
-// signals and every cost except the two being varied, so a re-render with the
-// same inputs reuses them.
-let memo=null,leave=null,sheetOpen=false,jump=''
-const glyph={
-  minus:'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12"/></svg>',
-  plus:'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg>'
-}
+// absorbs before it stops making money. Every cell replays all signals at one
+// cost and one delay and prints its own result; the marker is the costs being
+// tested, at 0.1 bps, and its reading is an exact replay, never a blend.
+// The 49 replays depend on the data, the signals and every cost except the two
+// being varied, so a re-render with the same inputs reuses them.
+let memo=null,watch=null
 function scenarios(ctx,r){
   const {spread,slip,delay,...fixed}=r.settings
   const axis=ctx.data.market.step?'spread':'slip'
@@ -30,255 +22,271 @@ function scenarios(ctx,r){
   return memo
 }
 
-// The map leaves with its view, also when the next view is the FX landing.
-export function releaseLandscape(){
-  leave?.()
-  leave=null
+// Near white at zero, stronger with the size of the result.
+export function shade(value,range){
+  const u=Math.min(1,Math.sqrt(Math.abs(value)/(range||1)))
+  const mix=(a,b)=>Math.round(a+(b-a)*u),[r,g,b]=value<0?[226,138,131]:[112,184,153]
+  return `rgb(${mix(246,r)},${mix(247,g)},${mix(249,b)})`
+}
+
+// Height, colour and the printed value all show the same average. The dark
+// line is break-even. The marker stands at the exact cost and delay in test.
+export function surfaceScene(view,grid,mark,range,{unit,wait}){
+  const {cells,columns:cols,rows}=grid,n=cols.length
+  const known=cells.filter(c=>c.n).map(c=>c.avg)
+  const scale=niceScale(Math.min(0,...known),Math.max(0,...known),4)
+  const y=v=>(v-scale.min)/(scale.max-scale.min),X=i=>i/(n-1),Z=j=>1-j/(rows.length-1)
+  const at=(u,v,h)=>view.at(X(u),y(h),Z(v)),point=c=>at(c.i,c.j,c.avg)
+  const faces=[]
+  for(let j=0;j<rows.length-1;j++)for(let i=0;i<n-1;i++){
+    const a=cells[j*n+i],b=cells[j*n+i+1],c=cells[(j+1)*n+i],d=cells[(j+1)*n+i+1]
+    if([a,b,c,d].some(p=>!p?.n))continue
+    const parts=[[a,b,d],[a,d,c]].map(set=>{
+      const crossing=[]
+      for(const [p,q] of [[set[0],set[1]],[set[1],set[2]],[set[2],set[0]]])if((p.avg<0)!==(q.avg<0)){
+        const t=-p.avg/(q.avg-p.avg)
+        crossing.push(at(p.i+(q.i-p.i)*t,p.j+(q.j-p.j)*t,0))
+      }
+      const fill=shade(set.reduce((s,p)=>s+p.avg,0)/3,range)
+      return `<path d="${trace(set.map(point))}Z" fill="${fill}" stroke="${fill}"/>`+(crossing.length===2?`<path class="zero-line" d="${trace(crossing)}"/>`:'')
+    }).join('')
+    faces.push([view.near(X(i+.5),Z(j+.5)),`<g class="patch">${parts}<path class="patch-edge" d="${trace([a,b,d,c].map(point))}Z"/></g>`])
+  }
+  faces.sort((a,b)=>a[0]-b[0])
+  let pick=''
+  if(mark.avg!=null){
+    const p=at(mark.u,mark.v,mark.avg),foot=at(mark.u,mark.v,0)
+    pick=`<path class="drop" d="${trace([p,foot])}"/><circle class="pick" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="6"/>
+      <text class="pick-label" x="${p[0].toFixed(1)}" y="${(p[1]-14).toFixed(1)}" text-anchor="middle">${multiple(rounded(mark.avg))}</text>`
+  }
+  return {svg:box(view,{x:cols.map((v,i)=>[X(i),i%2?'':v+(i===n-1?' '+unit:'')]),y:scale.ticks.map(v=>[y(v),(v<0?'−':'')+Math.abs(v)+'R',v===0]),
+      z:rows.map((v,j)=>[Z(j),j%2?'':(wait==='min'?v/60:v)+' '+wait])})+faces.map(f=>f[1]).join('')+
+      cells.filter(c=>c.n).map(c=>{const p=point(c);return `<circle class="node" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="1.8"/>`}).join('')+pick,
+    marks:cells.map((c,k)=>c.n?[...point(c),k]:null).filter(Boolean)}
+}
+
+// A test between two printed costs or delays has no cell of its own: say so,
+// and name its neighbours. On a cell there is nothing to explain.
+export function bracket(grid,mark,noun){
+  const near=(list,v)=>{const i=list.findIndex(n=>n>=v);return list.includes(v)||i<1?null:[list[i-1],list[i]]}
+  const a=near(grid.columns,mark.cost),b=near(grid.rows,mark.delay),wait=v=>delayText(v)
+  if(!a&&!b)return ''
+  const exact='Replayed at exactly '
+  if(a&&b)return exact+costText(mark.cost)+' and '+wait(mark.delay)+', between the printed rows and columns.'
+  return a?exact+costText(mark.cost)+', between the '+a[0]+' and '+a[1]+' bps columns.':exact+wait(mark.delay)+' delay, between the '+wait(b[0])+' and '+wait(b[1])+' rows.'
 }
 
 export function mountLandscape(ctx,r,apply){
-  releaseLandscape()
   const root=document.getElementById('cost-surface')
   if(!root)return
   const {grid,read,key}=scenarios(ctx,r)
   if(!grid.cells.some(p=>p.n)){
-    root.innerHTML='<section class="panel"><p class="helper">'+escape(grid.reason||'These scenarios have no scored results.')+'</p></section>'+strategyControls(ctx)
+    root.innerHTML='<p class="empty">'+escape(grid.reason||'These scenarios have no scored results.')+'</p>'
     return
   }
-  const axis=grid.axis,noun=axis==='spread'?'spread':'slippage'
-  const cols=grid.columns.length,rows=grid.rows.length
-  const colStep=grid.columns[1]-grid.columns[0],rowStep=grid.rows[1]-grid.rows[0],most=grid.columns.at(-1)
-  const field=relief(grid.cells,cols,rows)
-  const zero=shore(field,8,0)
-  const known=field.value.filter((_,k)=>field.known[k])
-  const exit=exitOf(field,zero)
-  const everywhere=zero.length?null:known.every(n=>n>0)?'gain':known.every(n=>n<=0)?'loss':null
-  const wait=delayUnit(grid.rows)
-  const market=ctx.data.market,bars=market.bars
-  const feed=market.step?(market.step%60000?market.step/1000+'s':market.step/60000+'m')+' candles':'tick quotes'
-  const use={cost:quantize(r.settings[axis]),delay:r.settings.delay}
-  const kept=ctx.scenarioIndex
+  const axis=grid.axis,noun=axis==='spread'?'spread':'slippage',title=axis==='spread'?'Spread':'Slippage per side'
+  const cols=grid.columns.length,rows=grid.rows.length,colStep=grid.columns[1],rowStep=grid.rows[1],most=grid.columns.at(-1),longest=grid.rows.at(-1)
+  const wait=delayUnit(grid.rows),turn=frontier(grid.cells,cols,rows)
+  const avgs=grid.cells.filter(c=>c.n).map(c=>c.avg),range=Math.max(...avgs.map(Math.abs)),bounds=[Math.min(...avgs),Math.max(...avgs)]
+  const use={cost:quantize(r.settings[axis]),delay:r.settings.delay},kept=ctx.scenarioIndex
   const mark=kept&&kept.key===key&&Number.isFinite(kept.cost)?{cost:kept.cost,delay:kept.delay}:{...use}
-  const rule=document.getElementById('rule')?.selectedOptions[0]?.textContent||''
-  // In visual order, top to bottom: the reading and its what-if with Use, the
-  // map, then the bar with a stepper for each cost axis.
-  root.innerHTML=`<section class="lab-stage${ctx.lite?' lab-plain':''}">
-    <div class="lab-result">
+  const spatial=!ctx.lite&&Boolean(ctx.depth.surface)
+  const fine=!ctx.data.market.step||rowStep%30?1:30
+  const px=u=>(u+.5)/cols*100,py=v=>(v+.5)/rows*100
+  root.innerHTML=`<section class="lab-map">
+    <div class="sp-head">
       <div class="lab-read" role="status" aria-live="polite" aria-atomic="true">
-        <p class="lab-figure"><strong id="lab-avg" class="tone"></strong><b>R <span>per signal</span></b></p>
+        <p class="sp-label">Average per signal after costs</p>
+        <div class="sp-figure"><strong id="lab-avg"></strong><p class="sp-side"><span id="lab-at"></span><span id="lab-what"></span></p></div>
         <p class="lab-say" id="lab-say"></p>
-        <p class="lab-spoken" id="lab-spoken"></p>
-        <p class="lab-note" id="lab-note" hidden></p>
       </div>
-      <div class="lab-what" id="lab-what"><span class="lab-if">what if</span><b id="lab-diff" class="tone" aria-hidden="true"></b><span class="lab-vs" aria-hidden="true">vs <b id="lab-base"></b> in use</span><button class="lab-apply" id="lab-apply" type="button"><span>Use</span>${icon('arrow',17)}</button></div>
+      ${ctx.lite?'':`<div class="segmented" role="group" aria-label="Cost map view"><button type="button" data-flat aria-pressed="${!spatial}">Map</button><button type="button" data-volume aria-pressed="${spatial}">3D surface</button></div>`}
     </div>
-    <div class="lab-scene" id="lab-probe" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"><svg class="lab-board" width="100%" height="100%" aria-hidden="true"></svg></div>
-    <div class="lab-bar">
-      <button class="lab-rules" id="lab-rules" type="button" aria-expanded="false" aria-controls="lab-sheet" aria-label="Strategy, data and how this map works">${icon('settings',20)}<span>${escape(rule||'Strategy')}</span></button>
-      <div class="lab-step" role="group" aria-label="${axis==='spread'?'Spread cost':'Slippage'}">
-        <button type="button" id="lab-cost-down" aria-label="Less ${noun}">${glyph.minus}</button>
-        <p class="lab-wait"><span>${noun}</span><b id="lab-cost"></b></p>
-        <button type="button" id="lab-cost-up" aria-label="More ${noun}">${glyph.plus}</button>
+    ${spatial?`<div class="space" id="lab-probe" tabindex="0" role="group" aria-label="Average result by ${noun} and entry delay. Left and right change the ${noun}, up and down the entry delay, Enter uses them."></div>
+      ${spaceTools('turn-surface','Drag sideways to turn. Tap a point to test it.')}`:
+    `<div class="lab-grid" style="--cols:${cols};--rows:${rows}">
+      <p class="lab-y">Average R per signal, by entry delay and ${noun}<span class="sr" id="lab-between"></span></p>
+      <div class="lab-delays" aria-hidden="true">${grid.rows.map(v=>`<span>${delayText(v)}</span>`).join('')}<b class="lab-wait"></b></div>
+      <div class="lab-cells" role="group" aria-label="Average result in R by ${noun} and entry delay. Arrow keys move, Enter picks." aria-describedby="lab-between">
+        ${grid.cells.map((c,k)=>`<button type="button" data-cell="${k}" ${c.n?`style="background:${shade(c.avg,range)}"`:''} aria-label="${costText(c.cost)} ${noun}, ${delayText(c.delay)} delay, ${c.n?multiple(rounded(c.avg)):'no scored signals'}"><span>${c.n?multiple(rounded(c.avg)).slice(0,-1):'–'}</span></button>`).join('')}
+        <svg viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true"><path class="zero-line" d="${turn.map(s=>`M${s[0]} ${s[1]}L${s[2]} ${s[3]}`).join('')}"/></svg>
+        <i class="lab-post"></i><i class="lab-post across"></i><i class="lab-use" title="Costs in use"></i><i class="lab-mark"></i>
       </div>
-      <div class="lab-step" role="group" aria-label="Entry delay">
-        <button type="button" id="lab-wait-down" aria-label="Shorter entry delay">${glyph.minus}</button>
-        <p class="lab-wait"><span>delay</span><b id="lab-wait"></b></p>
-        <button type="button" id="lab-wait-up" aria-label="Longer entry delay">${glyph.plus}</button>
-      </div>
-    </div>
-    <div class="lab-scrim" hidden></div>
-    <div class="lab-sheet" id="lab-sheet" role="group" aria-label="Strategy and data" hidden>
-      <div class="lab-sheet-head"><h2>Strategy</h2><button type="button" class="lab-close" id="lab-close" aria-label="Close">${icon('close',20)}</button></div>
-      ${strategyControls(ctx)}
-      <div class="lab-next">
-        <button type="button" data-action="study" data-key="periods">${icon('history',20)}<span>Holdout<small>Earlier against later signals</small></span>${icon('arrow',16)}</button>
-        <button type="button" data-action="study" data-key="paths">${icon('bars',20)}<span>Stress<small>1,000 resampled paths</small></span>${icon('arrow',16)}</button>
-        <button type="button" data-scroll=".lab-below">${icon('chart',20)}<span>Results<small>Curve, costs and every signal</small></span>${icon('arrow',16)}</button>
-      </div>
-      <p class="lab-facts">${r.inputs.length} signals, ${r.rows.length} candidates on ${feed}<span>${date(bars[0].t)} to ${date(bars.at(-1).t)} · UTC</span></p>
-      <details><summary>How this map works</summary>
-        <p>Each point replays every signal at one ${noun} and one entry delay. Height and colour are the average result per signal in R, where 1R is the planned risk of one trade. Green ground made money, terracotta ground lost it, and the white line between them is break-even. The front wall is the cut at no delay, numbered in R. The thin lines are steps of ${multiple(bandStep(Math.max(0,field.high)-Math.min(0,field.low)),false)}.</p>
-        <p>The marker is the costs being tested. Its result is an exact replay, not a blend of the points around it. Each limit in the sentence is measured along one axis through the marker, with the other cost held. Use copies its ${noun} and delay into the results below. Fills are modeled from quotes; broker fills are unverified. Tuning costs or rules after seeing a result makes it exploratory.</p>
-      </details>
-    </div>
+      <p class="lab-unit" aria-hidden="true">bps</p>
+      <div class="lab-costs" aria-hidden="true">${grid.columns.map(v=>`<span>${v}</span>`).join('')}<i class="lab-turn"></i><b class="lab-block"></b></div>
+    </div>`}
+    <div class="scale-key"><span>${multiple(rounded(bounds[0]))}</span><i style="background:linear-gradient(to right,${[0,.25,.5,.75,1].map(t=>shade(bounds[0]+(bounds[1]-bounds[0])*t,range)).join(',')})"></i><span>${multiple(rounded(bounds[1]))}</span>
+      ${turn.length?'<span class="key-zero">Break-even</span>':`<span>${bounds[0]>0?'Every tested scenario makes money':bounds[1]<=0?'No tested scenario makes money':''}</span>`}
+      ${spatial?'':'<span class="key-mark">Costs in test</span>'}</div>
+  </section>
+  <section class="lab-panel" aria-labelledby="lab-panel-title">
+    <div class="card-head"><h2 id="lab-panel-title">Test a scenario</h2></div>
+    ${control({id:'lab-cost',label:title,name:'Test '+noun,min:0,max:most,step:.1,value:mark.cost,unit:' bps'})}
+    ${control({id:'lab-wait',label:'Entry delay',name:'Test entry delay',min:0,max:longest,step:fine,value:mark.delay,unit:' s'})}
+    <dl class="lab-room"><div><dt>${title} to break-even</dt><dd id="lab-room-cost"></dd></div><div><dt>Delay to break-even</dt><dd id="lab-room-delay"></dd></div><div hidden><dt>Against costs in use</dt><dd id="lab-diff"></dd></div></dl>
+    <p class="lab-note" id="lab-note"></p>
+    <button class="btn primary full" id="lab-apply" type="button"></button>
+    <details class="model-more"><summary>How this map works ${icon('down',15)}</summary>
+      <p class="helper">Each cell replays every signal at one ${noun} and one entry delay and shows the average result per signal in R, where 1R is the planned risk of one trade. The dark line is break-even: it runs between the cells that make money and the cells that do not. The light mark on the scale below is the exact break-even ${noun} at the delay in test.</p>
+      <p class="helper">The marker is the costs being tested. Its result is an exact replay, not a blend of the cells around it. Each limit in the sentence is measured along one axis through the marker, with the other cost held. Use copies its ${noun} and delay into the results below. Fills are modeled from quotes; broker fills are unverified. Tuning costs or rules after seeing a result makes it exploratory.</p></details>
   </section>`
   const q=s=>root.querySelector(s)
-  const board=q('.lab-stage'),host=q('.lab-scene'),result=q('.lab-result'),sheet=q('#lab-sheet'),scrim=q('.lab-scrim')
-  const commit=q('#lab-apply'),down=q('#lab-wait-down'),up=q('#lab-wait-up'),less=q('#lab-cost-down'),more=q('#lab-cost-up'),rules=q('#lab-rules'),live=q('.lab-read')
+  const stage=spatial?q('.space'):null,cells=q('.lab-cells'),commit=q('#lab-apply'),live=q('.lab-read'),costInput=q('#lab-cost'),waitInput=q('#lab-wait')
+  const buttons=Array.from(root.querySelectorAll('button[data-cell]'))
   const u=cost=>Math.min(cols-1,Math.max(0,cost/colStep)),v=delay=>Math.min(rows-1,Math.max(0,delay/rowStep))
-  const row=()=>{const k=grid.rows.indexOf(mark.delay);return k>=0?k:Math.round(v(mark.delay))}
-  const levels=levelsOf(field.low,field.high,multiple)
-  let scrubbing=false,hover=null,scene=null,limit=null
-  const name=axis==='spread'?'spread':'slippage'
-  const names=[name+' (bps)','delay ('+wait+')'],short=[name,'delay']
-  const delays=grid.rows.map(n=>wait==='min'?n/60:n)
-  // The break-even line, coarse, for the tags to keep off.
-  const line=shore(field,2,0)
+  let draw=null,ready=false
 
-  // The headline is the exact result at the marker, the sentence the limits
-  // through it: the cost at which its delay stops making money, and the
-  // delay at which its cost does. Both come from verdict(), one function of
-  // the marker, so a point reads the same held, dragged or released. The map
-  // draws the room left on each axis as a dimension line with the same numbers.
-  let said=null
-  function refresh(full){
-    const s=verdict(read,grid,mark,use,{noun})
-    said=s
-    const avg=q('#lab-avg'),scored=s.avg!=null
-    avg.textContent=scored?multiple(rounded(s.avg)).slice(0,-1):'No result'
-    avg.dataset.tone=s.tone
-    result.dataset.tone=s.tone
-    limit=s.cost
+  function refresh(sized=false){
+    const s=verdict(read,grid,mark,use,{noun}),scored=s.avg!=null,big=q('#lab-avg')
+    big.textContent=scored?multiple(rounded(s.avg)):'No result'
+    big.className=s.tone==='gain'?'up':s.tone==='loss'?'down':''
+    q('#lab-at').textContent=costText(mark.cost)+' '+noun+', '+delayText(mark.delay)+' delay'
+    q('#lab-what').textContent=s.here?'Costs in use':'What if'
     q('#lab-say').textContent=s.say
-    // A marker away from the costs in use is a what-if: the difference from
-    // the result in use, as printed, and Use beside it. Its line keeps its
-    // room when empty, so the map below is fitted once and nothing moves.
-    const what=q('#lab-what'),diff=q('#lab-diff'),on=!(s.here||s.base==null)
-    what.classList.toggle('on',on)
-    const sign=s.diff==null?'flat':s.diff>0?'gain':s.diff<0?'loss':'flat'
-    diff.textContent=s.diff==null?'':s.diff===0?amount(0)+'R':multiple(s.diff)
-    diff.dataset.tone=sign
-    q('#lab-base').textContent=s.base==null?'':multiple(rounded(s.base))
-    q('#lab-spoken').textContent=on&&s.diff!=null?'What if: '+(s.diff===0?'the same as':multiple(s.diff)+' against')+' '+multiple(rounded(s.base))+' in use.':''
-    const note=q('#lab-note'),few=s.n>0&&s.n<30
-    note.hidden=!few
-    note.textContent=few?'Small sample: '+s.n+' scored signals':''
-    q('#lab-wait').innerHTML=parts(delayText(mark.delay))
-    q('#lab-cost').innerHTML=parts(costText(mark.cost))
-    const j=row()
-    down.setAttribute('aria-disabled',String(j<=0&&mark.delay<=grid.rows[0]))
-    up.setAttribute('aria-disabled',String(j>=rows-1))
-    less.setAttribute('aria-disabled',String(mark.cost<=0))
-    more.setAttribute('aria-disabled',String(mark.cost>=most))
-    commit.setAttribute('aria-disabled',String(!on||!scored))
+    const room=(span,none)=>span?`<span class="${span.tone==='gain'?'up':'down'}">${span.text}</span>`:none
+    const gone={gain:'None in the tested range',loss:'Loses at every tested value',many:'More than one crossing',gap:'Unscored cells in this line',earlier:'A shorter delay already loses',cross:'At break-even'}
+    q('#lab-room-cost').innerHTML=room(s.spans.cost,gone[s.cost.state])
+    q('#lab-room-delay').innerHTML=room(s.spans.delay,s.delay.state==='loss'?'Already past it':gone[s.delay.state])
+    // Nothing to compare and nothing to apply while the test is the costs in use.
+    q('#lab-diff').parentElement.hidden=s.here||s.diff==null
+    q('#lab-diff').innerHTML=s.here||s.diff==null?'':`<span class="${s.diff>0?'up':s.diff<0?'down':''}">${s.diff===0?'No change':multiple(s.diff)}</span> vs ${multiple(rounded(s.base))}`
+    q('#lab-note').textContent=s.n>0&&s.n<30?'Small sample: '+s.n+' scored signals':s.n+' of '+r.inputs.length+' signals scored'
+    commit.hidden=s.here
+    commit.disabled=s.here||!scored
+    commit.innerHTML='Use this scenario '+icon('arrow',17)
     commit.setAttribute('aria-label','Use '+costText(mark.cost)+' '+noun+' and '+delayText(mark.delay)+' delay in the results below')
-    ctx.scenarioIndex={key,cost:mark.cost,delay:mark.delay}
-    const bead=limit.state==='cross'?u((limit.last+limit.first)/2):null
-    const c=s.spans.cost,d=s.spans.delay
-    const spans={cost:c&&{a:u(c.from),b:u(c.to),text:c.text,tone:c.tone},delay:d&&{a:v(d.from),b:v(d.to),text:d.text,tone:d.tone}}
-    scene?.mark({u:u(mark.cost),v:v(mark.delay)})
-    scene?.show({bead,spans,ghost:s.here?null:{u:u(use.cost),v:v(use.delay)},text:words()})
-    if(full&&!scrubbing)scene?.sync?.()
+    for(const [input,value] of [[costInput,mark.cost],[waitInput,mark.delay]]){input.value=String(value);mirror(input)}
+    if(ready&&!sized)ctx.scenarioIndex={key,cost:mark.cost,delay:mark.delay}
+    ready=true
+    if(cells){
+      const x=px(u(mark.cost)),y=py(v(mark.delay)),pin=(node,a,b)=>{node.style.left=a+'%';node.style.top=b+'%'}
+      const held=grid.cells.some(c=>c.cost===mark.cost&&c.delay===mark.delay)
+      pin(q('.lab-mark'),x,y)
+      q('.lab-mark').hidden=held
+      pin(q('.lab-use'),px(u(use.cost)),py(v(use.delay)))
+      q('.lab-use').hidden=s.here
+      // The post and the notches show where a test between two columns stands; the words are for a screen reader.
+      q('#lab-between').textContent=' '+bracket(grid,mark,noun)
+      q('.lab-wait').textContent=delayText(mark.delay)
+      const exact=s.cost.state==='cross'?(s.cost.last+s.cost.first)/2:null
+      q('.lab-turn').hidden=exact==null
+      if(exact!=null)q('.lab-turn').style.left=px(u(exact))+'%'
+      settle(x,y,held)
+      buttons.forEach(b=>{const c=grid.cells[+b.dataset.cell],on=c.cost===mark.cost&&c.delay===mark.delay;b.setAttribute('aria-pressed',String(on))})
+      const near=Math.round(v(mark.delay))*cols+Math.round(u(mark.cost))
+      buttons.forEach((b,k)=>b.tabIndex=k===near?0:-1)
+    }
+    draw?.()
+    return s
   }
-  // The marked delay's measured row, or null between rows with its exact value for its own tick.
-  function words(){
-    const k=grid.rows.indexOf(mark.delay)
-    return {cols,rows,columns:grid.columns,delays,names,short,exit,everywhere,levels,zero:line,
-      mark:{row:k>=0?k:null,delay:k>=0?'':String(Math.round((wait==='min'?mark.delay/60:mark.delay)*100)/100)},
-      hover:hover?{text:hover.text,tone:hover.tone}:null}
+  // The marks beside the map and the results in it give way to the marker, so
+  // none of them is ever half covered. Sizes are read here, after the texts.
+  function settle(x,y,held){
+    const w=cells.clientWidth/cols,h=cells.clientHeight/rows
+    if(!(w>0&&h>0))return
+    // In narrow columns the gutter's bps serves the block too, so its neighbours keep their numbers.
+    q('.lab-block').textContent=w<90?mark.cost.toFixed(1):costText(mark.cost)
+    const block=q('.lab-block'),wait=q('.lab-wait'),mx=x/100*w*cols,my=y/100*h*rows,r=w<60?7:10,span=cells.clientWidth
+    const at=Math.max(-20,Math.min(span+20-block.offsetWidth,mx-block.offsetWidth/2))
+    block.style.left=at+'px'
+    wait.style.top=my+'px'
+    // The post rises from the block to the dot; a delay between two rows gets one from its own mark.
+    const post=q('.lab-post'),across=q('.lab-post.across')
+    post.style.left=mx+'px'
+    post.style.top=(held?(Math.floor(my/h)+1)*h:my)+'px'
+    across.hidden=grid.rows.includes(mark.delay)
+    across.style.top=my+'px'
+    across.style.width=mx+'px'
+    q('.lab-costs').querySelectorAll('span').forEach((n,i)=>{const c=(i+.5)*w;n.style.color=c>at-9&&c<at+block.offsetWidth+9?'transparent':''})
+    root.querySelectorAll('.lab-delays>span').forEach((n,j)=>{n.style.visibility=Math.abs((j+.5)*h-my)<24?'hidden':''})
+    // The marker, and the ring that keeps the costs in use while another test is on.
+    const printed=(cost,delay)=>grid.cells.some(c=>c.cost===cost&&c.delay===delay)
+    const dots=[...held?[]:[[mx,my]],...use.cost===mark.cost&&use.delay===mark.delay||printed(use.cost,use.delay)?[]:[[(u(use.cost)+.5)*w,(v(use.delay)+.5)*h]]]
+    buttons.forEach((b,k)=>{
+      const cx=(k%cols+.5)*w,cy=(Math.floor(k/cols)+.5)*h,half=b.firstElementChild.offsetWidth/2,reach=half+r+1
+      // Its own place if that is clear of every mark, else sideways while it stays inside its cell, else down or up.
+      const clear=([x,y])=>dots.every(p=>Math.abs(cx+x-p[0])>=reach-.1||Math.abs(cy+y-p[1])>=r+8.9)
+      const ways=dots.flatMap(([px])=>[[px+reach-cx,0],[px-reach-cx,0]]).filter(([x])=>Math.abs(x)<=w/2-half)
+      const steps=dots.flatMap(([,py])=>[[0,py+r+9-cy],[0,py-r-9-cy]]).sort((m,n)=>Math.abs(m[1])-Math.abs(n[1]))
+      const [x,y]=[[0,0],...ways,...steps].find(clear)??[0,0]
+      b.firstElementChild.style.transform=x||y?`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`:''
+    })
   }
-  function pick(cost,delay,full){
-    const c=quantize(Math.min(most,Math.max(0,cost)))
-    if(c===mark.cost&&delay===mark.delay)return
-    mark.cost=c
-    mark.delay=delay
-    refresh(full)
+  // The map is rebuilt on every render and leaves with a switch to 3D, so an old watcher must stop.
+  watch?.disconnect()
+  if(cells){watch=new ResizeObserver(()=>cells.isConnected&&ready&&refresh(true));watch.observe(cells)}
+  function pick(cost,delay){
+    const c=quantize(Math.min(most,Math.max(0,cost))),d=Math.min(longest,Math.max(0,delay))
+    if(c===mark.cost&&d===mark.delay)return
+    mark.cost=c;mark.delay=d
+    refresh()
   }
-  const handlers={
-    label:'Costs to test. Left and right change the '+noun+', up and down the entry delay, Enter uses them.',
-    where:()=>({u:u(mark.cost),v:v(mark.delay)}),
-    most:()=>most,
-    cost:()=>Math.min(most,mark.cost),
-    pickCost(cost){pick(cost,mark.delay,!scrubbing)},
-    pickGrid(pu,pv){pick(pu*colStep,pv==null?mark.delay:grid.rows[Math.round(pv)],!scrubbing)},
-    quiet(on){live.setAttribute('aria-live',on?'off':'polite')},
-    grip(on){scrubbing=on;scene?.grip(on);if(on)preview(null)},
-    settle(){refresh(true)},
-    // The finger-held chip reads the same verdict as the headline, in two
-    // short lines, so it covers as little of the map as it can.
-    read(){
-      const s=said||verdict(read,grid,mark,use,{noun})
-      return {what:costText(mark.cost)+' · '+delayText(mark.delay),value:s.avg==null?'No scored signals':multiple(rounded(s.avg)),
-        money:'',sign:s.avg==null?0:rounded(s.avg)}
-    },
-    preview
+  const cell=k=>pick(grid.cells[k].cost,grid.cells[k].delay)
+  const take=from=>{if(!commit.disabled)apply({...r.settings,[axis]:mark.cost,delay:mark.delay},from)}
+  if(stage){
+    draw=connectSpace(stage,{tools:q('.space-tools'),state:ctx.views.surface,select:cell,pad:{top:34,right:84},
+      paint:view=>surfaceScene(view,grid,{u:u(mark.cost),v:v(mark.delay),avg:read.at(mark.cost,mark.delay).avg},range,{unit:'bps',wait}),
+      move:dir=>pick(dir==='Home'?0:dir==='End'?most:mark.cost+({ArrowRight:.5,ArrowLeft:-.5}[dir]??0),mark.delay+({ArrowUp:rowStep,ArrowDown:-rowStep}[dir]??0))})
+    stage.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();take('lab-probe')}})
   }
-  // A hover names the point under the pointer. It never moves the marker.
-  function preview(at){
-    if(!at){if(hover){hover=null;scene?.show({hover:null,text:words()})}return}
-    const cost=quantize(at.u*colStep),delay=grid.rows[Math.round(at.v)],p=read.at(cost,delay)
-    hover={u:u(cost),v:v(delay),text:(p.avg==null?'No result':multiple(rounded(p.avg)))+' · '+costText(cost)+' · '+delayText(delay),tone:toneOf(p.avg)}
-    scene?.show({hover:{u:hover.u,v:hover.v},text:words()})
+  if(cells){
+    // A press on a cell picks that scenario. A drag sets the exact cost under
+    // the pointer; a finger only takes over once it moves sideways, so the
+    // page still scrolls.
+    let grip=null,dragged=false
+    cells.onpointerdown=event=>{
+      if(!event.isPrimary||event.button>0)return
+      dragged=false
+      grip={id:event.pointerId,x:event.clientX,y:event.clientY,from:{...mark}}
+    }
+    cells.onpointermove=event=>{
+      if(grip?.id!==event.pointerId)return
+      if(!dragged){
+        const dx=Math.abs(event.clientX-grip.x),dy=Math.abs(event.clientY-grip.y)
+        if(Math.max(dx,dy)<6||(event.pointerType==='touch'&&dx<=dy))return
+        dragged=true
+        cells.setPointerCapture(event.pointerId)
+        live.setAttribute('aria-live','off')
+      }
+      const b=cells.getBoundingClientRect()
+      pick(((event.clientX-b.left)/b.width*cols-.5)*colStep,grid.rows[Math.min(rows-1,Math.max(0,Math.floor((event.clientY-b.top)/b.height*rows)))])
+    }
+    const end=event=>{
+      if(grip?.id!==event.pointerId)return
+      if(event.type==='pointercancel'&&dragged)pick(grip.from.cost,grip.from.delay)
+      grip=null
+      live.setAttribute('aria-live','polite')
+    }
+    cells.onpointerup=cells.onpointercancel=end
+    cells.onclick=event=>{
+      const b=event.target.closest('[data-cell]')
+      if(b&&!(dragged&&event.detail))cell(+b.dataset.cell)
+      dragged=false
+    }
+    cells.onkeydown=event=>{
+      const k=buttons.indexOf(event.target)
+      if(k<0||!/^(Arrow|Home$|End$)/.test(event.key))return
+      event.preventDefault()
+      const i=k%cols,j=Math.floor(k/cols)
+      const [ni,nj]={ArrowLeft:[i-1,j],ArrowRight:[i+1,j],ArrowUp:[i,j-1],ArrowDown:[i,j+1],Home:[0,j],End:[cols-1,j]}[event.key]
+      const next=Math.min(rows-1,Math.max(0,nj))*cols+Math.min(cols-1,Math.max(0,ni))
+      cell(next)
+      buttons[next].focus()
+    }
   }
-  // The headline is written before the stage measures it, so the map is fitted
-  // under the words it will show, whichever way the view was opened.
-  refresh(false)
-  scene=terrainScene(host,ctx.lite,{result,bar:q('.lab-bar')},handlers)
-  scene.set({field,levels,step:bandStep(Math.max(0,field.high)-Math.min(0,field.low))})
-  refresh(true)
-
-  // Delay steps through the measured rows; the marker keeps its cost. A step
-  // from a key or a stepper is not a finger's reading: the chip goes, so it
-  // never shows the costs from before the step.
-  const stepDelay=d=>{
-    readout().hide()
-    const j=row(),next=Math.min(rows-1,Math.max(0,(grid.rows.includes(mark.delay)?j:d>0?Math.floor(v(mark.delay)):Math.ceil(v(mark.delay)))+d))
-    if(grid.rows[next]!==mark.delay){preview(null);pick(mark.cost,grid.rows[next],true)}
-  }
-  // Spread steps to the next half bps, as the arrow keys on the map do; the marker keeps its delay.
-  const stepCost=d=>{
-    readout().hide()
-    const half=Math.round(mark.cost/KEY_STEP*1e6)/1e6,next=(d>0?Math.floor(half)+1:Math.ceil(half)-1)*KEY_STEP
-    preview(null);pick(next,mark.delay,true)
-  }
-  down.onclick=()=>stepDelay(-1)
-  up.onclick=()=>stepDelay(1)
-  less.onclick=()=>stepCost(-1)
-  more.onclick=()=>stepCost(1)
-  const take=from=>{if(commit.getAttribute('aria-disabled')!=='true')apply({...r.settings,[axis]:mark.cost,delay:mark.delay},from)}
+  costInput.oninput=()=>pick(+costInput.value,mark.delay)
+  waitInput.oninput=()=>pick(mark.cost,+waitInput.value)
   commit.onclick=()=>take('lab-apply')
-  // On the map: up and down step the delay, Enter uses the marked costs.
-  board.addEventListener('keydown',event=>{
-    if(event.target!==host||event.altKey||event.ctrlKey||event.metaKey)return
-    if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();event.stopPropagation();stepDelay(event.key==='ArrowUp'?1:-1)}
-    else if(event.key==='Enter'){event.preventDefault();take('lab-probe')}
-  },true)
-
-  // One sheet: the strategy, the data and how the map works. Escape, Close or
-  // a press outside it closes it, and that press does nothing else.
-  function open(on,focus){
-    sheet.hidden=!on
-    scrim.hidden=!on
-    rules.setAttribute('aria-expanded',String(on))
-    sheetOpen=on
-    board.classList.toggle('lab-open',on)
-    if(on&&focus)sheet.querySelector('select,input,button:not(.lab-close),summary')?.focus({preventScroll:true})
-    if(!on&&focus&&(sheet.contains(document.activeElement)||document.activeElement===document.body))rules.focus({preventScroll:true})
+  const mode=value=>{
+    ctx.depth.surface=value
+    mountLandscape(ctx,r,apply)
+    document.querySelector(value?'[data-volume]':'[data-flat]')?.focus({preventScroll:true})
   }
-  rules.onclick=()=>open(sheet.hidden,true)
-  q('#lab-close').onclick=()=>open(false,true)
-  scrim.addEventListener('pointerdown',event=>{event.preventDefault();open(false,false)})
-  scrim.addEventListener('click',event=>event.preventDefault())
-  board.addEventListener('keydown',event=>{
-    if(event.key!=='Escape'||sheet.hidden)return
-    event.stopPropagation()
-    open(false,true)
-  })
-  // A jump to a pane below re-renders the page first, then scrolls there.
-  board.addEventListener('click',event=>{
-    const to=event.target.closest('[data-action=study]')
-    if(to){jump='#mode-'+to.dataset.key;sheetOpen=false}
-    const far=event.target.closest('[data-scroll]')
-    if(far){open(false,false);reach(far.dataset.scroll)}
-  })
-  if(sheetOpen)open(true,false)
-  if(jump){reach(jump);jump=''}
-  leave=()=>{scene.destroy();scene=null}
-}
-
-// A stepper's value as number and unit, so a narrow bar can set one over the other.
-function parts(text){
-  const at=text.indexOf(' ')
-  return '<span>'+escape(text.slice(0,at))+'</span> <small>'+escape(text.slice(at+1))+'</small>'
-}
-
-function reach(target){
-  const node=document.querySelector(target)
-  if(!node)return
-  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
-  node.scrollIntoView({block:target==='.lab-below'?'start':'center',behavior:calm?'auto':'smooth'})
+  if(!ctx.lite){q('[data-flat]').onclick=()=>mode(false);q('[data-volume]').onclick=()=>mode(true)}
+  refresh()
+  if(!kept)ctx.scenarioIndex=null
 }
 
 export function landscapeSlot(){
-  return '<div id="cost-surface"></div>'
+  return '<div id="cost-surface" class="lab-desk"></div>'
 }

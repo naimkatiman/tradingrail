@@ -1,8 +1,10 @@
 import { names, multiple, amount, percent } from './ui.js'
 import { tradeReview, zone } from '../lib/trade-review.js'
 
-// Build the image from a fixed list of aggregates. Never pass source labels,
-// timestamps, symbols or individual orders to the canvas.
+// Every gain and loss on the image is signed, and a figure that rounds to
+// zero at the precision shown carries no sign, as on the page.
+const signed=(n,format)=>{const text=format(n);return /[1-9]/.test(text)?(n>0?'+':'')+text:text.replace(/^-/,'')}
+
 // The Checkup's finding for the image: the entry window that lost most, as a
 // four-hour bucket on the trader's clock. A bucket, never a trade's time.
 function weakest(rows,offset){
@@ -14,24 +16,28 @@ function weakest(rows,offset){
   return ['Entries '+from+'–'+to+' '+zone(offset).replace(/:00$/,''),amount(g.value)]
 }
 
+// Build the image from a fixed list of aggregates. Never pass source labels,
+// timestamps, symbols or individual orders to the canvas.
 export function cardInfo(view,demo,r,counts,broker=false,offset=0) {
   const base={tool:names[view],sample:demo,counts,...(broker?{broker:true}:{})}
   if(view==='risk'){
     const n=r.series.length
+    const change=signed(r.equityReturn,percent)
     const linked=r.series.filter(x=>Number.isFinite(x.dd)).length
     return {...base,title:counts?'Observations':'Adjusted equity change',
-      value:counts?String(n):percent(r.equityReturn),negative:!counts&&r.equityReturn<0,
+      value:counts?String(n):change,negative:!counts&&change.startsWith('-'),
       gauge:'Below balance',part:r.under,total:n,
       details:counts?[['Equity below',r.under],['At or above',n-r.under],['Linked samples',linked]]:
-        [['Equity drawdown',percent(-r.maxDD)],['Balance drawdown',percent(-r.balanceDD)],['Max open loss',amount(r.worstFloat)]],
+        [['Equity drawdown',signed(-r.maxDD,percent)],['Balance drawdown',signed(-r.balanceDD,percent)],['Max open loss',signed(-r.worstFloat,amount)]],
       foot:counts?'Observed snapshots only':n+' snapshots · Account currency · Snapshots only'}
   }
   if(view==='journal'){
-    const n=r.rows.length
-    return {...base,title:broker?(counts?'Settled deals':'Settled P&L'):counts?'Closed positions':'Reported net result',value:counts?String(n):amount(r.net),
-      negative:!counts&&r.net<0,gauge:'Positive',part:r.wins,total:n,
+    const n=r.rows.length,worst=counts?null:weakest(r.rows,offset)
+    // finding: the first detail is the window that lost most, drawn as a loss.
+    return {...base,...(worst?{finding:true}:{}),title:broker?(counts?'Settled deals':'Settled P&L'):counts?'Closed positions':'Reported net result',value:counts?String(n):signed(r.net,amount),
+      negative:!counts&&signed(r.net,amount).startsWith('-'),gauge:'Positive',part:r.wins,total:n,
       details:counts?[['Positive',r.wins],['Zero or loss',n-r.wins],['Flagged',r.flagged]]:
-        [weakest(r.rows,offset)??[broker?'Deals':'Positions',n],['Drawdown',amount(-r.drawdown)],['Flagged',r.flagged]],
+        [worst??[broker?'Deals':'Positions',n],['Drawdown',signed(-r.drawdown,amount)],['Flagged',r.flagged]],
       foot:counts?'Flags can overlap positive or losing trades':broker?'Account currency · Settled demo deals':'Account currency · Closed positions only'}
   }
   const s=r.summary,practice=view==='replay'

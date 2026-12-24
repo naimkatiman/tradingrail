@@ -198,5 +198,5 @@ export function deskModel(ctx,r,narrow=false) {
   const axis=formatter(Math.min(places,precision(data.points)))
   for(const tick of range.ticks)tick.label=axis(tick.v)
   return {symbol:market.symbol,step:data.step,points,last,change:before?last.c-before.c:0,done,plan,entry,filled,since,open,closed,rest,
-    ...range,times,narrow,show}
+    ...range,times,narrow,show,clock:oneDay||data.step?time(last.t+(data.step||0)):day(last.t)}
 }

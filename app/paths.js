@@ -1,29 +1,32 @@
 import { stressPaths,breachSummary } from '../lib/research.js'
-import { percent } from './ui.js'
+import { percent, control, mirror } from './ui.js'
+import { box, slices, spaceTools, connectSpace } from './space.js'
+import { niceScale } from './scale.js'
 
 export function pathSlot(r) {
   if(!r.stress)return '<section class="panel intro" id="paths">At least 10 scored results are needed for stress tests.</section>'
-  return `<section class="panel drop-study" id="paths">
-   <div class="drop-field">
-    <p class="drop-count" role="status"></p>
-    <div class="risk-flat"><div class="risk-bars" role="img" aria-label="One column per simulated path, ordered from the smallest to the largest drawdown"></div>
-     <span class="risk-line" aria-hidden="true"><b></b></span></div>
-    <div class="drop-axis"><span data-least></span><span data-most></span></div>
-   </div>
-   <div class="path-settings">
-    <div class="path-readout"></div>
-    <div class="presets" role="group" aria-label="Jump to a path"><button type="button" data-rank="500">Median</button>
-     <button type="button" data-rank="950">95th</button>
-     <button type="button" data-rank="1000">Worst</button></div>
-    <div class="stress-sliders">
-     <label>Path rank <output for="rank"></output><input type="range" id="rank" min="1" max="1000" step="1"></label>
-     <label>Risk per trade <output for="risk-size"></output><input type="range" id="risk-size" min="0.1" max="5" step="0.1"></label>
-     <label>Drawdown limit <output for="risk-limit"></output><input type="range" id="risk-limit" min="1" max="100" step="1"></label>
-    </div>
-    <p class="helper">${r.stress.horizon} trades per path in blocks of five. Excludes overlaps and margin. Simulations are not forecasts.</p>
-   </div></section>`
+  return '<section class="panel split drop-study" id="paths"></section>'
 }
 
+function shell(ctx,r,spatial,risk) {
+  return `<div class="drop-field">
+    <div class="drop-top"><p class="drop-count" role="status"></p>${ctx.lite?'':`<div class="segmented" role="group" aria-label="Stress view"><button data-risk-flat type="button" aria-pressed="${!spatial}">All paths</button><button data-risk-volume type="button" aria-pressed="${spatial}">3D curves</button></div>`}</div>
+    ${spatial?`<div class="space" tabindex="0" role="group" aria-label="Simulated capital curves ordered by drawdown rank. Arrow keys move the rank."></div>
+      ${spaceTools('turn-paths','Depth is the drawdown rank, largest in front. 21 of 1,000 curves shown.')}`:
+    `<div class="risk-flat"><div class="risk-bars" role="img" aria-label="One column per simulated path, ordered from the smallest to the largest drawdown"></div>
+      <span class="risk-line" aria-hidden="true"><b></b></span></div>
+    <div class="drop-axis"><span data-least></span><span data-most></span></div>`}
+    ${control({id:'rank',label:'Path rank',hint:'1 has the smallest drawdown',min:1,max:1000,step:1,value:ctx.rank+1})}
+  </div>
+  <div class="path-settings">
+    <div class="path-readout" aria-live="polite"></div>
+    <div class="presets" role="group" aria-label="Jump to a path"><button type="button" data-rank="500">Median</button>
+      <button type="button" data-rank="950">95th</button><button type="button" data-rank="1000">Worst</button></div>
+    ${control({id:'risk-size',label:'Risk per trade',min:.1,max:5,step:.1,value:risk,unit:'%'})}
+    ${control({id:'risk-limit',label:'Drawdown limit',min:1,max:100,step:1,value:ctx.limit,unit:'%'})}
+    <p class="helper">${r.stress.horizon} trades per path in blocks of five. Excludes overlaps and margin. Simulations are not forecasts.</p>
+  </div>`
+}
 function pathShape(p,k,hit) {
   const hi=Math.max(...p.curve),lo=Math.min(...p.curve)
   const x=i=>i/(p.curve.length-1)*300
@@ -38,19 +41,13 @@ function pathShape(p,k,hit) {
   const span=`M${x(a)} ${y(p.curve[a])} L${x(b)} ${y(p.curve[b])}`
   return `<div class="path-numbers"><span>Max drawdown<b class="down">${percent(p.worst)}</b></span>
      <span>Finish vs start<b>${p.finish>0?'+':''}${percent(p.finish)}</b></span></div>
-    <svg viewBox="0 0 300 94" role="img" aria-label="Simulated capital, with its largest peak-to-trough loss highlighted">
-      <rect x="${x(a)}" width="${x(b)-x(a)}" y="1" height="92" rx="4" fill="#f6e3da"/>
-      <path d="M0 ${y(1)}H300" stroke="#a9b3c6" stroke-dasharray="3 4"/>
-      <path d="${d}" stroke="#1b2947" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
-      <path d="${span}" stroke="#b4472c" stroke-dasharray="4 3" stroke-width="2.3" stroke-linecap="round"/>
+    <svg class="path-line" viewBox="0 0 300 94" preserveAspectRatio="none" role="img" aria-label="Simulated capital, with its largest peak-to-trough loss highlighted">
+      <rect class="loss-span" x="${x(a)}" width="${x(b)-x(a)}" y="1" height="92"/>
+      <path class="zero" d="M0 ${y(1)}H300"/>
+      <path class="line ink-main" d="${d}"/>
+      <path class="line ink-loss" d="${span}" stroke-dasharray="4 3"/>
     </svg>
     <small>Path ${k+1} · ${hit?'reached the limit':'stayed inside the limit'} · ${loss>0?'largest decline over trades '+(a+1)+' to '+b:'no decline'}</small>`
-}
-
-function range(node,value) {
-  node.value=value
-  const size=100*(value-node.min)/(node.max-node.min)
-  node.style.setProperty('--pct',size+'%')
 }
 
 // Columns hang from the top edge: the deeper the column, the larger the drawdown.
@@ -58,19 +55,40 @@ const DEEP=150
 const reachOf=paths=>Math.max(.02,paths.at(-1).worst)
 function drawFlat(paths,limit,k) {
   const most=reachOf(paths)
-  const bars=paths.map((p,i)=>`<rect x="${i}" y="0" width="1.1" height="${(1+(DEEP-1)*p.worst/most).toFixed(2)}" fill="${i===k?'#1a45cc':p.worst>=limit/100?'#c98466':'#b9c3d4'}"/>`).join('')
+  const bars=paths.map((p,i)=>`<rect class="${p.worst>=limit/100?'over':'safe'}" x="${i}" y="0" width="1.1" height="${(1+(DEEP-1)*p.worst/most).toFixed(2)}"/>`).join('')
   return `<svg viewBox="0 0 1000 ${DEEP}" preserveAspectRatio="none" aria-hidden="true">${bars}
-    <rect x="${Math.max(0,k-2)}" y="0" width="5" height="${(1+(DEEP-1)*paths[k].worst/most).toFixed(2)}" fill="#1a45cc"/></svg>`
+    <rect class="pick-bar" x="${Math.max(0,k-2)}" y="0" width="5" height="${(1+(DEEP-1)*paths[k].worst/most).toFixed(2)}"/></svg>`
+}
+
+// Twenty-one ranks spread across the 1,000 paths, plus the selected one.
+export function rankSample(index,count=1000) {
+  const ranks=Array.from({length:21},(_,i)=>Math.round(i*(count-1)/20))
+  return [...new Set([...ranks,index])].sort((a,b)=>a-b)
+}
+
+function curveScene(view,paths,limit,index) {
+  const shown=rankSample(index,paths.length)
+  const values=shown.flatMap(i=>[Math.min(...paths[i].curve),Math.max(...paths[i].curve)]).map(v=>v-1)
+  const scale=niceScale(Math.min(0,...values),Math.max(0,...values),4)
+  const last=paths[0].curve.length-1
+  const y=v=>(v-scale.min)/(scale.max-scale.min),z=i=>i/(paths.length-1)
+  const sets=shown.map(i=>({z:z(i),tone:(i===index?'now ':'')+(paths[i].worst>=limit/100?'over':'quiet'),
+    points:Array.from(paths[i].curve,(v,k)=>[k/last,y(v-1)]),mark:i===index?[1,y(paths[i].finish)]:null}))
+  return {svg:box(view,{x:[0,.5,1].map(v=>[v,v?Math.round(v*last)+(v===1?' trades':''):'Start']),
+      y:scale.ticks.map(v=>[y(v),(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v*100))+'%',v===0]),z:[[0,'Rank 1'],[1,'Rank 1,000']]})+slices(view,sets,y(0)),
+    marks:shown.flatMap(i=>[0,.25,.5,.75,1].map(t=>{const k=Math.round(t*last);return [...view.at(k/last,y(paths[i].curve[k]-1),z(i)),i]}))}
 }
 
 export function connectPaths(ctx,r) {
   const host=document.getElementById('paths')
   if(!host||!r?.stress)return
+  const spatial=!ctx.lite&&Boolean(ctx.depth?.paths)
+  let risk=ctx.controls.riskPct,draw=null
+  host.innerHTML=shell(ctx,r,spatial,risk)
   const q=s=>host.querySelector(s)
-  const flat=q('.risk-flat'),bars=q('.risk-bars'),mark=q('.risk-line')
+  const flat=spatial?null:q('.risk-flat'),bars=spatial?null:q('.risk-bars'),mark=spatial?null:q('.risk-line')
   const rank=q('#rank'),size=q('#risk-size'),threshold=q('#risk-limit')
   const switches=host.querySelectorAll('button[data-rank]')
-  let risk=ctx.controls.riskPct
   let paths=stressPaths(r.rows,risk).paths
   function choose(index) {
     ctx.rank=Math.max(0,Math.min(paths.length-1,index))
@@ -82,16 +100,16 @@ export function connectPaths(ctx,r) {
     const counts=breachSummary(paths,limit)
     const hit=sample.worst>=limit/100
     q('.drop-count').innerHTML='<strong>'+counts.count+'</strong><span>of 1,000 paths fell '+limit+'% or more</span><b>'+percent(counts.fraction)+'</b>'
+    q('.path-readout').innerHTML=pathShape(sample,idx,hit)
+    size.value=risk
+    threshold.value=limit
+    rank.value=idx+1
+    for(const input of [size,threshold,rank])mirror(input)
+    switches.forEach(btn=>btn.setAttribute('aria-pressed',String(+btn.getAttribute('data-rank')===idx+1)))
+    draw?.()
+    if(!flat)return
     q('[data-least]').textContent='Smallest '+percent(paths[0].worst)
     q('[data-most]').textContent='Largest '+percent(paths.at(-1).worst)
-    q('.path-readout').innerHTML=pathShape(sample,idx,hit)
-    q('[for=rank]').textContent=idx+1
-    q('[for=risk-limit]').textContent=limit+'%'
-    q('[for=risk-size]').textContent=risk.toFixed(1)+'%'
-    range(size,risk)
-    range(threshold,limit)
-    range(rank,idx+1)
-    switches.forEach(btn=>btn.setAttribute('aria-pressed',String(+btn.getAttribute('data-rank')===idx+1)))
     bars.innerHTML=drawFlat(paths,limit,idx)
     // The limit is a line across the columns. Beyond the deepest path it rests on the bottom edge.
     const depth=Math.min(1,limit/100/reachOf(paths))
@@ -103,12 +121,26 @@ export function connectPaths(ctx,r) {
     pill.textContent=limit+'%'
     pill.style.top=(tall?Math.max(2-line,Math.min(-15,tall-line-32)):-15)+'px'
   }
+  if(spatial)draw=connectSpace(q('.space'),{tools:q('.space-tools'),state:ctx.views.paths,select:choose,pad:{right:92},
+    paint:view=>curveScene(view,paths,ctx.limit,ctx.rank),
+    move:key=>choose(key==='Home'?0:key==='End'?999:ctx.rank+(['ArrowRight','ArrowUp'].includes(key)?1:-1))})
+  if(!ctx.lite&&q('[data-risk-flat]')){
+    const mode=value=>{
+      ctx.depth.paths=value
+      connectPaths(ctx,r)
+      document.querySelector(value?'[data-risk-volume]':'[data-risk-flat]')?.focus({preventScroll:true})
+    }
+    q('[data-risk-volume]').onclick=()=>mode(true)
+    q('[data-risk-flat]').onclick=()=>mode(false)
+  }
+  if(flat)connectFlat()
+  function connectFlat(){
   // Drag near the line to move the limit. Anywhere else picks the path under the pointer.
   let grip=null
-  const box=()=>flat.getBoundingClientRect()
-  const pick=event=>choose(Math.floor((event.clientX-box().left)*paths.length/box().width))
+  const edges=()=>flat.getBoundingClientRect()
+  const pick=event=>choose(Math.floor((event.clientX-edges().left)*paths.length/edges().width))
   const lift=event=>{
-    const next=Math.max(1,Math.min(100,Math.round(100*reachOf(paths)*(event.clientY-box().top)/box().height)))
+    const next=Math.max(1,Math.min(100,Math.round(100*reachOf(paths)*(event.clientY-edges().top)/edges().height)))
     if(next!==ctx.limit){ctx.limit=next;update()}
   }
   // A finger only picks once it is known not to be scrolling the page: on a
@@ -117,7 +149,7 @@ export function connectPaths(ctx,r) {
   let press=null
   flat.onpointerdown=event=>{
     if(!event.isPrimary||event.button>0)return
-    const line=box().top+box().height*Math.min(1,ctx.limit/100/reachOf(paths))
+    const line=edges().top+edges().height*Math.min(1,ctx.limit/100/reachOf(paths))
     grip=Math.abs(event.clientY-line)<=14&&event.pointerType!=='touch'||event.target.closest('.risk-line b')?'limit':'path'
     press=event.pointerType==='touch'&&grip==='path'?{x:event.clientX,y:event.clientY,rank:ctx.rank,sure:false}:null
     try{flat.setPointerCapture(event.pointerId)}catch{}
@@ -141,6 +173,7 @@ export function connectPaths(ctx,r) {
     if(press&&ctx.rank!==press.rank)choose(press.rank)
     grip=press=null
   }
+  }
   rank.oninput=()=>choose(+rank.value-1)
   threshold.oninput=()=>{ctx.limit=+threshold.value;update()}
   size.oninput=()=>{
@@ -151,8 +184,8 @@ export function connectPaths(ctx,r) {
       ctx.controls.riskPct=risk
       update()
     }catch{
-      range(size,risk)
-      q('[for=risk-size]').textContent=risk.toFixed(1)+'%'
+      size.value=risk
+      mirror(size,true)
       q('.drop-count').innerHTML='<span>Risk too large for this sample. Check the stop distances.</span>'
     }
   }

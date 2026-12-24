@@ -24,11 +24,10 @@ export function comparisonControl(ctx,s) {
   const label=base?'Restore original':scenario.reason?unavailable:'Try '+caption
   const reason=base&&base.summary.gross!==s.gross?'Why did gross change?':'Compare trades'
   return `<div class="cost-lab${base?' testing':''}">
-    <button id="stress-costs" type="button" data-action="stress-costs" ${!base&&scenario.reason?'disabled':''}
+    <button id="stress-costs" class="btn" type="button" data-action="stress-costs" ${!base&&scenario.reason?'disabled':''}
        aria-pressed="${!!base}" title="${base?'Return to your inputs':scenario.reason||'Hypothetical test. Fees and delay stay fixed.'}">
-       ${icon(base?'reset':'lab',17)}<span>${label}</span>${base?'':icon('arrow',16)}</button>
-    ${base?`<button class="why-cost" type="button" data-action="review-costs">${reason} ${icon('right',15)}</button>`:
-    `<button class="drop-invite" type="button" data-action="import">${icon('lock',15)}Drop CSV or Telegram JSON</button>`}
+       ${icon(base?'reset':'lab',16)}<span>${label}</span></button>
+    ${base?`<button class="why-cost" type="button" data-action="review-costs">${reason} ${icon('right',15)}</button>`:''}
   </div>`
 }
 

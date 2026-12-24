@@ -8,7 +8,6 @@ import { bandRuns, edgeRuns, anchored, tagItems, scrubbing } from '../app/risk-f
 import { levels } from '../lib/levels.js'
 import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
 import { tagLayer } from '../app/risk-labels.js'
-import { relief, profile } from '../app/risk-relief.js'
 import { copyRisk } from '../lib/portfolio.js'
 import { recoveryEpisodes } from '../lib/recovery.js'
 import { example } from '../lib/examples.js'
@@ -112,20 +111,18 @@ test('the money axis counts from a round level of the kit step near the opening 
  assert.equal(anchored(-.22,.01,5,0),0)
 })
 
-test('chips claim space in a fixed order: the cursor date first, the equity name on the falling side',()=>{
- const t={cursor:'c',worst:'w',recover:'r',flow:'f',balance:'b',equity:'e'}
- const spot={low:i=>[i,0],high:i=>[i,1],rim:i=>[i,9],climb:()=>[5,5],post:()=>[0,0,60,400]}
- const all=tagItems(t,{worst:3,episode:{},flow:null,named:2,n:9},spot,-1)
+test('chips claim space in a fixed order: the level labels first, the equity name on the falling side',()=>{
+ const t={worst:'w',recover:'r',flow:'f',balance:'b',equity:'e'}
+ const spot={low:i=>[i,0],high:i=>[i,1],climb:()=>[5,5],post:()=>[0,0,60,400]}
+ const all=tagItems(t,{worst:3,episode:{},flow:null,named:2,n:9},spot)
  // The level labels' column is claimed before any chip, so no chip covers a number.
  assert.deepEqual(all[0].zone,[0,0,60,400])
  const items=all.slice(1)
- assert.deepEqual(items.map(x=>x.node),['c','w','r','f','b','e'])
- assert.equal(items[0].at,null)
- assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[1].at,[6,9])
- assert.equal(items[3].at,null)
- assert.deepEqual(items[5].sides[0],'left')
+ assert.deepEqual(items.map(x=>x.node),['w','r','f','b','e'])
+ assert.equal(items[2].at,null)
+ assert.deepEqual(items[4].sides[0],'left')
  // The balance name tries places along the balance cord, early in the file first.
- assert.deepEqual(items[4].ats,[[0,1],[1,1],[2,1],[2,1],[5,1],[6,1]])
+ assert.deepEqual(items[3].ats,[[0,1],[1,1],[2,1],[2,1],[5,1],[6,1]])
  // The name sits halfway up the fall into the worst moment.
  assert.equal(nameAt([0,-1,-2,-4,-3,-1,0],3),2)
 })
@@ -207,22 +204,6 @@ test('a chip stepping out past a line is pulled back inside the panel rather tha
  delete globalThis.document
 })
 
-test('the relief stands out in proportion to the gap, faces the viewer and keeps both edges true',()=>{
- // Balance 10 throughout; equity dips to 9, 6 and back.
- const runs=bandRuns([10,10,10,10,10],[10,9,6,9,10],i=>i,v=>v)
- const r=relief(runs,4,{wall:0,thin:.03,full:.6,ink:.05})
- const rows=r.rows,col=k=>Array.from({length:rows},(_,j)=>k*rows+j)
- const z=v=>r.position[v*3+2],y=v=>r.position[v*3+1]
- const most=k=>Math.max(...col(k).map(z))
- assert.ok(most(2)>most(1)*2,'the deepest moment stands out most')
- for(let v=0;v<r.position.length/3;v++)assert.ok(r.normal[v*3+2]>=-1e-9||Math.abs(r.normal[v*3+1])>.99,'faces the viewer or is the shelf')
- // The first row is on the balance against the wall, the last on equity.
- assert.equal(y(col(2)[0]),10);assert.equal(z(col(2)[0]),0)
- assert.equal(y(col(2).at(-1)),6)
- assert.equal(profile(1),0)
- assert.ok(profile(0)>.5&&profile(.5)>profile(0))
-})
-
 test('every snapshot of a file whose snapshots stand apart on screen can be picked with a pointer',()=>{
  // Five snapshots, worst at 2 and Now at 4: 3 used to land on 2 and 3 on Now.
  for(const gap of [6,12,80])for(let i=0;i<5;i++){
@@ -248,7 +229,7 @@ test('a hovering pointer previews the snapshot a press at the same place commits
  for(const [n,px,keys] of [[5,320,[2,null,null,4]],[401,300,[150,null,null,400]],[101,300,[42,null,null,100]]]){
   let at=0,hovered=null
   const h={current:()=>at,select:i=>{at=i},quiet(){},clear(){},held(){},read(){},detent:(x,gap)=>detent(x,keys,gap)}
-  const s=scrubbing(h,()=>n,i=>{hovered=i},null,()=>px)
+  const s=scrubbing(h,()=>n,i=>{hovered=i},()=>px)
   for(let k=0;k<=400;k++){
    const p=k/400
    s.hover(p,{type:'pointermove'})
@@ -263,7 +244,7 @@ test('a hovering pointer previews the snapshot a press at the same place commits
 test('keys step past a named snapshot one at a time; a pointer is drawn to it and stays on release',()=>{
  let at=40,picked=[]
  const h={current:()=>at,select:(i,live)=>{picked.push([i,live]);at=i},quiet(){},clear(){},held(){},read(){},detent:(x,gap)=>detent(x,[42],gap)}
- const s=scrubbing(h,()=>101,()=>{},null,()=>300)
+ const s=scrubbing(h,()=>101,()=>{},()=>300)
  const key={type:'keydown'},drag={type:'pointermove'}
  s.move(.41,key);s.move(.42,key);s.move(.43,key)
  assert.deepEqual(picked.map(p=>p[0]),[41,42,43])

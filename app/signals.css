@@ -1,0 +1,183 @@
+/* The cost desk: the result and its chart beside the exact cost panel. SignalProof and Strategy Lab share it. */
+.sp-stage { display:grid; grid-template-columns:minmax(0,1fr) 356px; grid-template-rows:1fr auto }
+.sp-stage.receiving { outline:2px dashed var(--brand); outline-offset:-6px }
+.sp-main { min-width:0; display:flex; flex-direction:column } .sp-foot { min-width:0; grid-area:2/1 }
+.sp-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px 24px; padding:14px var(--pad) 6px }
+.sp-result { min-width:0 } .sp-head>.segmented { flex:none }
+.sp-label { font-size:15px; line-height:1.3; color:var(--ink-2) }
+.sp-figure { display:flex; align-items:flex-end; flex-wrap:wrap; gap:0 18px }
+.sp-figure strong { font:600 72px/1 var(--figures); font-variant-numeric:tabular-nums lining-nums; letter-spacing:-.012em }
+.sp-result.gain strong { color:var(--gain) }
+.sp-result.loss strong { color:var(--loss) }
+.sp-side { display:grid; justify-items:start; font-size:15px; line-height:1.35; padding-bottom:6px }
+.sp-unit { min-height:24px; color:var(--ink-2); text-decoration:underline; text-decoration-color:var(--line-2); text-underline-offset:3px }
+.sp-unit:hover { text-decoration-color:currentColor }
+.sp-verdict { font-size:16px; line-height:1.4; color:var(--ink-2); min-height:1.4em }
+.sp-none { display:none; padding:20px var(--pad) 40px }
+.sp-empty .sp-none { display:block }
+.sp-empty :is(.sp-world,.sp-probe) { display:none }
+.sp-world { position:relative; flex:1 1 auto; min-height:0 }
+.sp-world { display:grid }
+.sp-world .plot { height:auto; min-height:clamp(330px,calc(100vh - 506px),620px); margin:0; cursor:crosshair }
+.sp-world .plot:focus-visible { outline-offset:-3px }
+.sp-world .sp-space { height:clamp(340px,calc(100vh - 486px),600px); cursor:grab }
+.sp-axis { font-size:14px; fill:var(--ink-3) }
+.sp-pane { font-size:14px; fill:var(--ink-2) }
+.sp-net { fill:var(--brand); fill-opacity:.09 }
+.sp-net.loss { fill:var(--loss); fill-opacity:.12 }
+.sp-draw .sp-net.loss { fill-opacity:.14 }
+.sp-curve { fill:none; stroke:var(--brand); stroke-width:2; stroke-linejoin:round }
+.sp-curve.fall { stroke:var(--loss) }
+.sp-band { fill:var(--spread) }
+.sp-band.fee { fill:var(--charge) }
+.sp-end { font:600 22px var(--figures); fill:var(--brand) }
+.sp-end.fall { fill:var(--loss) }
+.sp-end.cost { fill:var(--charge); font-size:18px }
+.sp-mark.gain { fill:var(--gain-strong) }
+.sp-mark.loss { fill:var(--loss-strong) }
+.sp-mark.dim { opacity:.22 }
+.sp-zero { stroke:#7c879b; stroke-width:1; fill:none }
+.sp-dot { fill:var(--brand); stroke:var(--surface); stroke-width:2 }
+.sp-draw .sp-dot { fill:var(--loss) }
+.sp-value { font-size:15px; font-weight:600; fill:var(--ink); paint-order:stroke; stroke:var(--surface); stroke-width:5px; stroke-linejoin:round }
+.sp-notch { stroke-width:2; fill:none }
+.sp-notch.stop { stroke:var(--loss) } .sp-notch.target { stroke:var(--gain) }
+/* How the trades closed: one button beside each row of the lowest pane. */
+.sp-kinds { position:absolute; right:0; top:var(--lane-top); height:var(--lane-tall); width:158px; display:flex; flex-direction:column; justify-content:space-around; padding-left:10px }
+.sp-kind { display:flex; align-items:center; justify-content:space-between; gap:6px; flex:1; min-height:28px; padding:0 10px 0 8px; font-size:14px; line-height:1.2; white-space:nowrap }
+.sp-kind small { font-size:14px }
+.sp-kind:hover { background:var(--hover) }
+.sp-kind.here { box-shadow:inset 2px 0 var(--ink) }
+.sp-kind[aria-pressed=true] { background:var(--brand-weak); box-shadow:inset 2px 0 var(--brand) }
+.sp-probe { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:0 14px; padding:8px var(--pad); border-top:1px solid var(--line); font-size:15px; line-height:1.45 }
+.sp-probe p { grid-column:2; display:flex; flex-wrap:wrap; gap:0 16px; color:var(--ink-2) }
+.sp-probe :is(.sp-steps,.sp-open) { grid-row:1/3 }
+.sp-probe .sp-steps { grid-column:1 } .sp-probe .sp-open { grid-column:3 }
+.sp-probe b:not(.up,.down) { color:var(--ink) }
+.sp-steps { display:flex; gap:6px }
+.step { display:grid; place-items:center; width:max(36px,var(--hit)); height:max(36px,var(--hit)); border:1px solid var(--line-2); flex:none }
+.step:enabled:hover { background:var(--hover) }
+.sp-level { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 20px; padding:8px var(--pad); border-top:1px solid var(--line); font-size:15px }
+.sp-level p { display:flex; flex-wrap:wrap; gap:0 20px; color:var(--ink-2) }
+.sp-level p b:not(.up,.down) { color:var(--ink) }
+/* Room for the longest sentence, so a cost change never moves the page. */
+.luck { min-height:calc(2lh + 18px); padding:9px var(--pad); font-size:15px; line-height:1.4; color:var(--ink-2) }
+.luck b { color:var(--ink) }
+.sp-honest { display:flex; flex-wrap:wrap; align-items:center; gap:0 20px; min-height:44px; padding:2px var(--pad); border-top:1px solid var(--line); font-size:14px; color:var(--ink-2) }
+.sp-honest b { color:var(--cost) }
+.sp-honest button { display:inline-flex; align-items:center; gap:6px; min-height:var(--hit); min-width:44px; text-decoration:underline; text-decoration-color:var(--line-2); text-underline-offset:3px }
+.sp-honest button:hover { text-decoration-color:currentColor }
+.on-device { display:inline-flex; align-items:center; gap:6px; color:var(--ink) }
+
+.sp-costs { grid-area:1/2/3; min-width:0; border-left:1px solid var(--line); display:flex; flex-direction:column; padding-bottom:12px }
+.sp-costs>.card-head { padding:10px 14px 0 20px; min-height:0 }
+.sp-even-line { padding:0 20px 8px }
+.sp-even-line p { font-size:16px; line-height:1.3; color:var(--ink-2) }
+.sp-even-line p b { font:600 28px/1.2 var(--figures); font-variant-numeric:tabular-nums lining-nums; color:var(--ink); white-space:nowrap }
+.even-curve { position:relative; height:104px; margin:10px 26px 0 }
+.even-curve svg { display:block; width:100%; height:100%; overflow:visible }
+.even-up { fill:#dbe5fb } .even-down { fill:var(--loss-weak) }
+.even-line { fill:none; stroke:var(--ink); stroke-width:1.5; vector-effect:non-scaling-stroke; stroke-linejoin:round }
+.even-curve>i { position:absolute; width:11px; height:11px; margin:-5.5px; border-radius:50%; background:var(--brand); border:2px solid var(--surface) }
+.even-curve>span { position:absolute; font-size:14px; line-height:1; white-space:nowrap }
+.even-curve>span { color:var(--ink-3) }
+.even-from { left:0; transform:translateY(7px) } .even-to { right:0; transform:translateY(-20px) }
+.sp-dial { padding:0 20px 6px }
+.sp-dial.zoned>input[type=range] { --track:linear-gradient(to right,var(--brand) var(--profit),var(--none) var(--profit) var(--loss),var(--loss-strong) var(--loss)) }
+.sp-dial.zoned>input[type=range]::-webkit-slider-runnable-track { background:var(--track) }
+.sp-dial.zoned>input[type=range]::-moz-range-track { background:var(--track) }
+.sp-dial.zoned>input[type=range]::-moz-range-progress { background:none }
+.sp-rest { border-top:1px solid var(--line); padding:6px 20px }
+.sp-rest .slider { padding:3px 0 }
+@media(min-width:960px) and (pointer:fine) { .sp-rest .slider>input[type=range] { height:20px } }
+.sp-line { display:flex; flex-wrap:wrap; gap:0 22px; font-size:16px; line-height:1.5; color:var(--ink-2) }
+.sp-line span { display:inline-flex; align-items:center; gap:7px; white-space:nowrap }
+.sp-line span:before { content:""; width:12px; height:12px }
+.sp-line .sp-gross:before { height:0; border-top:2px solid var(--ink) }
+.sp-line .sp-spread:before { background:var(--spread); box-shadow:inset 0 0 0 1px #8fa4d3 } .sp-line .sp-fee:before { background:var(--charge) } .sp-line .sp-streak:before { background:var(--loss-strong) }
+.sp-line b { color:var(--ink) }
+/* The result at every cost: the product's own picture. */
+.sp-world .sp-picture { cursor:ew-resize; touch-action:pan-y; user-select:none; -webkit-user-select:none }
+.cost-kept { fill:var(--brand) } .cost-spread { fill:var(--spread) } .cost-fee { fill:var(--charge) } .cost-lost { fill:var(--loss-strong) }
+.cost-before { fill:none; stroke:var(--ink); stroke-width:2 } .cost-net { fill:none; stroke:var(--surface); stroke-width:2 }
+.cost-name { font-size:16px; font-weight:500 } .on-spread { fill:var(--ink) } .on-kept,.on-lost,.on-fee { fill:#fff }
+.cost-turn { fill:var(--navy); fill-opacity:.12 }
+.cost-even { font-size:16px; font-weight:600; fill:var(--ink) }
+.cost-dot { fill:var(--brand); stroke:var(--surface); stroke-width:2.5 } .cost-dot.loss { fill:var(--loss) }
+.sp-picture .rail-cut { cursor:grab } .sp-picture:active .rail-cut { cursor:grabbing }
+.compare-net { display:flex; align-items:center; justify-content:space-between; gap:8px 14px; font-size:15px; color:var(--ink-2) }
+.compare-net>div { display:grid; min-width:0 }
+.compare-net.idle { justify-content:flex-start; font-size:14px; color:var(--ink-3) }
+.compare-net button { display:inline-flex; align-items:center; gap:6px; min-height:var(--hit); padding:0 10px; border:1px solid var(--line-2) }
+.compare-net button:hover { background:var(--hover) }
+.sp-compare { border-top:1px solid var(--line); padding:7px 20px; min-height:64px; display:grid; align-items:center }
+.cost-lab { padding:0 20px 8px }
+.cost-lab .btn { width:100% }
+.why-cost { display:inline-flex; align-items:center; gap:6px; min-height:max(36px,var(--hit)); font-size:14px; font-weight:500; color:var(--brand); text-decoration:underline; text-underline-offset:3px }
+.cost-lab.testing #stress-costs { background:var(--cost-weak); border-color:var(--charge) }
+.model-more { border-top:1px solid var(--line); padding:4px 20px 0 }
+.model-more .helper { padding-bottom:10px }
+#content .sp-stage~.note { padding:12px var(--pad) }
+
+/* The outcome map and the ledger under it. */
+.ledger { display:grid; gap:1px; background:var(--line)!important; min-width:0 }
+.outcome-panel .map-run { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; padding:0 var(--pad) 10px }
+.map-run button { min-height:var(--hit); padding:0 12px; font-size:15px; border:1px solid var(--line-2) }
+.map-run button:hover { background:var(--hover) }
+.map-scale { display:flex; justify-content:space-between; padding:0 var(--pad) 6px; font-size:14px; color:var(--ink-3) }
+.trade-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(28px,1fr)); gap:2px; margin:0 var(--pad) 14px; cursor:pointer; touch-action:pan-y; user-select:none; -webkit-user-select:none }
+.trade-tile { display:grid; place-items:center; height:28px; font-size:15px; font-weight:600; line-height:1 }
+.trade-tile.wins { background:#c9e3d6; color:#0c4c34 }
+.trade-tile.losses { background:#f2cbc7; color:#7c1f19 }
+.trade-tile.flat { background:var(--line); color:var(--ink) }
+.trade-tile.unscored { background:var(--surface); color:var(--ink-2); border:1px dashed var(--ink-3) }
+.trade-tile[aria-current] { box-shadow:0 0 0 2px var(--ink) }
+.trade-tile:disabled { opacity:.3 }
+.map-bottom button { min-height:var(--hit); min-width:44px; font-weight:500 }
+.map-bottom { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px var(--pad); border-top:1px solid var(--line); font-size:15px }
+.tile-readout { overflow-wrap:anywhere }
+.map-filters b { margin-left:3px }
+
+@media(max-width:959px),(pointer:coarse) {
+  .trade-grid { grid-template-columns:repeat(auto-fill,minmax(44px,1fr)); gap:1px } .trade-tile { height:44px }
+  .sp-unit { min-height:44px } .sp-side { align-items:center }
+  .sp-kinds { position:static; width:auto; height:auto; flex-direction:row; justify-content:stretch; padding:0; border-top:1px solid var(--line) }
+  .sp-kind { display:grid; justify-content:start; justify-items:start; align-content:center; gap:0; min-height:50px; padding:4px 10px; border-radius:0 }
+  .sp-kind+.sp-kind { border-left:1px solid var(--line) }
+  .sp-kind.here { box-shadow:inset 0 2px var(--ink) }
+}
+@media(max-width:1100px) { .sp-stage { grid-template-columns:minmax(0,1fr) 320px } .sp-side { display:flex; gap:0 14px } .sp-figure strong { font-size:64px } }
+@media(max-width:859px) {
+  .sp-stage { display:block }
+  .sp-costs { border-left:0; position:relative; padding:8px 0 0 } .sp-foot { border-top:1px solid var(--line) }
+  /* The chart leads straight into its own control, so the panel's title gives way to the break-even. */
+  .sp-costs>.card-head { position:absolute; right:0; top:4px; padding:0 } .sp-costs>.card-head h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .sp-even-line { padding-right:56px!important }
+  .sp-world .plot { min-height:380px } .sp-world .sp-space { height:380px }
+  .sp-costs>:is(.sp-even-line,.sp-dial,.sp-rest,.sp-compare,.cost-lab,.model-more) { padding-inline:var(--pad) }
+  .even-curve { margin-inline:calc(var(--pad) + 6px) }
+}
+@media(max-width:699px) {
+  .sp-head { display:grid; grid-template-columns:minmax(0,1fr); padding:8px var(--pad) 4px; gap:8px }
+  .sp-head .segmented { display:flex } .sp-head .segmented button { flex:1; padding-inline:4px }
+  .sp-label { font-size:14px }
+  .sp-figure strong { font-size:58px }
+  .sp-figure { flex-wrap:nowrap; gap:0 12px }
+  .sp-side { display:grid; font-size:14px; padding:0 }
+  .sp-unit { min-height:44px; margin:-10px 0 -12px; text-align:left }
+  .sp-verdict { font-size:14.5px }
+  /* The three terms of the sum in one row: name over figure. */
+  .sp-line { display:grid; grid-template-columns:repeat(3,auto); justify-content:space-between; gap:0 8px; font-size:13.5px; line-height:1.3; padding:4px 0 5px }
+  .sp-line span { display:grid; grid-template-columns:auto auto; justify-content:start; gap:0 5px } .sp-line span:before { width:10px; height:10px } .sp-line b { grid-column:2; font-size:15px }
+  .sp-draw .sp-line span { display:inline-flex }
+  .cost-name,.cost-even { font-size:14px }
+  .sp-world .plot { min-height:clamp(230px,calc(100svh - 564px),420px) } .sp-stage:not(.sp-cost) .sp-world .plot { min-height:320px } .sp-world .sp-space { height:330px }
+  .sp-probe { grid-template-columns:minmax(0,1fr) auto auto; gap:6px 8px }
+  .sp-probe p { grid-column:1/-1; gap:0 12px; font-size:14px }
+  .sp-probe .sp-steps { grid-column:2; grid-row:3 } .sp-probe .sp-open { grid-column:3; grid-row:3 }
+  .luck { min-height:calc(5lh + 18px); font-size:14.5px }
+  .sp-honest .push { margin-left:0 } .sp-even-line p b { font-size:26px } .sp-even-line { padding-bottom:4px }
+  .map-filters { width:100%; overflow:auto } .map-filters button { flex:1; padding-inline:8px; font-size:14px; min-width:max-content }
+  .map-bottom { flex-wrap:wrap }
+}
+@media(max-width:959px) and (max-height:480px) { .sp-world .plot { min-height:270px } .sp-world .sp-space { height:270px } }

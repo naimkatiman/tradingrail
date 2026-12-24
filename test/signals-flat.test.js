@@ -10,22 +10,17 @@ const data=example()
 const r=analyze('signals',data)
 const ctx={data,view:'signals',chart:'result',lite:true}
 
-// Lite's flat drawing on a stand-in host: it writes its picture into the
-// svg's innerHTML, so the marks can be read back without a browser.
-function draw({width=1440,height=930,small=false}={}){
+// The chart on a stand-in host: it writes its picture into the svg's
+// innerHTML, so the marks can be read back without a browser.
+function draw({width=1100,height=420,model=signalModel(chartData(ctx,r).points)}={}){
   const noop=()=>{}
-  const node=()=>({style:{setProperty:noop},classList:{add:noop,remove:noop,contains:()=>false,toggle:noop},dataset:{},setAttribute:noop,removeAttribute:noop,addEventListener:noop,removeEventListener:noop})
   const svg={innerHTML:''}
-  const host={...node(),clientWidth:width,clientHeight:height,querySelector:()=>svg,parentElement:node(),ownerDocument:{defaultView:{requestAnimationFrame:noop}}}
-  const targets={tag:node(),kinds:[node(),node(),node(),node()],rows:[node(),node(),node(),node()],relay:[]}
-  const handlers={current:()=>0,select:noop,quiet:noop,hover:noop,lean:noop,flat:noop,veiled:()=>true,half:()=>0,lead:()=>0,aside:()=>0,roof:()=>0,
-    small:phone=>phone||small,row:phone=>phone||small,inset:({width:w})=>w<700?{top:200,bottom:180,left:8,right:10}:{top:200,bottom:140,left:43,right:43}}
+  const host={style:{setProperty:noop},classList:{add:noop,remove:noop},dataset:{},setAttribute:noop,removeAttribute:noop,addEventListener:noop,removeEventListener:noop,
+    clientWidth:width,clientHeight:height,querySelector:()=>svg,parentElement:{style:{setProperty:noop}},ownerDocument:{defaultView:{requestAnimationFrame:noop}}}
   const saved=globalThis.ResizeObserver
   globalThis.ResizeObserver=class{observe(){}disconnect(){}}
   try{
-    const chart=signalChart(host,targets,handlers)
-    const model=signalModel(chartData(ctx,r).points)
-    chart.set(model)
+    signalChart(host,{},{current:()=>0,select:noop,quiet:noop}).set(model)
     return {svg:svg.innerHTML,model}
   }finally{globalThis.ResizeObserver=saved}
 }
@@ -35,7 +30,7 @@ test('every SignalProof class the stylesheet names is written by the view, and e
   const {readFileSync,readdirSync}=await import('node:fs')
   const dir=new URL('../app/',import.meta.url)
   const js=readdirSync(dir).filter(f=>/^signals-.*\.js$/.test(f)).map(f=>readFileSync(new URL(f,dir),'utf8')).join('\n')
-  const css=readFileSync(new URL('signals-stage.css',dir),'utf8')
+  const css=readFileSync(new URL('signals.css',dir),'utf8')
   const styled=new Set(Array.from(css.matchAll(/\.(sp-[\w-]+)/g),m=>m[1]))
   const toggled=new Set(Array.from(js.matchAll(/classList\.(?:add|remove|toggle)\('(sp-[\w-]+)'/g),m=>m[1]))
   // Known, left for their own pass: .sp-sum is also read by main.js, sp-open by nothing yet.
@@ -44,18 +39,29 @@ test('every SignalProof class the stylesheet names is written by the view, and e
   assert.deepEqual([...toggled].filter(c=>!later.has(c)&&!styled.has(c)),[])
 })
 
-// A phone reads a held exit's date in the headline, as the 3D stand does, so Lite prints no dates under its lane there.
-test('Lite prints the run dates under the lane on a wide screen and none on a phone',()=>{
-  const dates=svg=>Array.from(svg.matchAll(/<text class="sp-axis"[^>]*>(\d{2} [A-Z][a-z]{2})<\/text>/g),m=>m[1])
-  assert.ok(dates(draw().svg).length>=2)
-  assert.deepEqual(dates(draw({width:390,height:844}).svg),[])
-  assert.deepEqual(dates(draw({width:844,height:390,small:true}).svg),[])
-  // The levels still print on a phone.
-  assert.match(draw({width:390,height:844}).svg,/<text class="sp-axis"[^>]*>0R<\/text>/)
+// A phone needs dates too: at least three, clear of one another.
+test('the run dates and the R levels print under and beside the chart at every width',()=>{
+  const dates=svg=>Array.from(svg.matchAll(/<text(?: class="rail-tick")?[^>]*>(\d{2} [A-Z][a-z]{2})(?: \d\d:\d\d)?<\/text>/g),m=>m[1])
+  for(const size of [{},{width:350,height:420},{width:800,height:300}]){
+    const {svg}=draw(size)
+    assert.ok(dates(svg).length>=3,JSON.stringify(size)+' '+dates(svg))
+    assert.match(svg,/<text class="sp-axis"[^>]*>0R<\/text>/)
+    assert.doesNotMatch(svg,/NaN|undefined|Infinity/)
+  }
 })
 
-// Evidence: the 3D lane drew time exits at full width while Lite still drew them at half width.
-test('Lite draws every lane mark at one width, as the 3D lane does: the row says how a trade closed',()=>{
+test('a long run is drawn whole: 5,000 exits keep every trade, to the last one',()=>{
+  const base=signalModel(chartData(ctx,r).points),points=Array.from({length:5001},(_,i)=>{
+    const p=chartData(ctx,r).points[i?1+(i-1)%base.n:0]
+    return i?{...p,t:Date.UTC(2020,0,1)+i*3600000}:p
+  })
+  const model=signalModel(points),{svg}=draw({model})
+  assert.equal(model.n,5000)
+  assert.equal((svg.match(/<rect class="sp-mark /g)||[]).length,5000)
+  assert.doesNotMatch(svg,/NaN|undefined|Infinity/)
+})
+
+test('every trade mark has one width: the row says how a trade closed',()=>{
   const {svg,model}=draw()
   const widths=Array.from(svg.matchAll(/<rect class="sp-mark (?:gain|loss)[^"]*" x="[^"]*" y="[^"]*" width="([^"]*)"/g),m=>+m[1])
   assert.equal(widths.length,model.n)

@@ -20,5 +20,6 @@ coverage/
 local/
 !online/demo.html
 !online/quotes.html
+!app/OFL.txt
 # Synthetic statement for tests, no real account data.
 !test/fixtures/mt4-statement.htm

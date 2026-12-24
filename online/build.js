@@ -1,7 +1,6 @@
 import '../offline.js'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { buildOgPng } from './og.js'
 import { guides, guidePage, guideIndex } from './guides.js'
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8').replaceAll('\r\n','\n')
@@ -63,13 +62,14 @@ const home=read('../dist/TradingRail.html')
   .replace('<html lang="en">','<html lang="en" data-online>')
   .replace("connect-src 'none';","connect-src 'none'; frame-src 'self';")
 write('index.html',home)
-write('og.png',buildOgPng())
+write('og.png',readFileSync(new URL('./og.png',import.meta.url)))
 write('robots.txt',robots)
 write('sitemap.xml',sitemap)
 write('llms.txt',llms)
 for(const name of ['demo','quotes']){
   const demo=name==='demo'
-  const markup=read(name+'.html')
+  // The page carries its own fonts: nothing else is requested.
+  const markup=read(name+'.html').replace(/url\((\.\.\/app\/[a-z-]+\.woff2)\)/g,(_,font)=>'url(data:font/woff2;base64,'+readFileSync(new URL(font,import.meta.url)).toString('base64')+')')
   const code=read(name+'.js')
   const script=demo?code.replace("import { demoClient } from './stocks.js'",()=>read('stocks.js').replace('export function demoClient','function demoClient')):code
   if(/<\/script|^(?:export|import) /im.test(script))throw Error('Unexpected script content')
@@ -77,7 +77,7 @@ for(const name of ['demo','quotes']){
     'https://biquote.io wss://biquote.io'
   const css=markup.match(/<style>([\s\S]+?)<\/style>/)?.[1]
   if(!css)throw Error('Missing page style')
-  const policy=`default-src 'none'; script-src 'sha256-${sha(script)}'; style-src 'sha256-${sha(css)}'; img-src data:; connect-src ${connect}; object-src 'none'; base-uri 'none'; form-action 'none'`
+  const policy=`default-src 'none'; script-src 'sha256-${sha(script)}'; style-src 'sha256-${sha(css)}'; img-src data:; font-src data:; connect-src ${connect}; object-src 'none'; base-uri 'none'; form-action 'none'`
   const slot=`<script src="./${name}.js"></script>`
   if(!markup.includes(slot)||!markup.includes('<head>'))throw Error('Missing embed target')
   const html=markup.replace('<head>',()=>`<head>\n<meta http-equiv="Content-Security-Policy" content="${policy}">`)

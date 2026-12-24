@@ -46,7 +46,7 @@ function showReview(panel,market,units,save) {
     <small>Quote currency · ${fmt(units)} base units</small>
   </div>
   <p>Median spread <b>${fmt(median)}</b> · P95 <b>${fmt(p95)}</b> in price units</p>
-  <div class="tick-legend"><b>UTC hour</b><span>Median</span><span>P95</span></div>
+  <div class="tick-legend"><b>Spread by UTC hour, 0 to ${fmt(scale)}</b><span>Median</span><span>P95</span></div>
   <div class="tick-hours" role="group" aria-label="Hours with paired quotes">${columns}</div>
   <div class="tick-reading" role="status"></div>
   <p class="tick-caption">Only hours with data appear. Each tick counts equally. P95 means at least 95% of quotes had this spread or less. Cost is spread × units, before commission or slippage.</p>${contribute}`
