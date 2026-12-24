@@ -14,6 +14,7 @@ import { tradeReview } from './lib/trade-review.js'
 import { beatRandom, unseenSharpe } from './lib/beat-random.js'
 import { sharpeSentence } from './lib/sharpe-gate.js'
 import { randomSentence } from './lib/random-entries.js'
+import { peekCheck } from './lib/peek.js'
 import { extractTelegram, extractedCsv, SKIP_REASONS } from './lib/telegram-extract.js'
 
 const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
@@ -152,6 +153,24 @@ export const TOOLS = [
         month: { type: 'string', description: 'Optional YYYY-MM UTC month filter for kind="tradeclaw".' },
         demo: { type: 'string', enum: ['XAUUSD', 'BTCUSDT'], description: 'Synthetic baseline when verifying a holygrail/0.1 report.' },
         view: { type: 'string', enum: ['signals', 'lab', 'journal', 'risk'] }
+      }
+    }
+  },
+  {
+    name: 'check_lookahead',
+    description: 'Look-ahead check: compare signals a strategy produced on full prices with the signals it produced on prices cut after a known bar. Any signal at or before the cut that changed, vanished or appeared means the strategy used future prices. Returns verdict clean, peeks or none, with each differing signal.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['cutAt'],
+      properties: {
+        fullPath: { type: 'string', description: 'Signals CSV from the run on full prices.' },
+        cutPath: { type: 'string', description: 'Signals CSV from the run on shortened prices.' },
+        fullText: { type: 'string', description: 'Inline CSV (alternative to fullPath).' },
+        cutText: { type: 'string', description: 'Inline CSV (alternative to cutPath).' },
+        cutAt: { type: 'string', description: 'Time of the last price kept in the shortened run (ISO or YYYY-MM-DD HH:mm:ss).' },
+        graceMinutes: { type: 'number', description: 'Ignore signals this many minutes before the cut (default 0).' },
+        offset: { type: 'number', description: 'Signal file clock offset in minutes east of UTC (default 0).' }
       }
     }
   },
@@ -304,6 +323,16 @@ export async function callMcpTool(name, args = {}) {
       return checkReport(JSON.stringify(payload), current)
     }
     throw Error(`Unsupported verification kind: ${kind}`)
+  }
+  if (name === 'check_lookahead') {
+    const full = args.fullPath ? await readLocalText(args.fullPath) : args.fullText
+    const cut = args.cutPath ? await readLocalText(args.cutPath) : args.cutText
+    if (typeof full !== 'string' || typeof cut !== 'string') throw Error('Supply both signal sets: fullPath or fullText, and cutPath or cutText.')
+    return peekCheck(full, cut, {
+      cutAt: args.cutAt,
+      graceMinutes: asFiniteNumber(args.graceMinutes, 'graceMinutes') ?? 0,
+      offset: asFiniteNumber(args.offset, 'offset') ?? 0
+    })
   }
   if (name === 'extract_telegram_signals') {
     const text = args.filePath ? await readLocalText(args.filePath) : args.text
