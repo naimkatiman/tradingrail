@@ -1,0 +1,147 @@
+[
+  {
+    "name": "desk: first visit shows the welcome",
+    "ok": true,
+    "detail": "What do your trades say?"
+  },
+  {
+    "name": "desk: Check my trades opens the trade import",
+    "ok": true,
+    "detail": "journal"
+  },
+  {
+    "name": "desk: welcome shows only once",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "desk: Lab compares signals with random entries",
+    "ok": true,
+    "detail": "142ms These signalsRandom entriesAverage per signal after costs, from the 0R lineRandom entries. Random entries in the same market made −0.05R a signal on average; these made +0.36R. Fewer than 1% of 1,000 random sets di"
+  },
+  {
+    "name": "desk: daily P&L calendar shows traded days",
+    "ok": true,
+    "detail": "22"
+  },
+  {
+    "name": "desk: Checkup models a day stop",
+    "ok": true,
+    "detail": "Model Stopping once a day is down 3× your median loss skips 11 trades and raises net Small sample · Day stop+14.03Down 3×"
+  },
+  {
+    "name": "desk: import with remember",
+    "ok": true,
+    "detail": "Local files loaded. Remembered on this device."
+  },
+  {
+    "name": "desk: reload reopens the files",
+    "ok": true,
+    "detail": "Reopened your files from 25 Dec 2026. Clear data forgets them. · TraderDNA Where do these trades lose money? Account Local files 128 positions 05"
+  },
+  {
+    "name": "desk: same view after reload",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "desk: clear data forgets the files",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "desk: unticked import is not kept",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "desk: Lab switches to 3D and back",
+    "ok": true,
+    "detail": "true 1.2 bps"
+  },
+  {
+    "name": "desk: MT4 statement imports",
+    "ok": true,
+    "detail": "Local files loaded. · Reported net −11.75 Currency not read from file Win rate 50.0% 1 of 2 positions Flagged positions 1 Each counted once Ma"
+  },
+  {
+    "name": "desk: share image names the costliest entry hours",
+    "ok": true,
+    "detail": "12–16 · TraderDNA. Local data. Reported net result -11.75. Positive 1 of 2. Entries 12–16 UTC -218.25. Drawdown -218.25. Flagged 1. Account currency · Closed positions "
+  },
+  {
+    "name": "desk: no page errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone: first visit shows the welcome",
+    "ok": true,
+    "detail": "What do your trades say?"
+  },
+  {
+    "name": "phone: Check my trades opens the trade import",
+    "ok": true,
+    "detail": "journal"
+  },
+  {
+    "name": "phone: welcome shows only once",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone: Lab compares signals with random entries",
+    "ok": true,
+    "detail": "135ms These signalsRandom entriesAverage per signal after costs, from the 0R lineRandom entries. Random entries in the same market made −0.05R a signal on average; these made +0.36R. Fewer than 1% of 1,000 random sets di"
+  },
+  {
+    "name": "phone: daily P&L calendar shows traded days",
+    "ok": true,
+    "detail": "22"
+  },
+  {
+    "name": "phone: Checkup models a day stop",
+    "ok": true,
+    "detail": "Model Stopping once a day is down 3× your median loss skips 11 trades and raises net Small sample · Day stop+14.03Down 3×"
+  },
+  {
+    "name": "phone: import with remember",
+    "ok": true,
+    "detail": "Local files loaded. Remembered on this device."
+  },
+  {
+    "name": "phone: reload reopens the files",
+    "ok": true,
+    "detail": "Reopened your files from 25 Dec 2026. Clear data forgets them. · TraderDNA Account Local files 05 Jan – 26 Jan 2026"
+  },
+  {
+    "name": "phone: same view after reload",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone: clear data forgets the files",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone: unticked import is not kept",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone: Lab switches to 3D and back",
+    "ok": true,
+    "detail": "true 1.2"
+  },
+  {
+    "name": "phone: MT4 statement imports",
+    "ok": true,
+    "detail": "Local files loaded. · Reported net −11.75 Currency not read from file Win rate 50.0% 1 of 2 positions Flagged positions 1 Each counted once Ma"
+  },
+  {
+    "name": "phone: no page errors",
+    "ok": true,
+    "detail": ""
+  }
+]
