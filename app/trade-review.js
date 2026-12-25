@@ -32,7 +32,7 @@ const bare=g=>named(g).replace(/ UTC.*$/,'')
 // A bucket's short name under its bar.
 const short=(lens,g)=>lens==='timing'?g.short+'–'+pad(Number(g.short)+4):g.short
 // A bucket's name in the reading line: the window without its zone, the cap, the charge.
-const plain=(lens,g)=>lens==='timing'?bare(g):lens==='size'?g.short+' cap':lens==='stop'?g.short+' stop':g.label
+const plain=(lens,g)=>lens==='timing'?bare(g):lens==='size'?g.short+' cap':lens==='stop'?(g.key[0]==='l'?g.key.slice(1)+'-loss stop':g.short+' stop'):g.label
 
 // The lens a trader opens on: the bucket that answers "where do I lose".
 // Entry time and charges open on their most negative bucket; size cap on the
@@ -128,9 +128,9 @@ export function phrase(lens,g,demo){
   const n=g.indices.length,label='<span>'+escape(named(g))+'</span>',v=g.value
   if(v===null)return lens==='size'?'A size cap needs five earlier closes in the same market':lens==='costs'?'No itemized charges in this file':lens==='stop'?'No losing trades to set a stop by':'No trades opened '+label
   if(lens==='stop'){
-    const rule='<span>'+escape(g.short)+' a day</span>'
-    if(!n)return '<i>Model</i> No day reached '+rule
-    return '<i>Model</i> Stopping after '+rule+' skips <b>'+count(n)+'</b> and'+(!shade(v)?' changes nothing':v>0?' raises net':' lowers net')
+    const rule='<span>'+escape(g.rule)+'</span>'
+    if(!n)return '<i>Model</i> No day called for stopping '+rule
+    return '<i>Model</i> Stopping '+rule+' skips <b>'+count(n)+'</b> and'+(!shade(v)?' changes nothing':v>0?' raises net':' lowers net')
   }
   if(lens==='timing'){
     if(v<=-.005)return label+' entries lose most'
@@ -189,7 +189,7 @@ export function connectReview(ctx,r,save){
   })
   function evidence(){
     const n=indices.length,start=state.page*cut
-    get('#ck-title').innerHTML=n?count(n)+' <small>'+escape(state.lens==='size'?group.short+' usual size':state.lens==='stop'?'skipped, '+group.short+' stop':named(group))+'</small>':'Trade details'
+    get('#ck-title').innerHTML=n?count(n)+' <small>'+escape(state.lens==='size'?group.short+' usual size':state.lens==='stop'?'skipped by the '+plain('stop',group):named(group))+'</small>':'Trade details'
     list.innerHTML=n?indices.slice(start,start+cut).map(i=>rowButton(state.lens,group,r.rows[i],i,broker,offset)).join(''):
       '<p class="review-missing">'+(group.value===null?'No supporting trades in this file.':state.lens==='stop'?'No day reached this stop.':'No positions exceeded this size cap.')+'</p>'
     pages.hidden=n<=cut

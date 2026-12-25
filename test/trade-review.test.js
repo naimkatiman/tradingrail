@@ -104,7 +104,7 @@ test('a day stop skips the entries after the rule triggers, on the trader clock'
   assert.equal(by['2 losses'].positive, 5); assert.equal(by['2 losses'].negative, -50)
   assert.deepEqual(by['3 losses'].indices, []); assert.equal(by['3 losses'].value, 0)
   // Down 30 = 3 median losses after the second close.
-  assert.deepEqual(by['3× median loss'].indices, [2, 3])
+  assert.deepEqual(by['Down 3×'].indices, [2, 3])
   // A trade still open when the loss closes is not skipped.
   const overlap = tradeReview([{ open: t0, t: t0 + 3 * h, net: -10 }, { open: t0 + h, t: t0 + 2 * h, net: 40 }], 0).stop[0]
   assert.deepEqual(overlap.indices, [])
