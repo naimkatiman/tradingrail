@@ -128,7 +128,8 @@ export function phrase(lens,g,demo){
   const n=g.indices.length,label='<span>'+escape(named(g))+'</span>',v=g.value
   if(v===null)return lens==='size'?'A size cap needs five earlier closes in the same market':lens==='costs'?'No itemized charges in this file':lens==='stop'?'No losing trades to set a stop by':'No trades opened '+label
   if(lens==='stop'){
-    const rule='<span>'+escape(g.rule)+'</span>'
+    // Only the rule's figure is the highlighted span, so the sentence can wrap.
+    const k=g.key.slice(1),rule=g.key[0]==='l'?'after <span>'+k+' losing '+(k==='1'?'trade':'trades')+'</span> in a day':'once a day is down <span>'+k+'× your median loss</span>'
     if(!n)return '<i>Model</i> No day called for stopping '+rule
     return '<i>Model</i> Stopping '+rule+' skips <b>'+count(n)+'</b> and'+(!shade(v)?' changes nothing':v>0?' raises net':' lowers net')
   }
