@@ -7,7 +7,7 @@
 .ck { display:grid; grid-template-columns:minmax(0,1fr) 384px }
 .ck-main { min-width:0; display:flex; flex-direction:column }
 /* What each lens found, side by side: the open one leads into the chart. */
-.ck-lenses { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-bottom:1px solid var(--line) }
+.ck-lenses { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-bottom:1px solid var(--line) }
 .ck-lenses button { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:0 8px; padding:9px var(--pad) 10px; border-radius:0; color:var(--ink-2); font-size:15px }
 .ck-lenses button+button { border-left:1px solid var(--line) }
 .ck-lenses b { grid-column:1/3; grid-row:2; font:600 24px/1.2 var(--figures); font-variant-numeric:tabular-nums lining-nums; color:var(--ink-3) }
