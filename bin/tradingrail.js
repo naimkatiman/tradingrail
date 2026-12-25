@@ -11,7 +11,11 @@ import { report, checkReport } from '../lib/reports.js'
 import { spreadStats } from '../lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex } from '../lib/spread-index.js'
 import { startMcpServer } from '../mcp.js'
+import { peekCheck, peekText, suggestCuts } from '../lib/peek.js'
 import { extractTelegram, extractedCsv, SKIP_REASONS } from '../lib/telegram-extract.js'
+import { beatRandom, unseenSharpe } from '../lib/beat-random.js'
+import { sharpeSentence } from '../lib/sharpe-gate.js'
+import { randomSentence } from '../lib/random-entries.js'
 import { formatAuditText, formatAuditMarkdown, formatIndexMarkdown } from '../lib/cli-format.js'
 import { edgeSentence } from '../lib/edge.js'
 import { appendFile } from 'node:fs/promises'
@@ -26,6 +30,10 @@ Usage:
   tradingrail template <kind> [SYMBOL]  Print a synthetic sample file (${Object.keys(templates).join(', ')})
   tradingrail telegram <result.json> [--symbol SYM] [--target first|last] [--zone skip|first|mid]
                                         Turn a Telegram Desktop channel export into a signal CSV to review
+  tradingrail peek --full <a.csv> --cut <b.csv> --cut-at <time> [--grace <min>]
+                                        Catch signals that used prices from the future (exit 3);
+                                        --cut-at is the last price time in the shortened run.
+                                        "peek --suggest --full <a.csv>" picks good cut times
   tradingrail audit [options]           Replay signals, stress strategies, or check reports (+ CI gates)
   tradingrail spreads [options]         Measure observed MT5/tick spreads by UTC hour or emit a signed receipt
   tradingrail index verify <files...>   Verify tradingrail-spread/0.1 receipts
@@ -39,6 +47,10 @@ CI gate options for "tradingrail audit":
   --fail-if-expectancy-lte <R>          Exit code 3 if net expectancy per signal <= R
   --fail-if-cost-share-gte <pct>        Exit code 3 if modeled costs consume >= pct% of positive gross R
   --require-edge                        Exit code 3 unless the result is unlikely to be luck
+  --beat-random                         Exit code 3 unless the signals beat random entries in the
+                                        same market (removes a rising market's free profit)
+  --min-sharpe <n>                      Exit code 3 unless the unseen part's Sharpe after costs is at
+                                        least n a year and clearly above luck for --trials versions
   --trials <n>                          Versions you tried before keeping this one (default 1);
                                         more versions need more evidence
   --quiet                               Suppress report stdout
@@ -86,6 +98,14 @@ function evaluateGates(doc, gates) {
       if (share >= gates.costShareGte) failures.push(`Modeled cost share ${share.toFixed(2)}% >= threshold ${gates.costShareGte}%`)
     }
   }
+  if (gates.beatRandom) {
+    if (!doc.beatRandom) failures.push('Gate --beat-random requires signals or lab view.')
+    else if (doc.beatRandom.status !== 'beats') failures.push(randomSentence(doc.beatRandom))
+  }
+  if (gates.minSharpe !== undefined) {
+    if (!doc.sharpeGate) failures.push('Gate --min-sharpe requires signals or lab view.')
+    else if (doc.sharpeGate.status !== 'pass') failures.push(sharpeSentence(doc.sharpeGate))
+  }
   if (gates.requireEdge) {
     if (!doc.evidence) failures.push('Gate --require-edge requires signals or lab view.')
     else if (doc.evidence.status !== 'proven') failures.push(edgeSentence(doc.evidence))
@@ -98,7 +118,7 @@ async function runAudit(args) {
   const numeric = [
     'offset', 'interval', 'gap', 'delay', 'minutes', 'spread', 'slip', 'fee',
     'length', 'stopBps', 'reward', 'fraction', 'riskPct', 'trials',
-    'fail-if-net-lte', 'fail-if-expectancy-lte', 'fail-if-cost-share-gte'
+    'fail-if-net-lte', 'fail-if-expectancy-lte', 'fail-if-cost-share-gte', 'min-sharpe'
   ]
   const text = /** @type {const} */ ({ type: 'string', multiple: false })
   const { values: v } = parseArgs({
@@ -107,12 +127,12 @@ async function runAudit(args) {
     options: {
       help: { type: 'boolean', short: 'h' },
       quiet: { type: 'boolean', short: 'q' },
-      'require-edge': { type: 'boolean' }, trials: text,
+      'require-edge': { type: 'boolean' }, 'beat-random': { type: 'boolean' }, trials: text,
       format: text, summary: text,
       prices: text, signals: text, trades: text, equity: text, view: text, rule: text, symbol: text, demo: text, verify: text,
       offset: text, interval: text, gap: text, delay: text, minutes: text, spread: text, slip: text, fee: text,
       length: text, stopBps: text, reward: text, fraction: text, riskPct: text,
-      'fail-if-net-lte': text, 'fail-if-expectancy-lte': text, 'fail-if-cost-share-gte': text
+      'fail-if-net-lte': text, 'fail-if-expectancy-lte': text, 'fail-if-cost-share-gte': text, 'min-sharpe': text
     }
   })
   if (v.help) return console.log(usage)
@@ -137,11 +157,22 @@ async function runAudit(args) {
     if (!check.ok) process.exitCode = 2
     return
   }
+  // Beside the digest, like the luck test. Computed when asked for or shown to a person.
+  if (v['beat-random'] || format !== 'json' || v.summary) {
+    const compared = beatRandom(view, data, controls)
+    if (compared) doc.beatRandom = compared
+  }
+  if (params['min-sharpe'] !== undefined || format !== 'json' || v.summary) {
+    const gate = unseenSharpe(view, data, controls, params['min-sharpe'] ?? 1.5)
+    if (gate) doc.sharpeGate = gate
+  }
   const failures = evaluateGates(doc, {
     netLte: params['fail-if-net-lte'],
     expectancyLte: params['fail-if-expectancy-lte'],
     costShareGte: params['fail-if-cost-share-gte'],
-    requireEdge: v['require-edge']
+    requireEdge: v['require-edge'],
+    beatRandom: v['beat-random'],
+    minSharpe: params['min-sharpe']
   })
   if (!v.quiet) {
     if (format === 'text') console.log(formatAuditText(doc, failures))
@@ -299,6 +330,34 @@ async function runTelegram(args) {
   console.error(lines.join('\n'))
 }
 
+async function runPeek(args) {
+  const { values: v } = parseArgs({ args, allowPositionals: false, options: {
+    help: { type: 'boolean', short: 'h' }, full: { type: 'string' }, cut: { type: 'string' }, 'cut-at': { type: 'string' },
+    grace: { type: 'string' }, offset: { type: 'string' }, format: { type: 'string' }, summary: { type: 'string' },
+    suggest: { type: 'boolean' }
+  } })
+  if (v.help) return console.log(usage)
+  if (v.suggest) {
+    if (!v.full) throw Error('Give --full <signals from the full prices>.')
+    const cuts = suggestCuts(await readLocalText(v.full), { offset: v.offset === undefined ? 0 : number(v.offset, 'offset') })
+    return console.log([
+      'Rerun your strategy on prices that end at each of these times (keep that bar, drop every later one),',
+      'then compare each run with --cut-at set to the same time:', '', ...cuts.map(c => '  ' + c)
+    ].join('\n'))
+  }
+  if (!v.full || !v.cut) throw Error('Give --full <signals from the full prices> and --cut <signals from the shortened prices>.')
+  const format = v.format ?? 'text'
+  if (!['json', 'text'].includes(format)) throw Error('Use --format text or json.')
+  const result = peekCheck(await readLocalText(v.full), await readLocalText(v.cut), {
+    cutAt: v['cut-at'],
+    graceMinutes: v.grace === undefined ? 0 : number(v.grace, 'grace'),
+    offset: v.offset === undefined ? 0 : number(v.offset, 'offset')
+  })
+  console.log(format === 'json' ? JSON.stringify(result, null, 2) : peekText(result))
+  if (v.summary) await appendFile(v.summary, '```text\n' + peekText(result) + '\n```\n')
+  if (result.verdict === 'peeks') process.exitCode = 3
+}
+
 function runTemplate(args) {
   const [kind, symbol = 'XAUUSD'] = args
   if (!kind || !(kind in templates)) throw Error('Choose a template: ' + Object.keys(templates).join(', ') + '.')
@@ -322,6 +381,7 @@ async function main() {
   if (command === 'init') return runInit(rest)
   if (command === 'template') return runTemplate(rest)
   if (command === 'telegram') return runTelegram(rest)
+  if (command === 'peek') return runPeek(rest)
   if (command === 'audit') return runAudit(rest)
   if (command === 'spreads') return runSpreads(rest)
   if (command === 'index') return runIndex(rest)

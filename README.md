@@ -88,6 +88,8 @@ Share of simulated runs called a pass, 60 runs per row, 126 signals with a 2% st
 
 The price model is ours and simple, so read these as sizes, not exact rates. The comparison lives in `lib/random-entries.js`.
 
+The same comparison runs from the command line and in CI. `--format text` prints it, `--beat-random` exits with code 3 unless the signals beat random entries, the GitHub Action takes `require-beat-random: 'true'`, and the MCP tools return `beatRandom` (with `requireBeatRandom` as a gate on `audit_signals`).
+
 ### Kill what fails on unseen data
 
 Strategy Lab's **Sharpe gate** judges only the later part of the record, the holdout the Lab already shows. It passes a strategy when two things hold:
@@ -116,7 +118,20 @@ A short unseen period is where a bar alone fails. One no-edge strategy, one sign
 
 The gate keeps a no-edge strategy's pass rate near its 5% limit at any length, because a short sample needs a much higher Sharpe to reach 95% confidence.
 
+From the command line and in CI, `--min-sharpe 1.5` exits with code 3 unless the gate passes, counting `--trials` as the versions tried, and fails on too little unseen data. The GitHub Action takes `min-sharpe: '1.5'`, and the MCP tools return `sharpeGate` (with `minSharpe` as a gate on `audit_signals`).
+
 The gate lives in `lib/sharpe-gate.js`. A rule that passes has survived one honest test, not proved it will keep working.
+
+### Does your strategy peek at the future?
+
+The most common reason a backtest looks too good is a rule that reads a price it could not have known yet: the next candle, a day's close at noon, an average of the whole history. Run your strategy twice, once on all your prices and once on prices that stop at a cut time, and compare the signals:
+
+```sh
+npx -y github:naimkatiman/tradingrail peek --suggest --full signals-full.csv
+npx -y github:naimkatiman/tradingrail peek --full signals-full.csv --cut signals-cut.csv --cut-at "2026-03-02 14:05:00"
+```
+
+A rule that reads only the past gives identical signals up to the cut. Any signal there that changed, vanished or appeared needed later prices, and the command exits with code 3. `--cut-at` is the time of the last price kept in the shortened run. A next-candle peek only shows at the bar just before the cut, so `--suggest` picks cut times at your own signals; try two or three. Your strategy runs only on your own machine.
 
 ### Does that Telegram signal channel make money after costs?
 
@@ -178,7 +193,7 @@ Claude Desktop, Cursor and other clients:
 }
 ```
 
-Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, `verify_public_record` and `extract_telegram_signals`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split, a luck test and a SHA-256 report digest.
+Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, `verify_public_record`, `check_lookahead` and `extract_telegram_signals`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split, a luck test and a SHA-256 report digest.
 
 ### Measure what your broker actually quoted
 
