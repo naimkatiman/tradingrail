@@ -21,17 +21,33 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # The account ID is not a secret, so a repository variable of that name works too.
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+      # Only to say where a missing value was saved instead; never used to deploy.
+      TOKEN_AS_VARIABLE: ${{ vars.CLOUDFLARE_API_TOKEN != '' }}
     steps:
       - name: Check the Cloudflare secrets
         id: ready
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::notice::Skipping deploy: add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets."
-            echo "go=false" >> "$GITHUB_OUTPUT"
+          go=true
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            go=false
+            if [ "$TOKEN_AS_VARIABLE" = true ]; then
+              echo "::warning::CLOUDFLARE_API_TOKEN is saved as a repository variable, which anyone with access can read. Delete it there and add it under Settings > Secrets and variables > Actions > Secrets > Repository secrets."
+            else
+              echo "::notice::CLOUDFLARE_API_TOKEN not found. Add it under Settings > Secrets and variables > Actions > Secrets > Repository secrets of this repository (not Codespaces, Dependabot or an environment)."
+            fi
           else
-            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "CLOUDFLARE_API_TOKEN found."
           fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            go=false
+            echo "::notice::CLOUDFLARE_ACCOUNT_ID not found as a repository secret or variable."
+          else
+            echo "CLOUDFLARE_ACCOUNT_ID found."
+          fi
+          [ "$go" = true ] || echo "::notice::Skipping deploy until both values are found."
+          echo "go=$go" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.ready.outputs.go == 'true'
       - uses: actions/setup-node@v4
