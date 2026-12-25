@@ -78,6 +78,15 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     await b.wait(600)
     writeFileSync(`${out}/e2e-${tag}-calendar.png`, await b.shot())
     await b.evaluate(`window.scrollTo(0,0)`)
+    // The Checkup models a day stop on the sample account.
+    const stop = await b.evaluate(`(async () => {
+      document.querySelector('[data-lens="stop"]')?.click()
+      await new Promise(r => setTimeout(r, 600))
+      return (document.querySelector('.ck-line')?.textContent ?? '') + ' · ' + (document.querySelector('[data-lens="stop"]')?.textContent ?? '')
+    })()`)
+    check(`${tag}: Checkup models a day stop`, /Stopping (after|once)|No day called/.test(stop), stop.replace(/\s+/g, ' ').slice(0, 160))
+    writeFileSync(`${out}/e2e-${tag}-daystop.png`, await b.shot())
+    await b.evaluate(`document.querySelector('[data-lens="timing"]')?.click()`)
     const toastOn = await b.evaluate(importTrades(true))
     check(`${tag}: import with remember`, /Remembered on this device/.test(toastOn), toastOn)
     const firstBar = await b.evaluate(heading)

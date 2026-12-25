@@ -102,7 +102,7 @@ test('the table under the chart uses the same buckets, numbers and signs',()=>{
 test('the table gives the average result per trade of each bucket, for every lens and both sources',()=>{
   const data=exampleWithCharges(),r=analyze('journal',data),t=tradeReview(r.rows)
   const cells=row=>[...row.matchAll(/<t[dh][^>]*>(.*?)<\/t[dh]>/g)].map(m=>m[1])
-  for(const lens of ['timing','size','costs'])for(const broker of [null,{currency:'USD'}]){
+  for(const lens of ['timing','size','costs','stop'])for(const broker of [null,{currency:'USD'}]){
     const [head,...body]=bucketTable(lens,t[lens],-1,broker).match(/<tr[^>]*>.*?<\/tr>/g)
     const at=cells(head).findIndex(h=>h.startsWith('Avg.'))
     assert.ok(at>0,lens+' has an average column')

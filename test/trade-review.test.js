@@ -84,3 +84,33 @@ test('entry windows follow the trader clock without changing any result', () => 
   assert.throws(()=>tradeReview(rows,900),/offset/)
   assert.throws(()=>tradeReview(rows,1.5),/offset/)
 })
+
+test('a day stop skips the entries after the rule triggers, on the trader clock', async () => {
+  const { tradeReview } = await import('../lib/trade-review.js')
+  const h = 36e5, t0 = Date.UTC(2026, 0, 5, 1)
+  const rows = [
+    { open: t0, t: t0 + h, net: -10 },
+    { open: t0 + 2 * h, t: t0 + 3 * h, net: -20 },
+    { open: t0 + 4 * h, t: t0 + 5 * h, net: 50 },
+    { open: t0 + 6 * h, t: t0 + 7 * h, net: -5 },
+    { open: t0 + 24 * h, t: t0 + 25 * h, net: 30 }
+  ]
+  const { stop, medianLoss } = tradeReview(rows, 0)
+  assert.equal(medianLoss, 10)
+  const by = Object.fromEntries(stop.map(g => [g.short, g]))
+  // One loss: the next three entries that day are skipped; skipping them changes net by -(-20+50-5).
+  assert.deepEqual(by['1 loss'].indices, [1, 2, 3]); assert.equal(by['1 loss'].value, -25)
+  assert.deepEqual(by['2 losses'].indices, [2, 3]); assert.equal(by['2 losses'].value, -45)
+  assert.equal(by['2 losses'].positive, 5); assert.equal(by['2 losses'].negative, -50)
+  assert.deepEqual(by['3 losses'].indices, []); assert.equal(by['3 losses'].value, 0)
+  // Down 30 = 3 median losses after the second close.
+  assert.deepEqual(by['Down 3×'].indices, [2, 3])
+  // A trade still open when the loss closes is not skipped.
+  const overlap = tradeReview([{ open: t0, t: t0 + 3 * h, net: -10 }, { open: t0 + h, t: t0 + 2 * h, net: 40 }], 0).stop[0]
+  assert.deepEqual(overlap.indices, [])
+  // Days follow the trader's clock: at UTC+08:00 the 01:00 UTC entry and the next day's are on different days.
+  const kl = tradeReview(rows, 480).stop[0]
+  assert.deepEqual(kl.indices, [1, 2, 3])
+  // Skipped trades add up exactly to the change shown.
+  for (const g of stop) assert.equal(g.value, g.indices.reduce((s, i) => s - rows[i].net, 0))
+})
