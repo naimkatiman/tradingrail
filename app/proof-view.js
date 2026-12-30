@@ -5,32 +5,13 @@ import { signalPanel } from './signals-view.js'
 import { control, icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
 import { explanations } from '../lib/proof.js'
 import { edgeTest, edgeSentence, asBets } from '../lib/edge.js'
-import { randomEntries, randomSentence } from '../lib/random-entries.js'
+import { randomSentence } from '../lib/random-entries.js'
+import { compared, comparisonKey, randomBars, compareRandom } from './random-cache.js'
+// The Lab and the tests read these from here.
+export { compareRandom, randomBars }
 import { sharpeGate, sharpeSentence } from '../lib/sharpe-gate.js'
+import { evidenceStrip } from './evidence.js'
 
-// The random-entry comparison replays every signal hundreds of times, so it runs on request and
-// is kept per result. The key names the scored rows and the cost settings.
-const compared=new Map()
-const comparisonKey=r=>{
-  const scored=r.rows.filter(x=>Number.isFinite(x.net))
-  return JSON.stringify([r.settings,scored.length,scored[0]?.id,scored.at(-1)?.id,scored.reduce((s,x)=>s+x.net,0)])
-}
-export function compareRandom(r,market){
-  const key=comparisonKey(r)
-  if(!compared.has(key)){
-    if(compared.size>20)compared.delete(compared.keys().next().value)
-    compared.set(key,randomEntries(r.rows,market,r.settings))
-  }
-  return compared.get(key)
-}
-// Both averages on one scale from one zero. The sentence under them states the figures and the
-// verdict, so the bars carry neither, and no colour here says pass.
-export function randomBars(e){
-  if(![e.yours,e.random].every(Number.isFinite))return ''
-  const low=Math.min(0,e.yours,e.random),high=Math.max(0,e.yours,e.random),span=high-low||1,at=v=>(v-low)/span*100
-  const bar=(name,v,kind)=>`<span>${name}</span><i class="random-track"><i class="random-bar ${kind}" style="left:${at(Math.min(0,v)).toFixed(1)}%;width:${(Math.abs(v)/span*100).toFixed(1)}%"></i><i class="random-zero" style="left:${at(0).toFixed(1)}%"></i></i>`
-  return `<div class="random-bars" aria-hidden="true">${bar('These signals',e.yours,'yours')}${bar('Random entries',e.random,'random')}<span></span><small>Average per signal after costs, from the 0R line</small></div>`
-}
 export function randomLine(r){
   const e=compared.get(comparisonKey(r))
   if(e)return `<div class="random-line" tabindex="-1">${randomBars(e)}<p class="helper"><b>Random entries.</b> ${randomSentence(e)}${e.status==='none'?'':' Same side, stop, target, time limit and costs, at random moments in the same period.'}</p></div>`
@@ -89,7 +70,7 @@ function compareBar(ctx,s) {
 
 export function resultPanel(ctx,r) {
   const s=r.summary
-  return signalPanel(ctx,r,{slider,compare:compareBar(ctx,s),metrics:metrics(s),luck:luckLine(r.rows)})
+  return signalPanel(ctx,r,{slider,compare:compareBar(ctx,s),metrics:metrics(s),luck:ctx.view==='signals'?evidenceStrip(r):''})
 }
 
 export function pager(ctx,n) {

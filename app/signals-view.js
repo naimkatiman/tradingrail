@@ -86,7 +86,7 @@ export function signalPanel(ctx,r,parts) {
         <p class="helper">1 bp = 0.01%. Prices use the first observation at or after the delay. An explicit signal expiry overrides the holding limit.${ticks?'':' A wider spread also moves where stops and targets fill, so the result before costs shifts a little.'}</p></details>
     </section>
     <div class="sp-foot">
-      ${signals?`<p class="luck">${parts.luck}</p>`:''}
+      ${signals?parts.luck:''}
       <p class="sp-honest"><span>Research only. Modeled fills.</span>
         <button type="button" data-action="unscored">${unscored} unscored</button>${r.skipped?`<span>${r.skipped} skipped messages</span>`:''}${s.n&&s.n<30?'<b>Small sample</b>':''}${signals?`<span class="push on-device">${icon('lock',14)}Local only</span><button type="button" data-action="import">Drop CSV or Telegram JSON</button>`:''}</p>
     </div>

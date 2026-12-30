@@ -55,13 +55,23 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     await ready()
     await b.wait(1500)
     check(`${tag}: welcome shows only once`, !(await b.evaluate(`document.getElementById('dialog').open`)))
+    // SignalProof shows three checks under its result; random entries fill in once the screen settles.
+    await b.evaluate(`location.hash='#signals'`)
+    await b.wait(3500)
+    const chips = await b.evaluate(`[...document.querySelectorAll('.ev-chip')].map(c=>c.dataset.ev+':'+c.querySelector('b').textContent).join(' | ')`)
+    check(`${tag}: SignalProof shows three checks`, /luck:.*random:(?!Checking).*sharpe:/.test(chips), chips)
+    await b.evaluate(`document.querySelector('.evidence')?.scrollIntoView({block:'center'})`)
+    await b.wait(300)
+    writeFileSync(`${out}/e2e-${tag}-evidence.png`, await b.shot())
     // Strategy Lab compares the sample signals with random entries on request.
     await b.evaluate(`location.hash='#lab'`)
     await b.wait(2500)
     const compared = await b.evaluate(`(async () => {
       const box = document.querySelector('.lab-extra'); if (!box) return 'no section'
       box.open = true
-      const go = box.querySelector('[data-action="random-entries"]'); if (!go) return 'no button'
+      const go = box.querySelector('[data-action="random-entries"]')
+      // The same signals and costs were already compared on SignalProof, so the Lab reuses the answer.
+      if (!go) return 'cached ' + (box.querySelector('.random-line')?.textContent ?? 'no line')
       const t = performance.now(); go.click()
       for (let i = 0; i < 150 && !/made/.test(box.querySelector('.random-line')?.textContent ?? ''); i++) await new Promise(r => setTimeout(r, 100))
       return Math.round(performance.now() - t) + 'ms ' + box.querySelector('.random-line').textContent

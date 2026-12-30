@@ -1,5 +1,6 @@
 import { connections, connectDemo } from './connections.js'
 import { connectReview } from './trade-review.js'
+import { fillEvidence, cancelEvidence } from './evidence.js'
 import { mountMarket } from './reference-market.js'
 import { openSpread } from './spread-review.js'
 import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from './experiment.js'
@@ -24,7 +25,8 @@ import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
 import { escape, icon, small, button, mirror, names, badge, date } from './ui.js'
 import { chartData, plot } from './charts.js'
-import { ledger, research, resultPanel, strategyControls, compareRandom, randomLine } from './proof-view.js'
+import { ledger, research, resultPanel, strategyControls, randomLine } from './proof-view.js'
+import { compareRandom } from './random-cache.js'
 import { risk, trader } from './portfolio-view.js'
 import { replay } from './desk.js'
 import { startDesk } from './replay-model.js'
@@ -232,6 +234,7 @@ function render(focus='') {
     render(from==='lab-apply'?['lab-apply','lab-probe']:from)
     toast('Scenario in use. Results below now use it.')
   })
+  if(ctx.view==='signals'&&current){const r=current;fillEvidence(r,ctx.data.market,()=>current===r)}
   markStage()
   keep(focus,memo)
 }
@@ -734,6 +737,8 @@ function compareCost(input) {
   editExperiment(ctx)
   if (!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
   cancelAnimationFrame(pendingCost)
+  // A drag replays new costs; the random-entry check waits for the commit.
+  cancelEvidence()
   pendingCost=requestAnimationFrame(()=>{
     if(!input.isConnected)return
     const costs={...ctx.controls.costs,[key]:+input.value}
@@ -744,7 +749,7 @@ function compareCost(input) {
       const trial={...current,rows,costs,summary:summary(rows)}
       const template=document.createElement('template')
       template.innerHTML=resultPanel({...shown(),controls:{...ctx.controls,costs}},trial)
-      for (const q of ['.sp-result','.sp-even-line','.even-curve','.sp-compare','.cost-lab','.luck','.sp-honest','.metrics']) {
+      for (const q of ['.sp-result','.sp-even-line','.even-curve','.sp-compare','.cost-lab','.evidence','.sp-honest','.metrics']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
       }

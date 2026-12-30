@@ -61,8 +61,6 @@
 .sp-level p { display:flex; flex-wrap:wrap; gap:0 20px; color:var(--ink-2) }
 .sp-level p b:not(.up,.down) { color:var(--ink) }
 /* Room for the longest sentence, so a cost change never moves the page. */
-.luck { min-height:calc(2lh + 18px); padding:9px var(--pad); font-size:15px; line-height:1.4; color:var(--ink-2) }
-.luck b { color:var(--ink) }
 .sp-honest { display:flex; flex-wrap:wrap; align-items:center; gap:0 20px; min-height:44px; padding:2px var(--pad); border-top:1px solid var(--line); font-size:14px; color:var(--ink-2) }
 .sp-honest b { color:var(--cost) }
 .sp-honest button { display:inline-flex; align-items:center; gap:6px; min-height:var(--hit); min-width:44px; text-decoration:underline; text-decoration-color:var(--line-2); text-underline-offset:3px }
@@ -175,9 +173,24 @@
   .sp-probe { grid-template-columns:minmax(0,1fr) auto auto; gap:6px 8px }
   .sp-probe p { grid-column:1/-1; gap:0 12px; font-size:14px }
   .sp-probe .sp-steps { grid-column:2; grid-row:3 } .sp-probe .sp-open { grid-column:3; grid-row:3 }
-  .luck { min-height:calc(5lh + 18px); font-size:14.5px }
+
   .sp-honest .push { margin-left:0 } .sp-even-line p b { font-size:26px } .sp-even-line { padding-bottom:4px }
   .map-filters { width:100%; overflow:auto } .map-filters button { flex:1; padding-inline:8px; font-size:14px; min-width:max-content }
   .map-bottom { flex-wrap:wrap }
 }
 @media(max-width:959px) and (max-height:480px) { .sp-world .plot { min-height:270px } .sp-world .sp-space { height:270px } }
+/* Three checks under the result: one chip each, the sentences one tap away. */
+.evidence { padding:8px var(--pad) 10px }
+.ev-chips { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0; padding:0; list-style:none }
+.ev-chip { display:flex; flex-direction:column; gap:2px; padding:8px 10px; border:1px solid var(--line); border-left:3px solid var(--line); background:var(--surface, #fff) }
+.ev-chip span { font-size:12.5px; color:var(--ink-3, #66707a) }
+.ev-chip b { font-size:14.5px; font-weight:600; color:var(--ink) }
+.ev-chip[data-tone=gain] { border-left-color:var(--gain) } .ev-chip[data-tone=gain] b { color:var(--gain) }
+.ev-chip[data-tone=loss] { border-left-color:var(--loss) } .ev-chip[data-tone=loss] b { color:var(--loss) }
+.ev-chip[data-tone=warn] { border-left-color:#b7791f }
+.ev-more { margin-top:8px; font-size:14px; color:var(--ink-2) }
+.ev-more summary { display:flex; align-items:center; gap:6px; width:max-content; min-height:36px; cursor:pointer; list-style:none; font-weight:500; color:var(--ink) }
+.ev-more summary::-webkit-details-marker { display:none }
+.ev-more[open] summary .icon { rotate:180deg }
+.ev-more p { margin:6px 0 0; line-height:1.45 }
+@media(max-width:699px) { .ev-chips { grid-template-columns:minmax(0,1fr) } .ev-chip { flex-direction:row; justify-content:space-between; align-items:baseline; gap:10px } }
