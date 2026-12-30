@@ -33,8 +33,9 @@ const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url
 const usage = `TradingRail v${pkg.version} · local execution-cost verification, spread index & MCP server
 
 Usage:
-  tradingrail init [--dir <path>] [--force]
-                                        Add a cost-gate workflow and sample files to a strategy repo
+  tradingrail init [--kind signals|trades|peek] [--dir <path>] [--force]
+                                        Add a CI workflow and sample files to a strategy repo: a cost
+                                        gate on signals, a check on backtest trades, or a look-ahead run
   tradingrail template <kind> [SYMBOL]  Print a synthetic sample file (${Object.keys(templates).join(', ')})
   tradingrail telegram <result.json> [--symbol SYM] [--target first|last] [--zone skip|first|mid]
                                         Turn a Telegram Desktop channel export into a signal CSV to review
@@ -324,6 +325,53 @@ jobs:
           slip: '0.4'      # per-side slippage in basis points
           fee: '0.5'       # round-trip fee in basis points
           fail-if-net-lte: '0'
+          # beat-random fails signals that do no better than random entries in the same market.
+          # require-beat-random: 'true'
+          # min-sharpe fails a Sharpe below the bar on the unseen 30% (needs 60+ days of signals).
+          # min-sharpe: '1.5'
+          # trials: '1'        # how many versions you tried before keeping this one
+`
+
+const TRADES_WORKFLOW = `# Added by "tradingrail init --kind trades". Fails the build when the backtest's trades lose money.
+# Replace tradingrail/trades.csv with your own export: a TradingView "List of trades" CSV, a
+# freqtrade result (.json or .zip), a backtesting.py or vectorbt trade list, or an MT5/MT4 report.
+name: TradingRail trade check
+on:
+  push:
+  pull_request:
+jobs:
+  trade-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: naimkatiman/tradingrail@main
+        with:
+          trades: tradingrail/trades.csv
+          fail-if-net-lte: '0'
+          # symbol: BTCUSDT    # for TradingView, backtesting.py or vectorbt lists that do not name it
+          # min-sharpe fails a Sharpe below the bar on the later 30% of trades (needs 30+ trades over 60+ days).
+          # min-sharpe: '1.5'
+          # trials: '1'
+`
+
+const PEEK_WORKFLOW = `# Added by "tradingrail init --kind peek". Fails the build when the strategy reads future prices.
+# Point peek-command at your own strategy: it reads prices from $TRADINGRAIL_PRICES and writes a
+# signal CSV to $TRADINGRAIL_SIGNALS. tradingrail/strategy.mjs is a working example to copy from.
+name: TradingRail look-ahead check
+on:
+  push:
+  pull_request:
+jobs:
+  look-ahead:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Set up your strategy's language here, for example actions/setup-python, and install its packages.
+      - uses: naimkatiman/tradingrail@main
+        with:
+          prices: tradingrail/prices.csv
+          peek-command: node tradingrail/strategy.mjs
+          # peek-cuts: '3'
 `
 
 async function exists(path) {
@@ -332,12 +380,22 @@ async function exists(path) {
 
 async function runInit(args) {
   const { values: v } = parseArgs({ args, allowPositionals: false, options: {
-    help: { type: 'boolean', short: 'h' }, force: { type: 'boolean' }, dir: { type: 'string' }
+    help: { type: 'boolean', short: 'h' }, force: { type: 'boolean' }, dir: { type: 'string' }, kind: { type: 'string' }
   } })
   if (v.help) return console.log(usage)
+  const kind = v.kind ?? 'signals'
+  if (!['signals', 'trades', 'peek'].includes(kind)) throw Error('Use --kind signals, trades or peek.')
   const root = v.dir ?? process.cwd()
-  const files = [
-    [join(root, '.github', 'workflows', 'tradingrail.yml'), WORKFLOW],
+  const workflow = join(root, '.github', 'workflows', 'tradingrail.yml')
+  const files = kind === 'trades' ? [
+    [workflow, TRADES_WORKFLOW],
+    [join(root, 'tradingrail', 'trades.csv'), template('trades')]
+  ] : kind === 'peek' ? [
+    [workflow, PEEK_WORKFLOW],
+    [join(root, 'tradingrail', 'prices.csv'), template('prices')],
+    [join(root, 'tradingrail', 'strategy.mjs'), await readFile(new URL('../examples/peek-strategy.mjs', import.meta.url), 'utf8')]
+  ] : [
+    [workflow, WORKFLOW],
     [join(root, 'tradingrail', 'prices.csv'), template('prices')],
     [join(root, 'tradingrail', 'signals.csv'), template('signals')]
   ]
@@ -348,14 +406,20 @@ async function runInit(args) {
     await mkdir(join(path, '..'), { recursive: true })
     await writeFile(path, body)
   }
+  const tryIt = {
+    signals: ['  npx -y github:naimkatiman/tradingrail audit --prices tradingrail/prices.csv --signals tradingrail/signals.csv --format text',
+      '', 'Then replace them with your own candles and signals, commit, and push.'],
+    trades: ['  npx -y github:naimkatiman/tradingrail audit --trades tradingrail/trades.csv --format text',
+      '', 'Then replace trades.csv with your own backtest export, commit, and push.'],
+    peek: ['  npx -y github:naimkatiman/tradingrail peek --run "node tradingrail/strategy.mjs" --prices tradingrail/prices.csv',
+      '', 'Then set peek-command in the workflow to your own strategy, commit, and push.']
+  }[kind]
   console.log([
     'Added:',
     ...files.map(([path]) => '  ' + relative(root, path)),
     '',
     'The sample files are synthetic gold data. Try them now:',
-    '  npx -y github:naimkatiman/tradingrail audit --prices tradingrail/prices.csv --signals tradingrail/signals.csv --format text',
-    '',
-    'Then replace them with your own candles and signals, commit, and push.',
+    ...tryIt,
     'If your .gitignore skips *.csv, add: !tradingrail/*.csv'
   ].join('\n'))
 }

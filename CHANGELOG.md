@@ -17,7 +17,7 @@ First release on npm: `npx tradingrail …` works without GitHub.
 **Bring your own data**
 - `audit --trades` reads a TradingView Strategy Tester "List of trades" CSV, a freqtrade backtest result (.json or .zip), a backtesting.py `stats['_trades']` CSV and a vectorbt `records_readable` CSV, as well as trades CSV, MT5 Positions and MT4 Detailed Statement reports. The report is in account currency: net, profit factor, drawdown, longest losing run, weakest entry hours, habit flags, a 1,000-run resampled drawdown and the Sharpe gate.
 - `telegram` turns a Telegram Desktop channel export into a signal CSV to review, and says how many posts it skipped and why.
-- `init` adds a cost-gate workflow and sample files to a strategy repo. `template` prints a sample of each file type.
+- `init` adds a CI workflow and sample files to a strategy repo: a cost gate on signals, `--kind trades` for a backtest's trade list, or `--kind peek` for a look-ahead run. `template` prints a sample of each file type.
 
 **Reports and CI**
 - `--format text` and `--format markdown` print readable reports. `--summary "$GITHUB_STEP_SUMMARY"` adds a table to a GitHub Actions run.
