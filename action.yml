@@ -12,7 +12,10 @@ inputs:
     description: Path to signal CSV or Telegram Desktop JSON export.
     required: false
   trades:
-    description: Path to closed-positions CSV or MT5 Positions report (journal view).
+    description: Path to closed trades (journal view). A trades CSV, MT5 Positions or MT4 Detailed Statement report, TradingView "List of trades" CSV or freqtrade backtest result JSON.
+    required: false
+  strategy:
+    description: Strategy name inside a freqtrade result that holds several.
     required: false
   demo:
     description: Use a built-in synthetic dataset instead of files (XAUUSD or BTCUSDT). For trying the action.
@@ -24,7 +27,7 @@ inputs:
     description: Built-in strategy rule for the lab view (breakout, cross, reversion).
     required: false
   symbol:
-    description: Symbol when it is missing from the price file.
+    description: Symbol when it is missing from the price file or a TradingView list of trades.
     required: false
   offset:
     description: Price file clock offset in minutes east of UTC.
@@ -103,6 +106,7 @@ runs:
         TR_TRIALS: ${{ inputs.trials }}
         TR_RANDOM: ${{ inputs.require-beat-random }}
         TR_SHARPE: ${{ inputs.min-sharpe }}
+        TR_STRATEGY: ${{ inputs.strategy }}
       run: |
         args=(audit)
         add() { if [ -n "$2" ]; then args+=("$1" "$2"); fi; }
@@ -113,7 +117,7 @@ runs:
         add --trials "$TR_TRIALS"
         if [ "$TR_EDGE" = "true" ]; then args+=(--require-edge); fi
         if [ "$TR_RANDOM" = "true" ]; then args+=(--beat-random); fi
-        add --min-sharpe "$TR_SHARPE"
+        add --min-sharpe "$TR_SHARPE"; add --strategy "$TR_STRATEGY"
         report="$RUNNER_TEMP/tradingrail-report.json"
         summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
         set +e

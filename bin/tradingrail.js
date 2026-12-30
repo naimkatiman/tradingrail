@@ -4,7 +4,9 @@ import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { decode, FILE_LIMIT, number, readMarket } from '../lib/files.js'
+import { decode, FILE_LIMIT, number, readMarket, table } from '../lib/files.js'
+import { ZIP_MESSAGE, convertTradeList, TRADE_LIST_LABELS } from '../lib/trade-lists.js'
+import { tradeSummary, tradeSharpeSentence } from '../lib/trade-summary.js'
 import { example, template, templates } from '../lib/examples.js'
 import { loadFiles, available } from '../lib/workspace.js'
 import { report, checkReport } from '../lib/reports.js'
@@ -42,15 +44,29 @@ Usage:
   tradingrail records <source> [...]    Verify Clasig or TradeClaw public research records
   tradingrail mcp                       Start the zero-dependency stdio MCP server for AI agents
 
+Inputs for "tradingrail audit" (or --demo XAUUSD|BTCUSDT for synthetic data):
+  --prices <file>                       Candles or bid/ask ticks (CSV, TSV or MT5 export)
+  --signals <file>                      Signal CSV or Telegram Desktop JSON export; needs --prices
+  --trades <file>                       Closed trades: trades CSV, MT5 Positions or MT4 Detailed
+                                        Statement HTML, TradingView "List of trades" CSV, or a
+                                        freqtrade backtest result JSON
+  --symbol <SYM>                        Market for a TradingView list (its download name also works)
+  --strategy <name>                     Strategy inside a freqtrade result that holds several
+  --offset <minutes>                    Clock of the files in minutes east of UTC (default 0)
+  --spread, --slip, --fee, --delay      Cost and delay assumptions for signals and lab views
+  --view <signals|lab|journal|risk>     Report to run (chosen from the inputs when left out)
+
 CI gate options for "tradingrail audit":
   --fail-if-net-lte <R>                 Exit code 3 if after-cost net result <= R
   --fail-if-expectancy-lte <R>          Exit code 3 if net expectancy per signal <= R
+                                        (per trade, in account currency, for closed trades)
   --fail-if-cost-share-gte <pct>        Exit code 3 if modeled costs consume >= pct% of positive gross R
   --require-edge                        Exit code 3 unless the result is unlikely to be luck
   --beat-random                         Exit code 3 unless the signals beat random entries in the
                                         same market (removes a rising market's free profit)
   --min-sharpe <n>                      Exit code 3 unless the unseen part's Sharpe after costs is at
                                         least n a year and clearly above luck for --trials versions
+                                        (works on signals and on closed trades)
   --trials <n>                          Versions you tried before keeping this one (default 1);
                                         more versions need more evidence
   --quiet                               Suppress report stdout
@@ -70,6 +86,7 @@ async function readLocalText(path) {
   const info = await stat(path)
   if (!info.isFile() || info.size > FILE_LIMIT) throw Error('Choose a regular file up to 24 MiB.')
   const bytes = await readFile(path)
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) throw Error(ZIP_MESSAGE)
   return decode(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
 }
 
@@ -80,7 +97,7 @@ async function readLocalJson(path) {
 function evaluateGates(doc, gates) {
   const failures = []
   const net = doc.view === 'journal' ? doc.results.net : doc.results.summary?.net
-  const expectancy = doc.results.summary?.expectancy ?? doc.results.summary?.avg
+  const expectancy = doc.results.summary?.expectancy ?? doc.results.summary?.avg ?? doc.tradeSummary?.perTrade
   const gross = doc.results.summary?.gross
   const cost = doc.results.summary?.cost
   if (gates.netLte !== undefined) {
@@ -88,7 +105,7 @@ function evaluateGates(doc, gates) {
     else if (net <= gates.netLte) failures.push(`Net result ${net.toFixed(4)} <= threshold ${gates.netLte}`)
   }
   if (gates.expectancyLte !== undefined) {
-    if (!Number.isFinite(expectancy)) failures.push('Gate --fail-if-expectancy-lte requires signals or lab view.')
+    if (!Number.isFinite(expectancy)) failures.push('Gate --fail-if-expectancy-lte requires signals, lab or journal view.')
     else if (expectancy <= gates.expectancyLte) failures.push(`Expectancy ${expectancy.toFixed(4)} <= threshold ${gates.expectancyLte}`)
   }
   if (gates.costShareGte !== undefined) {
@@ -103,8 +120,10 @@ function evaluateGates(doc, gates) {
     else if (doc.beatRandom.status !== 'beats') failures.push(randomSentence(doc.beatRandom))
   }
   if (gates.minSharpe !== undefined) {
-    if (!doc.sharpeGate) failures.push('Gate --min-sharpe requires signals or lab view.')
-    else if (doc.sharpeGate.status !== 'pass') failures.push(sharpeSentence(doc.sharpeGate))
+    const traded = doc.tradeSummary?.sharpeGate
+    if (doc.sharpeGate) { if (doc.sharpeGate.status !== 'pass') failures.push(sharpeSentence(doc.sharpeGate)) }
+    else if (traded) { if (traded.status !== 'pass') failures.push(tradeSharpeSentence(traded)) }
+    else failures.push('Gate --min-sharpe requires signals, lab or journal view.')
   }
   if (gates.requireEdge) {
     if (!doc.evidence) failures.push('Gate --require-edge requires signals or lab view.')
@@ -130,6 +149,7 @@ async function runAudit(args) {
       'require-edge': { type: 'boolean' }, 'beat-random': { type: 'boolean' }, trials: text,
       format: text, summary: text,
       prices: text, signals: text, trades: text, equity: text, view: text, rule: text, symbol: text, demo: text, verify: text,
+      strategy: text,
       offset: text, interval: text, gap: text, delay: text, minutes: text, spread: text, slip: text, fee: text,
       length: text, stopBps: text, reward: text, fraction: text, riskPct: text,
       'fail-if-net-lte': text, 'fail-if-expectancy-lte': text, 'fail-if-cost-share-gte': text, 'min-sharpe': text
@@ -143,6 +163,14 @@ async function runAudit(args) {
   for (const key of numeric) if (v[key] !== undefined) params[key] = number(v[key], key)
   const files = {}
   for (const k of kinds) if (v[k]) files[k] = await readLocalText(v[k])
+  if (v.strategy && !v.trades) throw Error('Use --strategy with a freqtrade result passed as --trades.')
+  if (files.trades) {
+    const list = convertTradeList(files.trades, { symbol: v.symbol, filename: v.trades, strategy: v.strategy }, table)
+    if (list) {
+      files.trades = list.csv
+      if (!v.quiet) console.error(`Read ${list.trades} closed trades from a ${TRADE_LIST_LABELS[list.kind]}${list.strategy ? ` (${list.strategy})` : ''}.${list.note ? ' ' + list.note : ''}`)
+    }
+  }
   const data = v.demo ? example(v.demo) : loadFiles(files, { symbol: v.symbol, offset: params.offset, interval: (params.interval ?? 0) * 1000 })
   const view = v.view || Object.keys(available(data)).find(k => available(data)[k])
   if (!['signals', 'lab', 'journal', 'risk'].includes(view)) throw Error('Choose a supported report view. Practice requires the browser.')
@@ -165,6 +193,9 @@ async function runAudit(args) {
   if (params['min-sharpe'] !== undefined || format !== 'json' || v.summary) {
     const gate = unseenSharpe(view, data, controls, params['min-sharpe'] ?? 1.5)
     if (gate) doc.sharpeGate = gate
+  }
+  if (view === 'journal') {
+    doc.tradeSummary = tradeSummary(data.trades, { minSharpe: params['min-sharpe'] ?? 1.5, trials: params.trials ?? 1, fraction: params.fraction ?? 0.3, gated: params['min-sharpe'] !== undefined })
   }
   const failures = evaluateGates(doc, {
     netLte: params['fail-if-net-lte'],
