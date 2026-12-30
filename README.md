@@ -83,11 +83,11 @@ TradingRail audit · closed trades · user supplied data · results in account c
   Larger entry after loss  6 trades, +84.96 in total
   At least 2× median size  11 trades, +84.56 in total
   No recorded stop         10 trades, -40.90 in total
-  Resampled 1,000 times    drawdown -353.75 typical, -710.85 in the worst 5%; the total ends at or below zero in 10.7% of runs
+  Resampled 1,000 times    if the next trades look like these: drawdown -353.75 typical, deeper than -710.85 in 5% of runs, and the total ends at or below zero in 10.7%
   Sharpe gate              Too little unseen data to judge: 39 trades over 8 days after the split. The gate needs at least 60 days.
 ```
 
-Results stay in your account currency, after the commission your backtest already charged. A trade list has no stops, so the luck test and the random-entry comparison need a signal file and prices instead. `--fail-if-net-lte`, `--fail-if-expectancy-lte` (per trade) and `--min-sharpe` work as CI gates on trade lists too. Open trades at the end of the test are left out and counted.
+Results stay in your account currency, after the commission your backtest already charged. A trade list has no stops, so the luck test and the random-entry comparison need a signal file and prices instead. `--fail-if-net-lte`, `--fail-if-expectancy-lte` (per trade) and `--min-sharpe` work as CI gates on trade lists too. Open trades at the end of the test are left out and counted. The resampled runs reuse your own trades, so they show how much the record's shape owed to the order things happened in, not what the market will do next. They need at least 30 trades.
 
 ### Is it an edge, or luck?
 
