@@ -202,6 +202,22 @@ export const TOOLS = [
   }
 ]
 
+// Every tool reads local files or inline text and computes. None writes, deletes, places orders or
+// goes online, so clients may run them without asking each time.
+const TITLES = {
+  audit_signals: 'Audit trading signals after costs',
+  stress_test_strategy: 'Stress-test a strategy',
+  measure_broker_spreads: 'Measure broker spreads',
+  audit_trade_journal: 'Audit closed trades or a backtest trade list',
+  verify_public_record: 'Verify a public trading record',
+  check_lookahead: 'Check signals for look-ahead',
+  extract_telegram_signals: 'Extract signals from a Telegram export'
+}
+for (const tool of TOOLS) {
+  tool.title = TITLES[tool.name]
+  tool.annotations = { title: TITLES[tool.name], readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+}
+
 async function loadDataset(args, requiredKinds) {
   if (args?.demo) {
     if (args.pricesPath || args.signalsPath || args.tradesPath || args.pricesText || args.signalsText || args.tradesText) {
