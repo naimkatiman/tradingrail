@@ -15,7 +15,7 @@ First release on npm: `npx tradingrail …` works without GitHub.
 - `peek --run "<your command>" --prices <file>` runs your strategy on full and shortened prices and catches signals that used prices from the future. The Action does the same with `peek-command`. `peek --full --cut` compares two signal files you made yourself.
 
 **Bring your own data**
-- `audit --trades` reads a TradingView Strategy Tester "List of trades" CSV, a freqtrade backtest result (.json or .zip), a backtesting.py `stats['_trades']` CSV and a vectorbt `records_readable` CSV, as well as trades CSV, MT5 Positions and MT4 Detailed Statement reports. The report is in account currency: net, profit factor, drawdown, longest losing run, weakest entry hours, habit flags and the Sharpe gate.
+- `audit --trades` reads a TradingView Strategy Tester "List of trades" CSV, a freqtrade backtest result (.json or .zip), a backtesting.py `stats['_trades']` CSV and a vectorbt `records_readable` CSV, as well as trades CSV, MT5 Positions and MT4 Detailed Statement reports. The report is in account currency: net, profit factor, drawdown, longest losing run, weakest entry hours, habit flags, a 1,000-run resampled drawdown and the Sharpe gate.
 - `telegram` turns a Telegram Desktop channel export into a signal CSV to review, and says how many posts it skipped and why.
 - `init` adds a cost-gate workflow and sample files to a strategy repo. `template` prints a sample of each file type.
 

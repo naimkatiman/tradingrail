@@ -253,3 +253,17 @@ test('second review: exponents in pandas output, empty cells, shared zip data, s
   assert.match(run(['audit', '--trades', join(d, 'dup.zip')]).stderr, /share their data/)
   assert.throws(() => convertTradeList('PK\u0003\u0004abc', {}, table), /This is a ZIP file/)
 })
+
+test('the resampled stress keeps the record length and is the same on every run', async () => {
+  const { tradeStress } = await import('../lib/trade-summary.js')
+  assert.equal(tradeStress([1, 2, 3]), null)
+  const nets = Array.from({ length: 60 }, (_, i) => (i % 3 ? 12 : -20))
+  const a = tradeStress(nets), b = tradeStress(nets)
+  assert.deepEqual(a, b)
+  assert.equal(a.horizon, 60)
+  assert.ok(a.drawdown95 >= a.drawdownMedian && a.drawdownMedian >= 20)
+  assert.ok(a.losing > 0 && a.losing < 1)
+  assert.equal(tradeStress(Array(20).fill(-1)).losing, 1)
+  const r = run(['audit', '--trades', fixture, '--format', 'text'])
+  assert.doesNotMatch(r.stdout, /Resampled/)
+})

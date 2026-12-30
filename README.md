@@ -54,7 +54,7 @@ Add `--fail-if-net-lte`, `--fail-if-expectancy-lte` or `--fail-if-cost-share-gte
 
 ### Check a TradingView, freqtrade, backtesting.py or vectorbt backtest
 
-Download the trade list your backtester already makes and get the numbers that decide whether to trade it: net, profit factor, drawdown, the longest losing run, the weakest entry hours and a Sharpe gate on the later 30% of trades.
+Download the trade list your backtester already makes and get the numbers that decide whether to trade it: net, profit factor, drawdown, the longest losing run, the weakest entry hours, how deep the drawdown gets when the same trades are drawn again 1,000 times, and a Sharpe gate on the later 30% of trades.
 
 - **TradingView:** Strategy Tester, List of trades, Download. TradingView's download name usually holds the market, and it is read from there; if not, add `--symbol`. Times are in your chart's time zone, so add `--offset` (480 for UTC+8).
 - **freqtrade:** the result in `user_data/backtest_results`, `.zip` or `.json`. Add `--strategy` if it holds more than one.
@@ -64,6 +64,27 @@ Download the trade list your backtester already makes and get the numbers that d
 ```sh
 npx -y github:naimkatiman/tradingrail audit --trades RSI_Strategy_BINANCE_BTCUSDT_2026-01-05.csv --format text
 npx -y github:naimkatiman/tradingrail audit --trades backtest-result-2026-01-05.json --min-sharpe 1.5
+```
+
+On the sample trades (`npx -y github:naimkatiman/tradingrail template trades > trades.csv`):
+
+```text
+TradingRail audit · closed trades · user supplied data · results in account currency
+
+  Verdict                  UNPROVEN
+  Trades                   128 from 2026-01-05 to 2026-01-26 (win rate 51.6%)
+  Net result               +609.44
+  Per trade                +4.76
+  Average win / loss       +46.72 / -39.90
+  Profit factor            1.25
+  Max drawdown             -250.64
+  Longest losing run       5 trades
+  Weakest entry hours      00–08 UTC: -87.60 over 44 trades
+  Larger entry after loss  6 trades, +84.96 in total
+  At least 2× median size  11 trades, +84.56 in total
+  No recorded stop         10 trades, -40.90 in total
+  Resampled 1,000 times    drawdown -353.75 typical, -710.85 in the worst 5%; the total ends at or below zero in 10.7% of runs
+  Sharpe gate              Too little unseen data to judge: 39 trades over 8 days after the split. The gate needs at least 60 days.
 ```
 
 Results stay in your account currency, after the commission your backtest already charged. A trade list has no stops, so the luck test and the random-entry comparison need a signal file and prices instead. `--fail-if-net-lte`, `--fail-if-expectancy-lte` (per trade) and `--min-sharpe` work as CI gates on trade lists too. Open trades at the end of the test are left out and counted.
