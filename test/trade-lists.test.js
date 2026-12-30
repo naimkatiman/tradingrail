@@ -231,3 +231,25 @@ test('backtesting.py and vectorbt trade lists, with the pandas index column', ()
   const single = vbt.replace(/,BTCUSDT,/g, ',0,')
   assert.throws(() => convertTradeList(single, {}, table), /--symbol BTCUSDT/)
 })
+
+test('second review: exponents in pandas output, empty cells, shared zip data, sweeps', async () => {
+  const bt = ',Size,EntryBar,ExitBar,EntryPrice,ExitPrice,SL,TP,PnL,ReturnPct,EntryTime,ExitTime,Duration,Tag\n' +
+    '0,10,5,9,100.0,104.0,,,-1e-07,0,2024-01-08,2024-01-12,4 days,\n1,3,6,9,1,1,,,1.5e+06,0,2024-01-09,2024-01-12,3 days,\n'
+  const t = loadFiles({ trades: convertTradeList(bt, { symbol: 'SPY' }, table).csv }).trades
+  assert.deepEqual(t.map(x => x.net), [-1e-7, 1.5e6])
+  assert.throws(() => convertTradeList(bt.replace('-1e-07', ''), { symbol: 'SPY' }, table), /Missing PnL/)
+  const vbt = ',Exit Trade Id,Column,Size,Entry Timestamp,Avg Entry Price,Entry Fees,Exit Timestamp,Avg Exit Price,Exit Fees,PnL,Return,Direction,Status,Position Id\n' +
+    '0,0,"(10, 20)",1,2024-02-01 08:00:00,1,0,2024-02-02 08:00:00,1,0,5,0,Long,Closed,0\n' +
+    '1,0,"(10, 30)",1,2024-02-01 08:00:00,1,0,2024-02-02 08:00:00,1,0,6,0,Long,Closed,0\n'
+  assert.throws(() => convertTradeList(vbt, { symbol: 'BTC' }, table), /2 portfolio columns/)
+  // Two directory entries pointing at the same data are refused before anything is unpacked.
+  const one = makeZip([['backtest-result-a.json', freqtrade([ft(0)]), true]])
+  const end = one.length - 22, dirAt = one.readUInt32LE(end + 16), dirLen = one.readUInt32LE(end + 12)
+  const dir = one.subarray(dirAt, dirAt + dirLen)
+  const twice = Buffer.concat([one.subarray(0, dirAt), dir, dir, Buffer.from(one.subarray(end))])
+  twice.writeUInt16LE(2, twice.length - 22 + 8); twice.writeUInt16LE(2, twice.length - 22 + 10); twice.writeUInt32LE(dirLen * 2, twice.length - 22 + 12)
+  const d = await mkdtemp(join(tmpdir(), 'tr-dup-'))
+  await writeFile(join(d, 'dup.zip'), twice)
+  assert.match(run(['audit', '--trades', join(d, 'dup.zip')]).stderr, /share their data/)
+  assert.throws(() => convertTradeList('PK\u0003\u0004abc', {}, table), /This is a ZIP file/)
+})
