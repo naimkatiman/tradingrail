@@ -194,7 +194,7 @@ async function runAudit(args) {
     }
   }
   const data = v.demo ? example(v.demo) : loadFiles(files, { symbol: v.symbol, offset: params.offset, interval: (params.interval ?? 0) * 1000 })
-  const view = v.view || (data.trades.length && !data.signals.length ? 'journal' : Object.keys(available(data)).find(k => available(data)[k]))
+  const view = v.view || (data.trades.length && !data.signals.length && !v.rule ? 'journal' : Object.keys(available(data)).find(k => available(data)[k]))
   if (!['signals', 'lab', 'journal', 'risk'].includes(view)) throw Error('Choose a supported report view. Practice requires the browser.')
   if (v.rule && view !== 'lab') throw Error('Use --view lab for built-in strategies.')
   const costs = {}
