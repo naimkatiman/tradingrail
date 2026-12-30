@@ -65,7 +65,16 @@ inputs:
   trials:
     description: How many versions you tried before keeping this one. More versions need more evidence (default 1).
     required: false
+  peek-command:
+    description: "Your strategy command, run once on the full prices and again on shortened copies to catch look-ahead. It reads $TRADINGRAIL_PRICES and writes a signal CSV to $TRADINGRAIL_SIGNALS. Needs prices."
+    required: false
+  peek-cuts:
+    description: How many shortened runs for peek-command (default 2).
+    required: false
 outputs:
+  peeks:
+    description: Signals before a cut that changed when later prices were removed (with peek-command).
+    value: ${{ steps.peek.outputs.peeks }}
   net:
     description: After-cost net result in R.
     value: ${{ steps.audit.outputs.net }}
@@ -85,6 +94,7 @@ runs:
       with:
         node-version: '22'
     - id: audit
+      if: inputs.peek-command == '' || inputs.signals != '' || inputs.trades != '' || inputs.demo != ''
       shell: bash
       env:
         TR_PRICES: ${{ inputs.prices }}
@@ -129,4 +139,27 @@ runs:
           node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const s=d.results.summary||{};const net=d.view==="journal"?d.results.net:s.net;console.log("net="+net);console.log("gross="+s.gross)' "$report" >> "$GITHUB_OUTPUT"
         fi
         if [ "$code" = 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; else echo "passed=false" >> "$GITHUB_OUTPUT"; fi
+        exit $code
+    - id: peek
+      if: ${{ !cancelled() && inputs.peek-command != '' }}
+      shell: bash
+      env:
+        TR_PEEK: ${{ inputs.peek-command }}
+        TR_PRICES: ${{ inputs.prices }}
+        TR_CUTS: ${{ inputs.peek-cuts }}
+        TR_OFFSET: ${{ inputs.offset }}
+        TR_SYMBOL: ${{ inputs.symbol }}
+      run: |
+        if [ -z "$TR_PRICES" ]; then echo "::error::peek-command needs the prices input."; exit 1; fi
+        args=(peek --run "$TR_PEEK" --prices "$TR_PRICES" --format json)
+        if [ -n "$TR_CUTS" ]; then args+=(--cuts "$TR_CUTS"); fi
+        if [ -n "$TR_OFFSET" ]; then args+=(--offset "$TR_OFFSET"); fi
+        if [ -n "$TR_SYMBOL" ]; then args+=(--symbol "$TR_SYMBOL"); fi
+        out="$RUNNER_TEMP/tradingrail-peek.json"
+        summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
+        set +e
+        node "$GITHUB_ACTION_PATH/bin/tradingrail.js" "${args[@]}" --summary "$summary" > "$out"
+        code=$?
+        set -e
+        if [ -s "$out" ]; then node -e 'console.log("peeks="+JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).peeks)' "$out" >> "$GITHUB_OUTPUT"; fi
         exit $code
