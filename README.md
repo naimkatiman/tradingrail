@@ -52,6 +52,20 @@ Then point it at your own files (`npx -y github:naimkatiman/tradingrail template
 
 Add `--fail-if-net-lte`, `--fail-if-expectancy-lte` or `--fail-if-cost-share-gte` and the command exits with code 3 when the strategy misses the bar. `--format markdown` prints a table, and `--summary <file>` appends one while stdout stays JSON.
 
+### Check a TradingView or freqtrade backtest
+
+Download the trade list your backtester already makes and get the numbers that decide whether to trade it: net, profit factor, drawdown, the longest losing run, the weakest entry hours and a Sharpe gate on the later 30% of trades.
+
+- **TradingView:** Strategy Tester, List of trades, Download. TradingView's download name usually holds the market, and it is read from there; if not, add `--symbol`. Times are in your chart's time zone, so add `--offset` (480 for UTC+8).
+- **freqtrade:** the `.json` result in `user_data/backtest_results` (unzip it first if it is a `.zip`). Add `--strategy` if it holds more than one.
+
+```sh
+npx -y github:naimkatiman/tradingrail audit --trades RSI_Strategy_BINANCE_BTCUSDT_2026-01-05.csv --format text
+npx -y github:naimkatiman/tradingrail audit --trades backtest-result-2026-01-05.json --min-sharpe 1.5
+```
+
+Results stay in your account currency, after the commission your backtest already charged. A trade list has no stops, so the luck test and the random-entry comparison need a signal file and prices instead. `--fail-if-net-lte`, `--fail-if-expectancy-lte` (per trade) and `--min-sharpe` work as CI gates on trade lists too. Open trades at the end of the test are left out and counted.
+
 ### Is it an edge, or luck?
 
 A strategy with no edge at all still ends above zero about half the time, so a positive total is not a pass. Every audit now runs a luck test and says `PASS`, `UNPROVEN` or `LOSES AFTER COSTS`. Add `--require-edge` to fail the build until the result is unlikely to be luck, and `--trials 20` if you tried 20 versions and kept the best one.

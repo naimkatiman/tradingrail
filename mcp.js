@@ -2,7 +2,9 @@
 import { readFile, stat } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
-import { decode, FILE_LIMIT, readMarket } from './lib/files.js'
+import { decode, FILE_LIMIT, readMarket, table } from './lib/files.js'
+import { convertTradeList } from './lib/trade-lists.js'
+import { tradeSummary, tradeSharpeSentence } from './lib/trade-summary.js'
 import { example } from './lib/examples.js'
 import { loadFiles, analyze } from './lib/workspace.js'
 import { edgeSentence } from './lib/edge.js'
@@ -125,15 +127,19 @@ export const TOOLS = [
   },
   {
     name: 'audit_trade_journal',
-    description: 'Run TraderDNA Checkup on closed positions (CSV or English MT5 Positions HTML export) to inspect reported net, drawdown, entry-hour patterns, oversize/post-loss flags, and reported commission/fee/swap charges.',
+    description: 'Run TraderDNA Checkup on closed positions to inspect net result, profit factor, drawdown, losing runs, entry-hour patterns, oversize/post-loss flags, charges and an unseen-data Sharpe check. Accepts a trades CSV, an English MT5 Positions or MT4 Detailed Statement HTML report, a TradingView Strategy Tester "List of trades" CSV (give symbol unless the file keeps TradingView\'s download name), or a freqtrade backtest result JSON (give strategy when it holds several). Results are in the account currency.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       properties: {
         demo: { type: 'string', enum: ['XAUUSD', 'BTCUSDT'] },
-        tradesPath: { type: 'string', description: 'Local path to trades CSV or MT5 Positions HTML report.' },
-        tradesText: { type: 'string', description: 'Inline trades CSV or MT5 Positions HTML content.' },
-        offset: { type: 'number', description: 'UTC offset in minutes east of UTC (default 0).' }
+        tradesPath: { type: 'string', description: 'Local path to a trades CSV, MT5/MT4 HTML report, TradingView list of trades or freqtrade result JSON.' },
+        tradesText: { type: 'string', description: 'Inline content of any of those files.' },
+        symbol: { type: 'string', description: 'Market symbol for a TradingView list of trades, which does not name it.' },
+        strategy: { type: 'string', description: 'Strategy name inside a freqtrade result that holds several.' },
+        minSharpe: { type: 'number', description: 'Yearly Sharpe bar for the unseen-data check (default 1.5).' },
+        trials: { type: 'number', description: 'Versions tried before keeping this one (default 1).' },
+        offset: { type: 'number', description: 'UTC offset in minutes east of UTC (default 0). TradingView times are in the chart time zone.' }
       }
     }
   },
@@ -208,6 +214,10 @@ async function loadDataset(args, requiredKinds) {
   else if (args?.signalsText) files.signals = String(args.signalsText)
   if (args?.tradesPath) files.trades = await readLocalText(args.tradesPath)
   else if (args?.tradesText) files.trades = String(args.tradesText)
+  if (files.trades) {
+    const list = convertTradeList(files.trades, { symbol: args?.symbol, filename: args?.tradesPath, strategy: args?.strategy }, table)
+    if (list) files.trades = list.csv
+  }
   for (const kind of requiredKinds) {
     if (!files[kind]) throw Error(`Missing required input: ${kind} (or pass demo: "XAUUSD").`)
   }
@@ -303,8 +313,11 @@ export async function callMcpTool(name, args = {}) {
     const doc = await report('journal', data, {})
     const analysis = analyze('journal', data, {})
     const review = tradeReview(analysis.rows)
+    const summary = tradeSummary(data.trades, { minSharpe: asFiniteNumber(args.minSharpe, 'minSharpe') ?? 1.5, trials: asFiniteNumber(args.trials, 'trials') ?? 1 })
     return {
       ...doc,
+      tradeSummary: summary,
+      sharpeSentence: summary.sharpeGate ? tradeSharpeSentence(summary.sharpeGate) : null,
       timingSummary: review.timing.map(({ label, count, net }) => ({ label, count, net })),
       costsSummary: review.costs.map(({ label, value }) => ({ label, value }))
     }
