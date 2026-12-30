@@ -141,7 +141,7 @@ runs:
         if [ "$code" = 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; else echo "passed=false" >> "$GITHUB_OUTPUT"; fi
         exit $code
     - id: peek
-      if: inputs.peek-command != ''
+      if: ${{ !cancelled() && inputs.peek-command != '' }}
       shell: bash
       env:
         TR_PEEK: ${{ inputs.peek-command }}

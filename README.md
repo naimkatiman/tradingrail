@@ -144,7 +144,7 @@ The most common reason a backtest looks too good is a rule that reads a price it
 npx -y github:naimkatiman/tradingrail peek --run "python strategy.py" --prices XAUUSD_M15.csv
 ```
 
-Your command reads prices from the file in `$TRADINGRAIL_PRICES` and writes a signal CSV to `$TRADINGRAIL_SIGNALS`. The shortened copies keep your file's own header and lines, so the script needs no changes beyond those two paths. `--cuts 3` adds a third copy. [examples/peek-strategy.mjs](examples/peek-strategy.mjs) is a ten-line strategy to try it on, with a peeking version one argument away. In the GitHub Action, set `peek-command` and `prices`, and the job fails when a signal peeks.
+Your command reads prices from the file in `$TRADINGRAIL_PRICES` and writes a signal CSV to `$TRADINGRAIL_SIGNALS`. The shortened copies keep your file's own header and lines, so the script needs no changes beyond those two paths. Each copy ends on a bar where the full run placed a signal, because a rule that reads one bar ahead changes only the signal on the last bar kept. `--cuts 3` adds a third copy. If your rule skips the last bar as still forming, its signal there drops out of the shortened run and shows as a peek; `--grace` with that bar's length in minutes ignores it, but then a next-bar peek goes unseen too. [examples/peek-strategy.mjs](examples/peek-strategy.mjs) is a ten-line strategy to try it on, with a peeking version one argument away. In the GitHub Action, set `peek-command` and `prices`, and the job fails when a signal peeks.
 
 If your strategy can't take a price file, run it twice yourself and compare the two signal files:
 

@@ -14,7 +14,8 @@ import { spreadStats } from '../lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex } from '../lib/spread-index.js'
 import { startMcpServer } from '../mcp.js'
 import { peekCheck, peekText, suggestCuts } from '../lib/peek.js'
-import { priceLines, cutPrices, cutIndices, combinePeeks } from '../lib/peek-run.js'
+import { priceLines, cutPrices, allPrices, cutsAtSignals, combinePeeks } from '../lib/peek-run.js'
+import { readSignals } from '../lib/inputs.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename } from 'node:path'
@@ -43,7 +44,10 @@ Usage:
   tradingrail peek --run "<command>" --prices <file> [--cuts 2]
                                         Run your own strategy on full and shortened prices and
                                         compare. It reads $TRADINGRAIL_PRICES and writes signals
-                                        CSV to $TRADINGRAIL_SIGNALS
+                                        CSV to $TRADINGRAIL_SIGNALS. Cuts fall on the full run's
+                                        own signal bars. --grace <min> ignores signals that close
+                                        to the cut, for a rule that skips a forming bar, but also
+                                        hides next-bar peeks
   tradingrail audit [options]           Replay signals, stress strategies, or check reports (+ CI gates)
   tradingrail spreads [options]         Measure observed MT5/tick spreads by UTC hour or emit a signed receipt
   tradingrail index verify <files...>   Verify tradingrail-spread/0.1 receipts
@@ -410,15 +414,17 @@ async function runPeekCommand(v) {
   const graceMinutes = v.grace === undefined ? 0 : number(v.grace, 'grace')
   const timeout = (v.timeout === undefined ? 900 : number(v.timeout, 'timeout', 1, 86400)) * 1000
   const parsed = priceLines(await readLocalText(v.prices), { offset, symbol: v.symbol })
-  const cuts = cutIndices(parsed.lines.length, v.cuts === undefined ? 2 : number(v.cuts, 'cuts', 1, 10))
+  const count = v.cuts === undefined ? 2 : number(v.cuts, 'cuts', 1, 10)
+  if (!Number.isInteger(count)) throw Error('Use a whole number of cuts.')
+  if (parsed.lines.length < 42) throw Error('The look-ahead run needs at least 42 prices.')
   const dir = await mkdtemp(join(tmpdir(), 'tradingrail-peek-'))
   const name = basename(v.prices)
   const run = async (label, text, when) => {
     const folder = join(dir, label)
     await mkdir(folder)
     const prices = join(folder, name), signals = join(folder, 'signals.csv')
-    if (text !== null) await writeFile(prices, text)
-    const env = { ...process.env, TRADINGRAIL_PRICES: text === null ? v.prices : prices, TRADINGRAIL_SIGNALS: signals }
+    await writeFile(prices, text)
+    const env = { ...process.env, TRADINGRAIL_PRICES: prices, TRADINGRAIL_SIGNALS: signals }
     const which = when ? `the prices cut at ${when}` : 'the full prices'
     console.error(`Running your strategy on ${which}…`)
     const res = spawnSync(v.run, { shell: true, env, stdio: ['ignore', 2, 2], timeout })
@@ -428,9 +434,12 @@ async function runPeekCommand(v) {
     catch { throw Error('The command wrote no signals. Write them as CSV to the path in $TRADINGRAIL_SIGNALS.') }
   }
   try {
-    const full = await run('full', null)
+    const full = await run('full', allPrices(parsed))
+    let signalTimes = []
+    try { signalTimes = readSignals(full, offset).signals.map(s => s.t) }
+    catch (err) { throw Error('The signals from the full run could not be read: ' + err.message) }
     const runs = []
-    for (const i of cuts) {
+    for (const i of cutsAtSignals(parsed.times, signalTimes, count)) {
       const cutAt = new Date(parsed.times[i]).toISOString()
       const shortened = await run('cut-' + runs.length, cutPrices(parsed, i), cutAt)
       runs.push(peekCheck(full, shortened, { cutAt: parsed.times[i], graceMinutes, offset }))

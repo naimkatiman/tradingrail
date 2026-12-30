@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { template } from '../lib/examples.js'
-import { priceLines, cutPrices, cutIndices, combinePeeks } from '../lib/peek-run.js'
+import { priceLines, cutPrices, cutIndices, cutsAtSignals, combinePeeks } from '../lib/peek-run.js'
 
 const cli = fileURLToPath(new URL('../bin/tradingrail.js', import.meta.url))
 
@@ -35,6 +35,9 @@ test('a shortened price file keeps the header and lines up to the cut exactly', 
   assert.throws(() => cutIndices(30, 2), /42 prices/)
   assert.equal(combinePeeks([{ peeks: 0, verdict: 'clean' }, { peeks: 2, verdict: 'peeks' }]).verdict, 'peeks')
   assert.equal(combinePeeks([{ peeks: 0, verdict: 'none' }]).verdict, 'none')
+  const times = Array.from({ length: 100 }, (_, i) => i * 60000)
+  assert.deepEqual(cutsAtSignals(times, [30, 45, 60, 75].map(i => i * 60000 + 5), 2), [45, 60])
+  assert.deepEqual(cutsAtSignals(times, [5], 2), cutIndices(100, 2))
 })
 
 test('peek --run passes an honest strategy and catches one that reads the next close', async () => {
@@ -43,12 +46,25 @@ test('peek --run passes an honest strategy and catches one that reads the next c
   assert.equal(clean.status, 0, clean.stderr)
   assert.match(clean.stdout, /Clean: all \d+ signals before the cut are identical/)
   assert.match(clean.stderr, /Running your strategy on the full prices/)
-  const peek = run(dir, ['--run', `"${process.execPath}" strategy.mjs peek`, '--prices', 'prices.csv', '--format', 'json', '--cuts', '3'])
-  assert.equal(peek.status, 3, peek.stderr)
-  const doc = JSON.parse(peek.stdout)
-  assert.equal(doc.verdict, 'peeks')
-  assert.equal(doc.cuts, 3)
-  assert.ok(doc.peeks >= 1)
+  for (const cuts of ['1', '2', '3', '5']) {
+    const peek = run(dir, ['--run', `"${process.execPath}" strategy.mjs peek`, '--prices', 'prices.csv', '--format', 'json', '--cuts', cuts])
+    assert.equal(peek.status, 3, `cuts ${cuts}: ${peek.stderr}`)
+    const doc = JSON.parse(peek.stdout)
+    assert.equal(doc.verdict, 'peeks')
+    assert.equal(doc.cuts, Number(cuts))
+    assert.equal(doc.peeks, Number(cuts))
+  }
+  const byDefault = run(dir, ['--run', `"${process.execPath}" strategy.mjs peek`, '--prices', 'prices.csv'])
+  assert.equal(byDefault.status, 3)
+})
+
+test('every run reads a copy in one encoding, also when the original is UTF-16', async () => {
+  const dir = await setup()
+  const text = template('prices', 'XAUUSD')
+  await writeFile(join(dir, 'u16.csv'), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]))
+  const r = run(dir, ['--run', `"${process.execPath}" strategy.mjs`, '--prices', 'u16.csv'])
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /Clean/)
 })
 
 test('peek --run explains a failing command, missing output and wrong options', async () => {
