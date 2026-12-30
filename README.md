@@ -28,6 +28,18 @@ CLI, CI cost gate & MCP server for AI agents
 
 Find out in one command whether a signal feed still makes money after spread, slippage, fees and delay. Node 22+, zero dependencies, no install, no account, places no orders.
 
+Five ways a backtest fools you, and the check for each:
+
+| The backtest looks good because | Check | Fails with exit code 3 |
+| --- | --- | --- |
+| Costs were left out or set too low | `audit` replays every fill after spread, slippage, fees and delay | `--fail-if-net-lte 0` |
+| It read prices from the future | `peek --run "python strategy.py" --prices prices.csv` | on any peek |
+| The market went up, so anything long made money | random entries in the same market | `--beat-random` |
+| You tried 50 versions and kept the best | Sharpe on the unseen 30%, against what luck would show for that many tries | `--min-sharpe 1.5 --trials 50` |
+| A lucky run of wins | luck test, and 1,000 resampled runs of your own trades | `--require-edge` |
+
+Each check has its own section below.
+
     npx -y github:naimkatiman/tradingrail audit --demo XAUUSD --format text
 
 ```text
@@ -44,6 +56,8 @@ TradingRail audit · XAUUSD · signals · synthetic data
   Holdout (unseen) +14.78 R over 38 signals
   Bootstrap 5th pct +24.7% return over 126 signals
   Luck test        Unlikely to be luck: no-edge signals look this good at most 0.8% of the time, over 126 signals, with 2 edited or unfinished counted as losses.
+  Random entries   Random entries in the same market made −0.05R a signal on average; these made +0.36R. Fewer than 1% of 1,000 random sets did as well, so the entry timing adds something.
+  Sharpe gate      Too little unseen data to judge: 39 signals over 8 days after the split. The gate needs at least 60 days, so it fails.
 ```
 
 Then point it at your own files (`npx -y github:naimkatiman/tradingrail template signals` prints the column layout):
