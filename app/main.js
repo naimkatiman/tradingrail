@@ -1,5 +1,6 @@
 import { connections, connectDemo } from './connections.js'
 import { connectReview } from './trade-review.js'
+import { fillEvidence } from './evidence.js'
 import { mountMarket } from './reference-market.js'
 import { openSpread } from './spread-review.js'
 import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from './experiment.js'
@@ -24,7 +25,8 @@ import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
 import { escape, icon, small, button, mirror, names, badge, date } from './ui.js'
 import { chartData, plot } from './charts.js'
-import { ledger, research, resultPanel, strategyControls, compareRandom, randomLine } from './proof-view.js'
+import { ledger, research, resultPanel, strategyControls, randomLine } from './proof-view.js'
+import { compareRandom } from './random-cache.js'
 import { risk, trader } from './portfolio-view.js'
 import { replay } from './desk.js'
 import { startDesk } from './replay-model.js'
@@ -232,6 +234,7 @@ function render(focus='') {
     render(from==='lab-apply'?['lab-apply','lab-probe']:from)
     toast('Scenario in use. Results below now use it.')
   })
+  if(ctx.view==='signals'&&current){const r=current;fillEvidence(r,ctx.data.market,()=>current===r)}
   markStage()
   keep(focus,memo)
 }

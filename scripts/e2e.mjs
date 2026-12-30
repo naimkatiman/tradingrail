@@ -55,6 +55,14 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     await ready()
     await b.wait(1500)
     check(`${tag}: welcome shows only once`, !(await b.evaluate(`document.getElementById('dialog').open`)))
+    // SignalProof shows three checks under its result; random entries fill in once the screen settles.
+    await b.evaluate(`location.hash='#signals'`)
+    await b.wait(3500)
+    const chips = await b.evaluate(`[...document.querySelectorAll('.ev-chip')].map(c=>c.dataset.ev+':'+c.querySelector('b').textContent).join(' | ')`)
+    check(`${tag}: SignalProof shows three checks`, /luck:.*random:(?!Checking).*sharpe:/.test(chips), chips)
+    await b.evaluate(`document.querySelector('.evidence')?.scrollIntoView({block:'center'})`)
+    await b.wait(300)
+    writeFileSync(`${out}/e2e-${tag}-evidence.png`, await b.shot())
     // Strategy Lab compares the sample signals with random entries on request.
     await b.evaluate(`location.hash='#lab'`)
     await b.wait(2500)
