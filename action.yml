@@ -12,7 +12,7 @@ inputs:
     description: Path to signal CSV or Telegram Desktop JSON export.
     required: false
   trades:
-    description: Path to closed trades (journal view). A trades CSV, MT5 Positions or MT4 Detailed Statement report, TradingView "List of trades" CSV or freqtrade backtest result JSON.
+    description: Path to closed trades (journal view). A trades CSV, MT5 Positions or MT4 Detailed Statement report, TradingView "List of trades" CSV, freqtrade backtest result (.json or .zip), backtesting.py or vectorbt trade list CSV.
     required: false
   strategy:
     description: Strategy name inside a freqtrade result that holds several.
@@ -27,7 +27,7 @@ inputs:
     description: Built-in strategy rule for the lab view (breakout, cross, reversion).
     required: false
   symbol:
-    description: Symbol when it is missing from the price file or a TradingView list of trades.
+    description: Symbol when it is missing from the price file or a TradingView, backtesting.py or vectorbt trade list.
     required: false
   offset:
     description: Price file clock offset in minutes east of UTC.

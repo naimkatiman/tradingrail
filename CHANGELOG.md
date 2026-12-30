@@ -15,7 +15,7 @@ First release on npm: `npx tradingrail …` works without GitHub.
 - `peek --run "<your command>" --prices <file>` runs your strategy on full and shortened prices and catches signals that used prices from the future. The Action does the same with `peek-command`. `peek --full --cut` compares two signal files you made yourself.
 
 **Bring your own data**
-- `audit --trades` reads a TradingView Strategy Tester "List of trades" CSV and a freqtrade backtest result JSON, as well as trades CSV, MT5 Positions and MT4 Detailed Statement reports. The report is in account currency: net, profit factor, drawdown, longest losing run, weakest entry hours, habit flags and the Sharpe gate.
+- `audit --trades` reads a TradingView Strategy Tester "List of trades" CSV, a freqtrade backtest result (.json or .zip), a backtesting.py `stats['_trades']` CSV and a vectorbt `records_readable` CSV, as well as trades CSV, MT5 Positions and MT4 Detailed Statement reports. The report is in account currency: net, profit factor, drawdown, longest losing run, weakest entry hours, habit flags and the Sharpe gate.
 - `telegram` turns a Telegram Desktop channel export into a signal CSV to review, and says how many posts it skipped and why.
 - `init` adds a cost-gate workflow and sample files to a strategy repo. `template` prints a sample of each file type.
 
@@ -25,7 +25,7 @@ First release on npm: `npx tradingrail …` works without GitHub.
 - `--fail-if-expectancy-lte` read a field that does not exist: it always failed on the command line and always passed over MCP. Fixed.
 
 **MCP server and library**
-- New tools: `check_lookahead` and `extract_telegram_signals`. `audit_signals` returns the random-entry and Sharpe results and can gate on them. `audit_trade_journal` reads TradingView and freqtrade lists and returns a trade summary.
+- New tools: `check_lookahead` and `extract_telegram_signals`. `audit_signals` returns the random-entry and Sharpe results and can gate on them. `audit_trade_journal` reads the same trade lists and returns a trade summary.
 - `server.json` for the official MCP registry, as `io.github.naimkatiman/tradingrail`.
 - The library entry exports the luck test, random-entry comparison, Sharpe gate, look-ahead check, Telegram extractor and trade-list reader.
 

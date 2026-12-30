@@ -2,8 +2,9 @@
 import { readFile, stat } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
+import { isZip } from './lib/zip.js'
 import { decode, FILE_LIMIT, readMarket, table } from './lib/files.js'
-import { ZIP_MESSAGE, convertTradeList } from './lib/trade-lists.js'
+import { ZIP_MESSAGE, freqtradeFromZip, convertTradeList } from './lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from './lib/trade-summary.js'
 import { example } from './lib/examples.js'
 import { loadFiles, analyze } from './lib/workspace.js'
@@ -22,12 +23,15 @@ import { extractTelegram, extractedCsv, SKIP_REASONS } from './lib/telegram-extr
 const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
 const SUPPORTED_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 
-async function readLocalText(path) {
+async function readLocalText(path, allowZip = false) {
   if (typeof path !== 'string' || !path.trim()) throw Error('File path must be a non-empty string.')
   const info = await stat(path)
   if (!info.isFile() || info.size > FILE_LIMIT) throw Error('Choose a regular file up to 24 MiB.')
   const bytes = await readFile(path)
-  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) throw Error(ZIP_MESSAGE)
+  if (isZip(bytes)) {
+    if (allowZip) return freqtradeFromZip(bytes)
+    throw Error('This is a ZIP file. ' + ZIP_MESSAGE)
+  }
   return decode(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
 }
 
@@ -128,15 +132,15 @@ export const TOOLS = [
   },
   {
     name: 'audit_trade_journal',
-    description: 'Run TraderDNA Checkup on closed positions to inspect net result, profit factor, drawdown, losing runs, entry-hour patterns, oversize/post-loss flags, charges and an unseen-data Sharpe check. Accepts a trades CSV, an English MT5 Positions or MT4 Detailed Statement HTML report, a TradingView Strategy Tester "List of trades" CSV (give symbol unless the file keeps TradingView\'s download name), or a freqtrade backtest result JSON (give strategy when it holds several). Results are in the account currency.',
+    description: 'Run TraderDNA Checkup on closed positions to inspect net result, profit factor, drawdown, losing runs, entry-hour patterns, oversize/post-loss flags, charges and an unseen-data Sharpe check. Accepts a trades CSV, an English MT5 Positions or MT4 Detailed Statement HTML report, a TradingView Strategy Tester "List of trades" CSV (give symbol unless the file keeps TradingView\'s download name), a freqtrade backtest result JSON or ZIP (give strategy when it holds several), a backtesting.py stats["_trades"] CSV or a vectorbt records_readable CSV (give symbol for these two unless vectorbt names it). Results are in the account currency.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       properties: {
         demo: { type: 'string', enum: ['XAUUSD', 'BTCUSDT'] },
-        tradesPath: { type: 'string', description: 'Local path to a trades CSV, MT5/MT4 HTML report, TradingView list of trades or freqtrade result JSON.' },
+        tradesPath: { type: 'string', description: 'Local path to a trades CSV, MT5/MT4 HTML report, TradingView list of trades, freqtrade result (.json or .zip), backtesting.py or vectorbt trade list.' },
         tradesText: { type: 'string', description: 'Inline content of any of those files.' },
-        symbol: { type: 'string', description: 'Market symbol for a TradingView list of trades, which does not name it.' },
+        symbol: { type: 'string', description: 'Market symbol for a TradingView, backtesting.py or vectorbt list that does not name it.' },
         strategy: { type: 'string', description: 'Strategy name inside a freqtrade result that holds several.' },
         minSharpe: { type: 'number', description: 'Yearly Sharpe bar for the unseen-data check (default 1.5).' },
         trials: { type: 'number', description: 'Versions tried before keeping this one (default 1).' },
@@ -213,7 +217,7 @@ async function loadDataset(args, requiredKinds) {
   else if (args?.pricesText) files.prices = String(args.pricesText)
   if (args?.signalsPath) files.signals = await readLocalText(args.signalsPath)
   else if (args?.signalsText) files.signals = String(args.signalsText)
-  if (args?.tradesPath) files.trades = await readLocalText(args.tradesPath)
+  if (args?.tradesPath) files.trades = await readLocalText(args.tradesPath, true)
   else if (args?.tradesText) files.trades = String(args.tradesText)
   if (files.trades) {
     const list = convertTradeList(files.trades, { symbol: args?.symbol, filename: args?.tradesPath, strategy: args?.strategy }, table)

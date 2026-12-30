@@ -52,12 +52,14 @@ Then point it at your own files (`npx -y github:naimkatiman/tradingrail template
 
 Add `--fail-if-net-lte`, `--fail-if-expectancy-lte` or `--fail-if-cost-share-gte` and the command exits with code 3 when the strategy misses the bar. `--format markdown` prints a table, and `--summary <file>` appends one while stdout stays JSON.
 
-### Check a TradingView or freqtrade backtest
+### Check a TradingView, freqtrade, backtesting.py or vectorbt backtest
 
 Download the trade list your backtester already makes and get the numbers that decide whether to trade it: net, profit factor, drawdown, the longest losing run, the weakest entry hours and a Sharpe gate on the later 30% of trades.
 
 - **TradingView:** Strategy Tester, List of trades, Download. TradingView's download name usually holds the market, and it is read from there; if not, add `--symbol`. Times are in your chart's time zone, so add `--offset` (480 for UTC+8).
-- **freqtrade:** the `.json` result in `user_data/backtest_results` (unzip it first if it is a `.zip`). Add `--strategy` if it holds more than one.
+- **freqtrade:** the result in `user_data/backtest_results`, `.zip` or `.json`. Add `--strategy` if it holds more than one.
+- **backtesting.py:** `stats['_trades'].to_csv('trades.csv')`, then add `--symbol`.
+- **vectorbt:** `pf.trades.records_readable.to_csv('trades.csv')`. Add `--symbol` unless the Column holds the market's name.
 
 ```sh
 npx -y github:naimkatiman/tradingrail audit --trades RSI_Strategy_BINANCE_BTCUSDT_2026-01-05.csv --format text
