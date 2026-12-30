@@ -69,7 +69,9 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     const compared = await b.evaluate(`(async () => {
       const box = document.querySelector('.lab-extra'); if (!box) return 'no section'
       box.open = true
-      const go = box.querySelector('[data-action="random-entries"]'); if (!go) return 'no button'
+      const go = box.querySelector('[data-action="random-entries"]')
+      // The same signals and costs were already compared on SignalProof, so the Lab reuses the answer.
+      if (!go) return 'cached ' + (box.querySelector('.random-line')?.textContent ?? 'no line')
       const t = performance.now(); go.click()
       for (let i = 0; i < 150 && !/made/.test(box.querySelector('.random-line')?.textContent ?? ''); i++) await new Promise(r => setTimeout(r, 100))
       return Math.round(performance.now() - t) + 'ms ' + box.querySelector('.random-line').textContent
