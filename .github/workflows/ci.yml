@@ -52,7 +52,15 @@ jobs:
           demo: BTCUSDT
           fail-if-net-lte: '45'
       - name: Sample prices for the look-ahead runs
-        run: node bin/tradingrail.js template prices XAUUSD > "$RUNNER_TEMP/prices.csv"
+        run: |
+          node bin/tradingrail.js template prices XAUUSD > "$RUNNER_TEMP/prices.csv"
+          node bin/tradingrail.js template trades XAUUSD > "$RUNNER_TEMP/trades.csv"
+      - name: Trade check passes on sample trades
+        id: trades
+        uses: ./
+        with:
+          trades: ${{ runner.temp }}/trades.csv
+          fail-if-net-lte: '0'
       - name: Look-ahead run passes an honest strategy
         id: peekpass
         uses: ./
@@ -69,6 +77,9 @@ jobs:
       - name: Check outputs
         env:
           PEEK_PASS: ${{ steps.peekpass.outputs.peeks }}
+          TRADES_OK: ${{ steps.trades.outputs.passed }}
+          TRADES_NET: ${{ steps.trades.outputs.net }}
+          TRADES_GROSS: ${{ steps.trades.outputs.gross }}
           PEEK_FAIL: ${{ steps.peekfail.outputs.peeks }}
           PEEK_OUTCOME: ${{ steps.peekfail.outcome }}
           PASS_OK: ${{ steps.pass.outputs.passed }}
@@ -81,5 +92,8 @@ jobs:
           test "$FAIL_OUTCOME" = failure
           node -e 'if (!(Number(process.env.NET) > 40)) process.exit(1)'
           test "$PEEK_PASS" = 0
+          test "$TRADES_OK" = true
+          test -z "$TRADES_GROSS"
+          node -e 'if (!(Number(process.env.TRADES_NET) > 600)) process.exit(1)'
           test "$PEEK_OUTCOME" = failure
           node -e 'if (!(Number(process.env.PEEK_FAIL) > 0)) process.exit(1)'

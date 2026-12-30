@@ -76,10 +76,10 @@ outputs:
     description: Signals before a cut that changed when later prices were removed (with peek-command).
     value: ${{ steps.peek.outputs.peeks }}
   net:
-    description: After-cost net result in R.
+    description: After-cost net result, in R for signals or in account currency for closed trades.
     value: ${{ steps.audit.outputs.net }}
   gross:
-    description: Gross result in R before costs.
+    description: Gross result in R before costs (signals and lab only).
     value: ${{ steps.audit.outputs.gross }}
   passed:
     description: "true when every gate passed."
@@ -136,7 +136,7 @@ runs:
         set -e
         echo "report=$report" >> "$GITHUB_OUTPUT"
         if [ -s "$report" ]; then
-          node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const s=d.results.summary||{};const net=d.view==="journal"?d.results.net:s.net;console.log("net="+net);console.log("gross="+s.gross)' "$report" >> "$GITHUB_OUTPUT"
+          node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const s=d.results.summary||{};const net=d.view==="journal"?d.results.net:s.net;if(Number.isFinite(net))console.log("net="+net);if(Number.isFinite(s.gross))console.log("gross="+s.gross)' "$report" >> "$GITHUB_OUTPUT"
         fi
         if [ "$code" = 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; else echo "passed=false" >> "$GITHUB_OUTPUT"; fi
         exit $code
