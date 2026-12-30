@@ -4,8 +4,9 @@ import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { isZip } from '../lib/zip.js'
 import { decode, FILE_LIMIT, number, readMarket, table } from '../lib/files.js'
-import { ZIP_MESSAGE, convertTradeList, TRADE_LIST_LABELS } from '../lib/trade-lists.js'
+import { ZIP_MESSAGE, freqtradeFromZip, convertTradeList, TRADE_LIST_LABELS } from '../lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from '../lib/trade-summary.js'
 import { example, template, templates } from '../lib/examples.js'
 import { loadFiles, available } from '../lib/workspace.js'
@@ -60,9 +61,10 @@ Inputs for "tradingrail audit" (or --demo XAUUSD|BTCUSDT for synthetic data):
   --prices <file>                       Candles or bid/ask ticks (CSV, TSV or MT5 export)
   --signals <file>                      Signal CSV or Telegram Desktop JSON export; needs --prices
   --trades <file>                       Closed trades: trades CSV, MT5 Positions or MT4 Detailed
-                                        Statement HTML, TradingView "List of trades" CSV, or a
-                                        freqtrade backtest result JSON
-  --symbol <SYM>                        Market for a TradingView list (its download name also works)
+                                        Statement HTML, TradingView "List of trades" CSV, freqtrade
+                                        backtest result (.json or .zip), backtesting.py
+                                        stats['_trades'] CSV or vectorbt records_readable CSV
+  --symbol <SYM>                        Market for a TradingView, backtesting.py or vectorbt list
   --strategy <name>                     Strategy inside a freqtrade result that holds several
   --offset <minutes>                    Clock of the files in minutes east of UTC (default 0)
   --spread, --slip, --fee, --delay      Cost and delay assumptions for signals and lab views
@@ -94,11 +96,14 @@ Spread options for "tradingrail spreads":
   --broker <name>                       Broker label (required with --receipt)
   --account <tier>                      standard|raw|ecn|pro|cent|other (default standard)`
 
-async function readLocalText(path) {
+async function readLocalText(path, allowZip = false) {
   const info = await stat(path)
   if (!info.isFile() || info.size > FILE_LIMIT) throw Error('Choose a regular file up to 24 MiB.')
   const bytes = await readFile(path)
-  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) throw Error(ZIP_MESSAGE)
+  if (isZip(bytes)) {
+    if (allowZip) return freqtradeFromZip(bytes)
+    throw Error('This is a ZIP file. ' + ZIP_MESSAGE)
+  }
   return decode(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
 }
 
@@ -174,7 +179,7 @@ async function runAudit(args) {
   const params = {}
   for (const key of numeric) if (v[key] !== undefined) params[key] = number(v[key], key)
   const files = {}
-  for (const k of kinds) if (v[k]) files[k] = await readLocalText(v[k])
+  for (const k of kinds) if (v[k]) files[k] = await readLocalText(v[k], k === 'trades')
   if (v.strategy && !v.trades) throw Error('Use --strategy with a freqtrade result passed as --trades.')
   if (files.trades) {
     const list = convertTradeList(files.trades, { symbol: v.symbol, filename: v.trades, strategy: v.strategy }, table)

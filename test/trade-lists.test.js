@@ -164,3 +164,92 @@ test('review fixes: tiny and huge freqtrade numbers, inherited names, zip files,
   assert.equal(tradeListKind(dated), 'tradingview')
   assert.equal(convertTradeList(dated, { symbol: 'SPY' }, table).trades, 1)
 })
+
+// A ZIP with one deflated and one stored entry, built here with zlib so the test needs no tools.
+import { deflateRawSync, crc32 } from 'node:zlib'
+function makeZip(files) {
+  const locals = [], centrals = []
+  let offset = 0
+  for (const [name, text, deflate] of files) {
+    const raw = Buffer.from(text), data = deflate ? deflateRawSync(raw) : raw
+    const nameBuf = Buffer.from(name)
+    const head = Buffer.alloc(30)
+    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(deflate ? 8 : 0, 8)
+    head.writeUInt32LE(crc32(raw), 14); head.writeUInt32LE(data.length, 18); head.writeUInt32LE(raw.length, 22); head.writeUInt16LE(nameBuf.length, 26)
+    const central = Buffer.alloc(46)
+    central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 6); central.writeUInt16LE(deflate ? 8 : 0, 10)
+    central.writeUInt32LE(crc32(raw), 16); central.writeUInt32LE(data.length, 20); central.writeUInt32LE(raw.length, 24)
+    central.writeUInt16LE(nameBuf.length, 28); central.writeUInt32LE(offset, 42)
+    locals.push(head, nameBuf, data); centrals.push(central, nameBuf)
+    offset += 30 + nameBuf.length + data.length
+  }
+  const dir = Buffer.concat(centrals), end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10)
+  end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(offset, 16)
+  return Buffer.concat([...locals, dir, end])
+}
+
+test('a zipped freqtrade result is read without unzipping, by CLI and MCP', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tr-ftzip-'))
+  const path = join(dir, 'backtest-result-2026-01-05_10-00-00.zip')
+  await writeFile(path, makeZip([
+    ['backtest-result-2026-01-05_10-00-00_config.json', '{"strategy":"SampleStrategy"}', false],
+    ['backtest-result-2026-01-05_10-00-00.json', freqtrade([ft(0), ft(1), ft(2), ft(4)]), true],
+    ['SampleStrategy.py', 'class SampleStrategy: pass', true]
+  ]))
+  const r = run(['audit', '--trades', path, '--format', 'json'])
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(JSON.parse(r.stdout).tradeSummary.trades, 4)
+  const { callMcpTool } = await import('../mcp.js')
+  assert.equal((await callMcpTool('audit_trade_journal', { tradesPath: path })).tradeSummary.trades, 4)
+  const empty = join(dir, 'other.zip')
+  await writeFile(empty, makeZip([['notes.txt', 'hello', true]]))
+  assert.match(run(['audit', '--trades', empty]).stderr, /no freqtrade backtest result/)
+  const prices = run(['audit', '--prices', path])
+  assert.match(prices.stderr, /This is a ZIP file/)
+})
+
+test('backtesting.py and vectorbt trade lists, with the pandas index column', () => {
+  const bt = ',Size,EntryBar,ExitBar,EntryPrice,ExitPrice,SL,TP,PnL,ReturnPct,EntryTime,ExitTime,Duration,Tag\n' +
+    '0,10,5,9,100.0,104.0,,,39.6,0.0396,2024-01-08,2024-01-12,4 days,\n' +
+    '1,-8,15,17,110.5,112.0,,,-12.4,-0.0136,2024-01-22 00:00:00,2024-01-24 00:00:00,2 days,\n'
+  assert.equal(tradeListKind(bt), 'backtestingpy')
+  assert.throws(() => convertTradeList(bt, {}, table), /--symbol SPY/)
+  const a = loadFiles({ trades: convertTradeList(bt, { symbol: 'SPY' }, table).csv }).trades
+  assert.deepEqual(a.map(t => [t.dir, t.lots, t.net]), [[1, 10, 39.6], [-1, 8, -12.4]])
+  assert.equal(new Date(a[0].open).toISOString(), '2024-01-08T00:00:00.000Z')
+  const vbt = ',Exit Trade Id,Column,Size,Entry Timestamp,Avg Entry Price,Entry Fees,Exit Timestamp,Avg Exit Price,Exit Fees,PnL,Return,Direction,Status,Position Id\n' +
+    '0,0,BTCUSDT,0.5,2024-02-01 08:00:00+00:00,42000.0,21.0,2024-02-02 08:00:00+00:00,43000.0,21.5,457.5,0.0218,Long,Closed,0\n' +
+    '1,1,BTCUSDT,0.4,2024-02-05 08:00:00.250000+00:00,43500.0,17.4,2024-02-06 08:00:00+00:00,43900.0,17.6,-195.0,-0.0112,Short,Closed,1\n' +
+    '2,2,BTCUSDT,0.4,2024-02-09 08:00:00+00:00,44000.0,17.6,2024-02-10 08:00:00+00:00,44100.0,0.0,22.4,0.0013,Long,Open,2\n'
+  assert.equal(tradeListKind(vbt), 'vectorbt')
+  const list = convertTradeList(vbt, {}, table)
+  assert.equal(list.skipped, 1)
+  const b = loadFiles({ trades: list.csv }).trades
+  assert.deepEqual(b.map(t => [t.symbol, t.dir, t.net]), [['BTCUSDT', 1, 457.5], ['BTCUSDT', -1, -195]])
+  assert.equal(new Date(b[1].open).toISOString(), '2024-02-05T08:00:00.250Z')
+  const single = vbt.replace(/,BTCUSDT,/g, ',0,')
+  assert.throws(() => convertTradeList(single, {}, table), /--symbol BTCUSDT/)
+})
+
+test('second review: exponents in pandas output, empty cells, shared zip data, sweeps', async () => {
+  const bt = ',Size,EntryBar,ExitBar,EntryPrice,ExitPrice,SL,TP,PnL,ReturnPct,EntryTime,ExitTime,Duration,Tag\n' +
+    '0,10,5,9,100.0,104.0,,,-1e-07,0,2024-01-08,2024-01-12,4 days,\n1,3,6,9,1,1,,,1.5e+06,0,2024-01-09,2024-01-12,3 days,\n'
+  const t = loadFiles({ trades: convertTradeList(bt, { symbol: 'SPY' }, table).csv }).trades
+  assert.deepEqual(t.map(x => x.net), [-1e-7, 1.5e6])
+  assert.throws(() => convertTradeList(bt.replace('-1e-07', ''), { symbol: 'SPY' }, table), /Missing PnL/)
+  const vbt = ',Exit Trade Id,Column,Size,Entry Timestamp,Avg Entry Price,Entry Fees,Exit Timestamp,Avg Exit Price,Exit Fees,PnL,Return,Direction,Status,Position Id\n' +
+    '0,0,"(10, 20)",1,2024-02-01 08:00:00,1,0,2024-02-02 08:00:00,1,0,5,0,Long,Closed,0\n' +
+    '1,0,"(10, 30)",1,2024-02-01 08:00:00,1,0,2024-02-02 08:00:00,1,0,6,0,Long,Closed,0\n'
+  assert.throws(() => convertTradeList(vbt, { symbol: 'BTC' }, table), /2 portfolio columns/)
+  // Two directory entries pointing at the same data are refused before anything is unpacked.
+  const one = makeZip([['backtest-result-a.json', freqtrade([ft(0)]), true]])
+  const end = one.length - 22, dirAt = one.readUInt32LE(end + 16), dirLen = one.readUInt32LE(end + 12)
+  const dir = one.subarray(dirAt, dirAt + dirLen)
+  const twice = Buffer.concat([one.subarray(0, dirAt), dir, dir, Buffer.from(one.subarray(end))])
+  twice.writeUInt16LE(2, twice.length - 22 + 8); twice.writeUInt16LE(2, twice.length - 22 + 10); twice.writeUInt32LE(dirLen * 2, twice.length - 22 + 12)
+  const d = await mkdtemp(join(tmpdir(), 'tr-dup-'))
+  await writeFile(join(d, 'dup.zip'), twice)
+  assert.match(run(['audit', '--trades', join(d, 'dup.zip')]).stderr, /share their data/)
+  assert.throws(() => convertTradeList('PK\u0003\u0004abc', {}, table), /This is a ZIP file/)
+})
