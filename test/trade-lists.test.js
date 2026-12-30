@@ -269,3 +269,16 @@ test('the resampled stress keeps the record length and is the same on every run'
   const r = run(['audit', '--trades', fixture, '--format', 'text'])
   assert.doesNotMatch(r.stdout, /Resampled/)
 })
+
+test('a vectorbt list from one price series asks for the market instead of using the series name', () => {
+  const head = ',Exit Trade Id,Column,Size,Entry Timestamp,Avg Entry Price,Entry Fees,Exit Timestamp,Avg Exit Price,Exit Fees,PnL,Return,Direction,Status,Position Id\n'
+  const row = (i, col, status = 'Closed') => `${i},${i},${col},87.65473361419663,2004-09-16,113.97,9.99,2004-11-16,172.54,15.12,5108.823790055692,0.51,Long,${status},${i}\n`
+  const series = head + row(0, 'Close') + row(1, 'Close') + row(2, 'Close', 'Open') + row(3, 'Close', 'Open')
+  assert.throws(() => convertTradeList(series, {}, table), /--symbol/)
+  const list = convertTradeList(series, { symbol: 'GOOG' }, table)
+  assert.equal(list.note, '2 open trades were left out.')
+  assert.equal(loadFiles({ trades: list.csv }).trades[0].symbol, 'GOOG')
+  const two = head + row(0, 'GOOG') + row(1, 'MSFT')
+  assert.deepEqual(loadFiles({ trades: convertTradeList(two, {}, table).csv }).trades.map(t => t.symbol), ['GOOG', 'MSFT'])
+  assert.throws(() => convertTradeList(head + row(0, 'Close') + row(1, 'Open'), {}, table), /portfolio columns/)
+})
