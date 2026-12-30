@@ -138,14 +138,22 @@ The gate lives in `lib/sharpe-gate.js`. A rule that passes has survived one hone
 
 ### Does your strategy peek at the future?
 
-The most common reason a backtest looks too good is a rule that reads a price it could not have known yet: the next candle, a day's close at noon, an average of the whole history. Run your strategy twice, once on all your prices and once on prices that stop at a cut time, and compare the signals:
+The most common reason a backtest looks too good is a rule that reads a price it could not have known yet: the next candle, a day's close at noon, an average of the whole history. Let TradingRail run your strategy on all your prices and on shortened copies, and compare the signals:
+
+```sh
+npx -y github:naimkatiman/tradingrail peek --run "python strategy.py" --prices XAUUSD_M15.csv
+```
+
+Your command reads prices from the file in `$TRADINGRAIL_PRICES` and writes a signal CSV to `$TRADINGRAIL_SIGNALS`. The shortened copies keep your file's own header and lines, so the script needs no changes beyond those two paths. `--cuts 3` adds a third copy. [examples/peek-strategy.mjs](examples/peek-strategy.mjs) is a ten-line strategy to try it on, with a peeking version one argument away. In the GitHub Action, set `peek-command` and `prices`, and the job fails when a signal peeks.
+
+If your strategy can't take a price file, run it twice yourself and compare the two signal files:
 
 ```sh
 npx -y github:naimkatiman/tradingrail peek --suggest --full signals-full.csv
 npx -y github:naimkatiman/tradingrail peek --full signals-full.csv --cut signals-cut.csv --cut-at "2026-03-02 14:05:00"
 ```
 
-A rule that reads only the past gives identical signals up to the cut. Any signal there that changed, vanished or appeared needed later prices, and the command exits with code 3. `--cut-at` is the time of the last price kept in the shortened run. A next-candle peek only shows at the bar just before the cut, so `--suggest` picks cut times at your own signals; try two or three. Your strategy runs only on your own machine.
+A rule that reads only the past gives identical signals up to the cut. Any signal there that changed, vanished or appeared needed later prices, and the command exits with code 3. `--cut-at` is the time of the last price kept in the shortened run. A next-candle peek only shows at the bar just before the cut, so `--suggest` picks cut times at your own signals; try two or three. Either way, your strategy runs only on your own machine or CI runner.
 
 ### Does that Telegram signal channel make money after costs?
 

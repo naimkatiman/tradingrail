@@ -14,6 +14,10 @@ import { spreadStats } from '../lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex } from '../lib/spread-index.js'
 import { startMcpServer } from '../mcp.js'
 import { peekCheck, peekText, suggestCuts } from '../lib/peek.js'
+import { priceLines, cutPrices, cutIndices, combinePeeks } from '../lib/peek-run.js'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename } from 'node:path'
 import { extractTelegram, extractedCsv, SKIP_REASONS } from '../lib/telegram-extract.js'
 import { beatRandom, unseenSharpe } from '../lib/beat-random.js'
 import { sharpeSentence } from '../lib/sharpe-gate.js'
@@ -36,6 +40,10 @@ Usage:
                                         Catch signals that used prices from the future (exit 3);
                                         --cut-at is the last price time in the shortened run.
                                         "peek --suggest --full <a.csv>" picks good cut times
+  tradingrail peek --run "<command>" --prices <file> [--cuts 2]
+                                        Run your own strategy on full and shortened prices and
+                                        compare. It reads $TRADINGRAIL_PRICES and writes signals
+                                        CSV to $TRADINGRAIL_SIGNALS
   tradingrail audit [options]           Replay signals, stress strategies, or check reports (+ CI gates)
   tradingrail spreads [options]         Measure observed MT5/tick spreads by UTC hour or emit a signed receipt
   tradingrail index verify <files...>   Verify tradingrail-spread/0.1 receipts
@@ -365,9 +373,11 @@ async function runPeek(args) {
   const { values: v } = parseArgs({ args, allowPositionals: false, options: {
     help: { type: 'boolean', short: 'h' }, full: { type: 'string' }, cut: { type: 'string' }, 'cut-at': { type: 'string' },
     grace: { type: 'string' }, offset: { type: 'string' }, format: { type: 'string' }, summary: { type: 'string' },
-    suggest: { type: 'boolean' }
+    suggest: { type: 'boolean' }, run: { type: 'string' }, prices: { type: 'string' }, cuts: { type: 'string' },
+    timeout: { type: 'string' }, symbol: { type: 'string' }
   } })
   if (v.help) return console.log(usage)
+  if (v.run !== undefined) return runPeekCommand(v)
   if (v.suggest) {
     if (!v.full) throw Error('Give --full <signals from the full prices>.')
     const cuts = suggestCuts(await readLocalText(v.full), { offset: v.offset === undefined ? 0 : number(v.offset, 'offset') })
@@ -387,6 +397,52 @@ async function runPeek(args) {
   console.log(format === 'json' ? JSON.stringify(result, null, 2) : peekText(result))
   if (v.summary) await appendFile(v.summary, '```text\n' + peekText(result) + '\n```\n')
   if (result.verdict === 'peeks') process.exitCode = 3
+}
+
+// Run the user's own strategy command on the full prices and on shortened copies, then compare.
+async function runPeekCommand(v) {
+  if (!v.run.trim()) throw Error('Give the command that writes your signals, for example --run "python strategy.py".')
+  if (!v.prices) throw Error('Give --prices <file>: the prices your command reads.')
+  if (v.full || v.cut || v['cut-at']) throw Error('With --run, TradingRail makes the runs itself. Leave out --full, --cut and --cut-at.')
+  const format = v.format ?? 'text'
+  if (!['json', 'text'].includes(format)) throw Error('Use --format text or json.')
+  const offset = v.offset === undefined ? 0 : number(v.offset, 'offset')
+  const graceMinutes = v.grace === undefined ? 0 : number(v.grace, 'grace')
+  const timeout = (v.timeout === undefined ? 900 : number(v.timeout, 'timeout', 1, 86400)) * 1000
+  const parsed = priceLines(await readLocalText(v.prices), { offset, symbol: v.symbol })
+  const cuts = cutIndices(parsed.lines.length, v.cuts === undefined ? 2 : number(v.cuts, 'cuts', 1, 10))
+  const dir = await mkdtemp(join(tmpdir(), 'tradingrail-peek-'))
+  const name = basename(v.prices)
+  const run = async (label, text, when) => {
+    const folder = join(dir, label)
+    await mkdir(folder)
+    const prices = join(folder, name), signals = join(folder, 'signals.csv')
+    if (text !== null) await writeFile(prices, text)
+    const env = { ...process.env, TRADINGRAIL_PRICES: text === null ? v.prices : prices, TRADINGRAIL_SIGNALS: signals }
+    const which = when ? `the prices cut at ${when}` : 'the full prices'
+    console.error(`Running your strategy on ${which}…`)
+    const res = spawnSync(v.run, { shell: true, env, stdio: ['ignore', 2, 2], timeout })
+    if (res.error) throw Error(`The command could not run: ${res.error.message}`)
+    if (res.status !== 0) throw Error(`The command exited with ${res.status ?? res.signal} on ${which}.`)
+    try { return await readLocalText(signals) }
+    catch { throw Error('The command wrote no signals. Write them as CSV to the path in $TRADINGRAIL_SIGNALS.') }
+  }
+  try {
+    const full = await run('full', null)
+    const runs = []
+    for (const i of cuts) {
+      const cutAt = new Date(parsed.times[i]).toISOString()
+      const shortened = await run('cut-' + runs.length, cutPrices(parsed, i), cutAt)
+      runs.push(peekCheck(full, shortened, { cutAt: parsed.times[i], graceMinutes, offset }))
+    }
+    const result = combinePeeks(runs)
+    const text = runs.map(peekText).join('\n\n')
+    console.log(format === 'json' ? JSON.stringify(result, null, 2) : text)
+    if (v.summary) await appendFile(v.summary, '```text\n' + text + '\n```\n')
+    if (result.verdict === 'peeks') process.exitCode = 3
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 }
 
 function runTemplate(args) {

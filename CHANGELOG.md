@@ -12,7 +12,7 @@ First release on npm: `npx tradingrail …` works without GitHub.
 - `audit --beat-random` fails a strategy that does not beat random entries in the same market, so a rising market's free profit no longer passes.
 - `audit --min-sharpe 1.5` fails a strategy whose Sharpe ratio after costs on the later, unseen 30% is below the bar or within what luck would show for `--trials` versions.
 - `audit --require-edge` fails a result that could be luck. Every report has a luck test.
-- `peek` catches signals that used prices from the future, by comparing a full run with a shortened one. `peek --suggest` picks the cut times.
+- `peek --run "<your command>" --prices <file>` runs your strategy on full and shortened prices and catches signals that used prices from the future. The Action does the same with `peek-command`. `peek --full --cut` compares two signal files you made yourself.
 
 **Bring your own data**
 - `audit --trades` reads a TradingView Strategy Tester "List of trades" CSV and a freqtrade backtest result JSON, as well as trades CSV, MT5 Positions and MT4 Detailed Statement reports. The report is in account currency: net, profit factor, drawdown, longest losing run, weakest entry hours, habit flags and the Sharpe gate.
