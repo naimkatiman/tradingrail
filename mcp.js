@@ -6,6 +6,7 @@ import { isZip } from './lib/zip.js'
 import { decode, FILE_LIMIT, readMarket, table } from './lib/files.js'
 import { ZIP_MESSAGE, freqtradeFromZip, convertTradeList } from './lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from './lib/trade-summary.js'
+import { randomHolds, holdsSentence } from './lib/random-holds.js'
 import { example } from './lib/examples.js'
 import { loadFiles, analyze } from './lib/workspace.js'
 import { edgeSentence } from './lib/edge.js'
@@ -141,6 +142,8 @@ export const TOOLS = [
         tradesPath: { type: 'string', description: 'Local path to a trades CSV, MT5/MT4 HTML report, TradingView list of trades, freqtrade result (.json or .zip), backtesting.py or vectorbt trade list.' },
         tradesText: { type: 'string', description: 'Inline content of any of those files.' },
         symbol: { type: 'string', description: 'Market symbol for a TradingView, backtesting.py or vectorbt list that does not name it.' },
+        pricesPath: { type: 'string', description: 'Optional: candles for the same market, to compare the trades with random trades of the same sides and lengths (randomTrades).' },
+        pricesText: { type: 'string', description: 'Optional: inline candles for the same market.' },
         strategy: { type: 'string', description: 'Strategy name inside a freqtrade result that holds several.' },
         minSharpe: { type: 'number', description: 'Yearly Sharpe bar for the unseen-data check (default 1.5).' },
         trials: { type: 'number', description: 'Versions tried before keeping this one (default 1).' },
@@ -332,12 +335,14 @@ export async function callMcpTool(name, args = {}) {
   if (name === 'audit_trade_journal') {
     const data = await loadDataset(args, ['trades'])
     const doc = await report('journal', data, {})
+    const randomTrades = data.market ? randomHolds(data.trades, data.market) : null
     const analysis = analyze('journal', data, {})
     const review = tradeReview(analysis.rows)
     const summary = tradeSummary(data.trades, { minSharpe: asFiniteNumber(args.minSharpe, 'minSharpe') ?? 1.5, trials: asFiniteNumber(args.trials, 'trials') ?? 1 })
     return {
       ...doc,
-      tradeSummary: summary,
+      tradeSummary: randomTrades ? { ...summary, randomTrades } : summary,
+      randomSentence: randomTrades ? holdsSentence(randomTrades) : null,
       sharpeSentence: summary.sharpeGate ? tradeSharpeSentence(summary.sharpeGate) : null,
       timingSummary: review.timing.map(({ label, count, net }) => ({ label, count, net })),
       costsSummary: review.costs.map(({ label, value }) => ({ label, value }))

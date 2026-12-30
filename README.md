@@ -101,7 +101,7 @@ TradingRail audit · closed trades · user supplied data · results in account c
   Sharpe gate              Too little unseen data to judge: 39 trades over 8 days after the split. The gate needs at least 60 days.
 ```
 
-Results stay in your account currency, after the commission your backtest already charged. A trade list has no stops, so the luck test and the random-entry comparison need a signal file and prices instead. `--fail-if-net-lte`, `--fail-if-expectancy-lte` (per trade) and `--min-sharpe` work as CI gates on trade lists too. Open trades at the end of the test are left out and counted. The resampled runs reuse your own trades, so they show how much the record's shape owed to the order things happened in, not what the market will do next. They need at least 30 trades.
+Results stay in your account currency, after the commission your backtest already charged. Add `--prices` with candles for the same market and the trades are compared with random trades of the same sides and lengths in that market, so a rising market's free profit doesn't count; `--beat-random` turns that into a CI gate. A trade list has no stops, so the luck test still needs a signal file. `--fail-if-net-lte`, `--fail-if-expectancy-lte` (per trade) and `--min-sharpe` work as CI gates on trade lists too. Open trades at the end of the test are left out and counted. The resampled runs reuse your own trades, so they show how much the record's shape owed to the order things happened in, not what the market will do next. They need at least 30 trades.
 
 ### Is it an edge, or luck?
 

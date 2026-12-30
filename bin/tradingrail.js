@@ -8,6 +8,7 @@ import { isZip } from '../lib/zip.js'
 import { decode, FILE_LIMIT, number, readMarket, table } from '../lib/files.js'
 import { ZIP_MESSAGE, freqtradeFromZip, convertTradeList, TRADE_LIST_LABELS } from '../lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from '../lib/trade-summary.js'
+import { randomHolds, holdsSentence } from '../lib/random-holds.js'
 import { example, template, templates } from '../lib/examples.js'
 import { loadFiles, available } from '../lib/workspace.js'
 import { report, checkReport } from '../lib/reports.js'
@@ -78,7 +79,8 @@ CI gate options for "tradingrail audit":
   --fail-if-cost-share-gte <pct>        Exit code 3 if modeled costs consume >= pct% of positive gross R
   --require-edge                        Exit code 3 unless the result is unlikely to be luck
   --beat-random                         Exit code 3 unless the signals beat random entries in the
-                                        same market (removes a rising market's free profit)
+                                        same market (removes a rising market's free profit). For
+                                        closed trades, add --prices for the same market
   --min-sharpe <n>                      Exit code 3 unless the unseen part's Sharpe after costs is at
                                         least n a year and clearly above luck for --trials versions
                                         (works on signals and on closed trades)
@@ -134,8 +136,10 @@ function evaluateGates(doc, gates) {
     }
   }
   if (gates.beatRandom) {
-    if (!doc.beatRandom) failures.push('Gate --beat-random requires signals or lab view.')
-    else if (doc.beatRandom.status !== 'beats') failures.push(randomSentence(doc.beatRandom))
+    const traded = doc.tradeSummary?.randomTrades
+    if (doc.beatRandom) { if (doc.beatRandom.status !== 'beats') failures.push(randomSentence(doc.beatRandom)) }
+    else if (traded) { if (traded.status !== 'beats') failures.push(holdsSentence(traded)) }
+    else failures.push(doc.view === 'journal' ? 'Gate --beat-random on a trade list needs --prices for the same market.' : 'Gate --beat-random requires signals or lab view.')
   }
   if (gates.minSharpe !== undefined) {
     const traded = doc.tradeSummary?.sharpeGate
@@ -190,7 +194,7 @@ async function runAudit(args) {
     }
   }
   const data = v.demo ? example(v.demo) : loadFiles(files, { symbol: v.symbol, offset: params.offset, interval: (params.interval ?? 0) * 1000 })
-  const view = v.view || Object.keys(available(data)).find(k => available(data)[k])
+  const view = v.view || (data.trades.length && !data.signals.length ? 'journal' : Object.keys(available(data)).find(k => available(data)[k]))
   if (!['signals', 'lab', 'journal', 'risk'].includes(view)) throw Error('Choose a supported report view. Practice requires the browser.')
   if (v.rule && view !== 'lab') throw Error('Use --view lab for built-in strategies.')
   const costs = {}
@@ -214,6 +218,7 @@ async function runAudit(args) {
   }
   if (view === 'journal') {
     doc.tradeSummary = tradeSummary(data.trades, { minSharpe: params['min-sharpe'] ?? 1.5, trials: params.trials ?? 1, fraction: params.fraction ?? 0.3, gated: params['min-sharpe'] !== undefined })
+    if (data.market) doc.tradeSummary.randomTrades = randomHolds(data.trades, data.market)
   }
   const failures = evaluateGates(doc, {
     netLte: params['fail-if-net-lte'],
