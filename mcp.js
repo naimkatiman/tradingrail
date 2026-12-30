@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { decode, FILE_LIMIT, readMarket, table } from './lib/files.js'
-import { convertTradeList } from './lib/trade-lists.js'
+import { ZIP_MESSAGE, convertTradeList } from './lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from './lib/trade-summary.js'
 import { example } from './lib/examples.js'
 import { loadFiles, analyze } from './lib/workspace.js'
@@ -27,6 +27,7 @@ async function readLocalText(path) {
   const info = await stat(path)
   if (!info.isFile() || info.size > FILE_LIMIT) throw Error('Choose a regular file up to 24 MiB.')
   const bytes = await readFile(path)
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) throw Error(ZIP_MESSAGE)
   return decode(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
 }
 

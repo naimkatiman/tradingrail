@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { decode, FILE_LIMIT, number, readMarket, table } from '../lib/files.js'
-import { convertTradeList, TRADE_LIST_LABELS } from '../lib/trade-lists.js'
+import { ZIP_MESSAGE, convertTradeList, TRADE_LIST_LABELS } from '../lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from '../lib/trade-summary.js'
 import { example, template, templates } from '../lib/examples.js'
 import { loadFiles, available } from '../lib/workspace.js'
@@ -86,6 +86,7 @@ async function readLocalText(path) {
   const info = await stat(path)
   if (!info.isFile() || info.size > FILE_LIMIT) throw Error('Choose a regular file up to 24 MiB.')
   const bytes = await readFile(path)
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) throw Error(ZIP_MESSAGE)
   return decode(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
 }
 
@@ -194,7 +195,7 @@ async function runAudit(args) {
     if (gate) doc.sharpeGate = gate
   }
   if (view === 'journal') {
-    doc.tradeSummary = tradeSummary(data.trades, { minSharpe: params['min-sharpe'] ?? 1.5, trials: params.trials ?? 1, fraction: params.fraction ?? 0.3 })
+    doc.tradeSummary = tradeSummary(data.trades, { minSharpe: params['min-sharpe'] ?? 1.5, trials: params.trials ?? 1, fraction: params.fraction ?? 0.3, gated: params['min-sharpe'] !== undefined })
   }
   const failures = evaluateGates(doc, {
     netLte: params['fail-if-net-lte'],
