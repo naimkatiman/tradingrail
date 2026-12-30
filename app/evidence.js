@@ -27,7 +27,7 @@ const chip=(key,title,[text,tone],said)=>`<li class="ev-chip" data-ev="${key}" d
   <span>${title}</span><b>${escape(text)}</b></li>`
 
 export function evidenceStrip(r){
-  const luck=edgeTest(asBets(r.rows)),gate=sharpeGate(r.rows,{cutoff:r.split?.cutoff??null}),random=cachedRandom(r)
+  const luck=edgeTest(asBets(r.rows)),gate=sharpeGate(r.rows,{cutoff:r.split?.cutoff}),random=cachedRandom(r)
   const luckSaid=edgeSentence(luck),gateSaid=sharpeSentence(gate),randomSaid=random?randomSentence(random):'Comparing with random entries in the same market.'
   return `<div class="evidence" data-evidence>
     <ul class="ev-chips" aria-label="Three checks on this result">
@@ -44,17 +44,25 @@ export function evidenceStrip(r){
 }
 
 let timer=0
+export const cancelEvidence=()=>clearTimeout(timer)
 // Fill the random-entries chip once the screen has been still for a moment.
 export function fillEvidence(r,market,still=()=>true){
   clearTimeout(timer)
   if(!r||cachedRandom(r)||!document.querySelector('[data-evidence]'))return
   timer=setTimeout(()=>{
     if(!still())return
-    let e
-    try{e=compareRandom(r,market)}catch{return}
+    let e,failed=null
+    try{e=compareRandom(r,market)}catch(problem){failed=problem}
     if(!still())return
     const box=document.querySelector('[data-ev="random"]'),line=document.querySelector('.ev-random')
     if(!box)return
+    if(failed){
+      box.dataset.tone='flat'
+      box.querySelector('b').textContent='Could not compare'
+      box.title=failed.message
+      if(line)line.innerHTML='<b>Random entries.</b> Could not compare: '+escape(failed.message)
+      return
+    }
     const [text,tone]=randomChip(e)
     box.dataset.tone=tone
     box.querySelector('b').textContent=text

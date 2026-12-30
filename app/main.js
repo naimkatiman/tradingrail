@@ -1,6 +1,6 @@
 import { connections, connectDemo } from './connections.js'
 import { connectReview } from './trade-review.js'
-import { fillEvidence } from './evidence.js'
+import { fillEvidence, cancelEvidence } from './evidence.js'
 import { mountMarket } from './reference-market.js'
 import { openSpread } from './spread-review.js'
 import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from './experiment.js'
@@ -737,6 +737,8 @@ function compareCost(input) {
   editExperiment(ctx)
   if (!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
   cancelAnimationFrame(pendingCost)
+  // A drag replays new costs; the random-entry check waits for the commit.
+  cancelEvidence()
   pendingCost=requestAnimationFrame(()=>{
     if(!input.isConnected)return
     const costs={...ctx.controls.costs,[key]:+input.value}
@@ -747,7 +749,7 @@ function compareCost(input) {
       const trial={...current,rows,costs,summary:summary(rows)}
       const template=document.createElement('template')
       template.innerHTML=resultPanel({...shown(),controls:{...ctx.controls,costs}},trial)
-      for (const q of ['.sp-result','.sp-even-line','.even-curve','.sp-compare','.cost-lab','.luck','.sp-honest','.metrics']) {
+      for (const q of ['.sp-result','.sp-even-line','.even-curve','.sp-compare','.cost-lab','.evidence','.sp-honest','.metrics']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
       }
