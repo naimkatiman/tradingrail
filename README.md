@@ -229,7 +229,9 @@ jobs:
 
 Or let the CLI add it for you, with synthetic sample files you then swap for your own:
 
-    npx -y github:naimkatiman/tradingrail init
+    npx -y github:naimkatiman/tradingrail init                 # cost gate on signals and prices
+    npx -y github:naimkatiman/tradingrail init --kind trades    # check a backtest's trade list
+    npx -y github:naimkatiman/tradingrail init --kind peek      # run your strategy twice to catch look-ahead
 
 Every run writes the after-cost table to the job summary and sets the `net`, `gross`, `passed` and `report` outputs. Try it with `demo: XAUUSD` before you have files.
 

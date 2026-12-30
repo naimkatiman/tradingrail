@@ -99,6 +99,19 @@ test('init scaffolds a working cost gate and refuses to overwrite', () => {
   assert.equal(runCli('init', '--dir', dir, '--force').status, 0)
 })
 
+test('init --kind trades and --kind peek scaffold workflows whose sample files pass', () => {
+  const trades = mkdtempSync(join(tmpdir(), 'tr-init-trades-'))
+  assert.equal(runCli('init', '--kind', 'trades', '--dir', trades).status, 0)
+  assert.match(readFileSync(join(trades, '.github/workflows/tradingrail.yml'), 'utf8'), /trades: tradingrail\/trades\.csv/)
+  assert.equal(runCli('audit', '--trades', join(trades, 'tradingrail/trades.csv'), '--fail-if-net-lte', '0', '--quiet').status, 0)
+  const peek = mkdtempSync(join(tmpdir(), 'tr-init-peek-'))
+  assert.equal(runCli('init', '--kind', 'peek', '--dir', peek).status, 0)
+  assert.match(readFileSync(join(peek, '.github/workflows/tradingrail.yml'), 'utf8'), /peek-command: node tradingrail\/strategy\.mjs/)
+  const r = spawnSync(process.execPath, [join(process.cwd(), 'bin/tradingrail.js'), 'peek', '--run', `"${process.execPath}" tradingrail/strategy.mjs`, '--prices', 'tradingrail/prices.csv'], { cwd: peek, encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(runCli('init', '--kind', 'nope', '--dir', peek).status, 1)
+})
+
 test('template prints synthetic sample files and rejects unknown kinds', () => {
   const ticks = spawnSync(process.execPath, ['bin/tradingrail.js', 'template', 'ticks', 'BTCUSDT'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
   assert.equal(ticks.status, 0)
