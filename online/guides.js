@@ -19,6 +19,7 @@ export const guides = [
         <li>Pick the period you want, then right-click again and choose <b>Report</b>, then <b>HTML</b>. Save the file.</li>
       </ol>
       <p>On <b>MetaTrader 4</b>, open the <b>Account History</b> tab in the Terminal (Ctrl+T), right-click, choose the period, then right-click again and choose <b>Save as Detailed Report</b>.</p>
+      <p>For a <b>TradingView</b> strategy, open the <b>Strategy Tester</b>, go to <b>List of trades</b> and export it as CSV. Set the clock offset and the symbol under Clock and price settings, because the file names neither.</p>
       <p>Use a report in English and in one account currency. A trades CSV also works. The import form has a CSV example with the column names.</p>`],
       ['Open it in Checkup', `<ol>
         <li>Open <a href="${site}/#journal">Checkup</a> and choose <b>Import trades</b>.</li>

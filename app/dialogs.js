@@ -10,7 +10,7 @@ import { recordsForm } from './record-view.js'
 export const fields = {
   prices:['Price history','Midpoint OHLC candles or bid/ask ticks. CSV, TSV or MT5 text.','.csv,.tsv,.txt'],
   signals:['Signal history','Single-target CSV or Telegram Desktop JSON. Requires prices.','.csv,.tsv,.txt,.json'],
-  trades:['Closed positions','Single-currency CSV, an English MT5 Positions report or an MT4 Detailed Statement.','.csv,.txt,.tsv,.html,.htm'],
+  trades:['Closed positions','Single-currency CSV, an English MT5 Positions report, an MT4 Detailed Statement or a TradingView List of trades.','.csv,.txt,.tsv,.html,.htm'],
   equity:['Equity history','Balance, equity and any external cash flows. CSV or TSV.','.csv,.tsv,.txt']
 }
 export const requirements = {market:'Dated ECB rates are included. No file is needed.',signals:'Add price history and signals for the same market.',lab:'Add candle history to test rules, or ticks and their signals.',journal:'Add an MT4 Detailed Statement, an MT5 positions report or a trades CSV.',risk:'Add balance and equity observations with cash flows.',replay:'Add a price history file with at least two observations.'}
@@ -24,7 +24,7 @@ const routes = {
   all:['Mix files',['prices','signals','trades','equity']]
 }
 const symbols = {prices:'chart',signals:'signals',trades:'journal',equity:'risk'}
-const hints = {prices:'Price CSV · Candles or bid/ask ticks',signals:'Signal CSV or Telegram JSON',trades:'MT4 or MT5 report, or trade CSV',equity:'Balance, equity and cash flows'}
+const hints = {prices:'Price CSV · Candles or bid/ask ticks',signals:'Signal CSV or Telegram JSON',trades:'MT4, MT5 or TradingView report, or trade CSV',equity:'Balance, equity and cash flows'}
 
 function importForm(view) {
   const inputs=Object.entries(fields).map(([key,[title,,accept]])=>`
@@ -95,7 +95,7 @@ export function dialogContent(action,ctx,r,index) {
     // The first thing a visitor sees. Its left edge is the tool rail, so each choice names the tool it opens.
     case 'welcome':return ['What do your trades say?',`<div class="welcome"><p class="welcome-lead">Start with your own files. They stay in this browser and nothing is uploaded.</p>
       <div class="welcome-choices">${[
-        ['review-file','journal','Trades','Check my trades','Which hours, sizes and fees cost you money','MT5 or MT4 report, or a trades CSV'],
+        ['review-file','journal','Trades','Check my trades','Which hours, sizes and fees cost you money','MT5, MT4 or TradingView report, or a trades CSV'],
         ['review-signals','signals','Signals','Test a signal channel','What its calls made after trading costs','Telegram export plus price history'],
         ['spread-review','market','FX','Check my broker spread','What your broker quotes, hour by hour','MT5 tick export']
       ].map(([key,mark,tool,title,gain,file])=>`

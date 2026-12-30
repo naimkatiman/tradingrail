@@ -24,3 +24,4 @@ local/
 # Synthetic statement for tests, no real account data.
 !test/fixtures/mt4-statement.htm
 !test/fixtures/*.csv
+!test/fixtures/tradingview-list-of-trades.csv
