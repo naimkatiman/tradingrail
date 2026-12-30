@@ -12,7 +12,7 @@ test('the welcome offers three ways in with the reader’s own files, says where
   assert.equal(title,'What do your trades say?')
   assert.deepEqual([...html.matchAll(/data-action="([\w-]+)"/g)].map(m=>m[1]),['review-file','review-signals','spread-review','dismiss'])
   assert.match(html,/They stay in this browser and nothing is uploaded\./)
-  for(const words of ['MT5 or MT4 report, or a trades CSV','Telegram export plus price history','MT5 tick export','Look around with sample data first'])assert.ok(html.includes(words),words)
+  for(const words of ['MT5, MT4 or TradingView report, or a trades CSV','Telegram export plus price history','MT5 tick export','Look around with sample data first'])assert.ok(html.includes(words),words)
 })
 
 test('the random-entry comparison waits for a request, then states the whole sentence from the calculation',()=>{

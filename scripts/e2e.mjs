@@ -5,6 +5,8 @@ import { launch } from './cdp.mjs'
 import { template } from '../lib/examples.js'
 import { readFileSync } from 'node:fs'
 const mt4 = readFileSync(new URL('../test/fixtures/mt4-statement.htm', import.meta.url), 'utf8')
+const tvName = 'RSI_Strategy_BINANCE_BTCUSDT_2026-01-05_8f3a1.csv'
+const tv = readFileSync(new URL('../test/fixtures/' + tvName, import.meta.url), 'utf8')
 
 const [chrome, out = 'shots'] = process.argv.slice(2)
 mkdirSync(out, { recursive: true })
@@ -147,6 +149,10 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
       if (png) writeFileSync(`${out}/e2e-${tag}-card.png`, Buffer.from(png.split(',')[1], 'base64'))
       await b.evaluate(`document.getElementById('dialog').close()`)
     }
+    // A TradingView List of trades opens the Checkup; the market comes from TradingView's file name.
+    const tvToast = await b.evaluate(importTrades(false, tv, tvName))
+    const tvCount = await b.evaluate(`document.querySelector('.metrics')?.innerText ?? ''`)
+    check(`${tag}: TradingView list of trades imports`, /TradingView/.test(tvToast) && /positions/.test(tvCount), tvToast + ' · ' + tvCount.replace(/\s+/g,' ').slice(0,100))
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
   } catch (err) {
     check(`${tag}: run`, false, err.message)

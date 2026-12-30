@@ -19,7 +19,8 @@ import { chartMode } from './signals-view.js'
 import { defaults, verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
-import { decode, FILE_LIMIT } from '../lib/files.js'
+import { decode, FILE_LIMIT, table } from '../lib/files.js'
+import { convertTradeList, TRADE_LIST_LABELS } from '../lib/trade-lists.js'
 import { exampleWithCharges as example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
@@ -319,6 +320,16 @@ function menu(show) {
   // From 960px the menu button is gone and the drawer is the rail again: focus its current view instead.
   else settle([document.querySelector('.menu-button'),el('rail').querySelector('nav a[aria-current]')],describe(document.activeElement))
 }
+// The trade-list reader is shared with the command line, so its two command-line hints are
+// reworded for the import form.
+function tradeList(text,symbol,filename){
+  try {return convertTradeList(text,{symbol,filename},table)}
+  catch(err){
+    if(/does not name the market/.test(err.message))throw Error('This TradingView list does not name the market, and its file name does not either. Enter it under Clock and price settings, Symbol if missing.')
+    if(/--strategy/.test(err.message))throw Error(err.message.replace(/ Choose one with --strategy\.$/,' Run the backtest for one strategy and import that result.'))
+    throw err
+  }
+}
 async function textFile(file) {
   if (file.size>FILE_LIMIT) throw Error('Limit each file to 24 MiB.')
   return decode(await file.arrayBuffer())
@@ -394,12 +405,20 @@ async function load(event) {
     for(const input of form.querySelectorAll('input,select'))submitted.set(input,readInput(input))
     const options={offset:+form.elements.offset.value,interval:+form.elements.interval.value*1000,symbol:form.elements.symbol.value}
     const route=form.querySelector('#use-case').value
-    const files={}
+    const files={},names={}
     for(const kind of Object.keys(fields)) {
       const input=inputById('file-'+kind)
       if(input.closest('[data-slot]').hasAttribute('hidden')) continue
       const file=submitted.get(input)
       if(file)files[kind]=await textFile(file)
+      if(file&&kind==='trades')names.trades=file.name
+    }
+    // A backtester's trade list (TradingView, freqtrade) becomes the closed-positions CSV first,
+    // so the remembered copy reopens without converting again.
+    let listNote=''
+    if(files.trades){
+      const list=tradeList(files.trades,options.symbol,names.trades)
+      if(list){files.trades=list.csv;listNote=' Read as a '+TRADE_LIST_LABELS[list.kind]+'.'+(list.note?' '+list.note:'')}
     }
     if(key!==generation||!dialog.open||!form.isConnected)return
     for(const [input,original] of submitted){
@@ -417,7 +436,7 @@ async function load(event) {
       try {kept=await remember(snapshot(files,options,route))?' Remembered on this device.':' This browser could not remember them.'}
       catch(err){kept=' '+err.message}
     } else await forget()
-    toast('Local files loaded.'+(next.skipped?' '+next.skipped+' messages skipped.':'')+kept)
+    toast('Local files loaded.'+listNote+(next.skipped?' '+next.skipped+' messages skipped.':'')+kept)
   } catch(error) {
     if(form.id!=='records-form'||(generation===key&&form.isConnected&&dialog.open))throw error
   } finally { submit.disabled=false }
