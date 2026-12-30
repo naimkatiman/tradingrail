@@ -47,9 +47,12 @@
     "data/spread-index/INDEX.md",
     "docs/methodology.md",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node serve.js",
     "build": "node offline.js",
