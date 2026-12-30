@@ -131,10 +131,6 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     const count = await b.evaluate(`document.querySelector('.metrics')?.innerText ?? ''`)
     check(`${tag}: MT4 statement imports`, /loaded/.test(mt4Toast) && /2 positions|of 2/.test(count), mt4Toast + ' · ' + count.replace(/\s+/g,' ').slice(0,120))
     writeFileSync(`${out}/e2e-${tag}-mt4.png`, await b.shot())
-    // A TradingView List of trades opens the Checkup with its two closed trades.
-    const tvToast = await b.evaluate(importTrades(false, tv, 'Strategy_List_of_Trades.csv'))
-    const tvCount = await b.evaluate(`document.querySelector('.metrics')?.innerText ?? ''`)
-    check(`${tag}: TradingView list of trades imports`, /loaded/.test(tvToast) && /of 2/.test(tvCount), tvToast + ' · ' + tvCount.replace(/\s+/g,' ').slice(0,100))
     // The share image names the entry window that lost most, in Results mode, on this machine's clock:
     // the losing trade opened at 14:02 UTC, 12–16 where the clock is UTC.
     if (tag === 'desk') {
@@ -152,6 +148,10 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
       if (png) writeFileSync(`${out}/e2e-${tag}-card.png`, Buffer.from(png.split(',')[1], 'base64'))
       await b.evaluate(`document.getElementById('dialog').close()`)
     }
+    // A TradingView List of trades opens the Checkup with its two closed trades.
+    const tvToast = await b.evaluate(importTrades(false, tv, 'Strategy_List_of_Trades.csv'))
+    const tvCount = await b.evaluate(`document.querySelector('.metrics')?.innerText ?? ''`)
+    check(`${tag}: TradingView list of trades imports`, /loaded/.test(tvToast) && /of 2/.test(tvCount), tvToast + ' · ' + tvCount.replace(/\s+/g,' ').slice(0,100))
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
   } catch (err) {
     check(`${tag}: run`, false, err.message)
