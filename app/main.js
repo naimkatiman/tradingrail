@@ -20,7 +20,7 @@ import { defaults, verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
 import { decode, FILE_LIMIT, table } from '../lib/files.js'
-import { convertTradeList, TRADE_LIST_LABELS } from '../lib/trade-lists.js'
+import { convertTradeList, symbolFromFilename, TRADE_LIST_LABELS } from '../lib/trade-lists.js'
 import { exampleWithCharges as example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
@@ -413,16 +413,17 @@ async function load(event) {
       if(file)files[kind]=await textFile(file)
       if(file&&kind==='trades')names.trades=file.name
     }
-    // A backtester's trade list (TradingView, freqtrade) becomes the closed-positions CSV first,
-    // so the remembered copy reopens without converting again.
-    let listNote=''
-    if(files.trades){
-      const list=tradeList(files.trades,options.symbol,names.trades)
-      if(list){files.trades=list.csv;listNote=' Read as a '+TRADE_LIST_LABELS[list.kind]+'.'+(list.note?' '+list.note:'')}
-    }
     if(key!==generation||!dialog.open||!form.isConnected)return
     for(const [input,original] of submitted){
       if(readInput(input)!==original)throw Error('Selection changed during import. Review the files and submit again.')
+    }
+    // A backtester's trade list (TradingView, freqtrade) becomes the closed-positions CSV first,
+    // so the remembered copy reopens without converting again. The form's Symbol field is
+    // "if missing", so TradingView's own file name names the market first.
+    let listNote=''
+    if(files.trades){
+      const list=tradeList(files.trades,symbolFromFilename(names.trades)||options.symbol,names.trades)
+      if(list){files.trades=list.csv;listNote=' Read as a '+TRADE_LIST_LABELS[list.kind]+'.'+(list.note?' '+list.note:'')}
     }
     if(route==='signals' && !files.signals) throw Error('Add signals and matching prices, or select Test a strategy to use prices alone.')
     const next=loadFiles(files,options)
