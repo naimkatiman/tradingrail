@@ -28,11 +28,11 @@ test('MCP expectancy gate no longer passes silently', async () => {
 test('text and markdown formats show the after-cost headline and verdict', () => {
   const text = runCli('audit', '--demo', 'XAUUSD', '--format', 'text')
   assert.equal(text.status, 0)
-  assert.match(text.stdout, /Verdict\s+PASS/)
+  assert.match(text.stdout, /Verdict\s+UNPROVEN/)
   assert.match(text.stdout, /Net after costs\s+\+44\.75 R/)
   const md = runCli('audit', '--demo', 'BTCUSDT', '--format', 'markdown', '--fail-if-net-lte', '45')
   assert.equal(md.status, 3)
-  assert.match(md.stdout, /TradingRail cost gate: FAIL/)
+  assert.match(md.stdout, /TradingRail check: FAIL/)
   assert.match(md.stdout, /\| \*\*Net after costs\*\* \| \*\*\+40\.69 R\*\* \|/)
   assert.equal(runCli('audit', '--demo', 'XAUUSD', '--format', 'yaml').status, 1)
 })
@@ -43,7 +43,7 @@ test('--summary appends markdown while stdout stays JSON', () => {
   const res = runCli('audit', '--demo', 'XAUUSD', '--summary', file)
   assert.equal(res.status, 0)
   assert.equal(JSON.parse(res.stdout).view, 'signals')
-  assert.match(readFileSync(file, 'utf8'), /cost gate: PASS/)
+  assert.match(readFileSync(file, 'utf8'), /TradingRail check: UNPROVEN/)
 })
 
 test('headline marks a journal net and an empty spread index invites the first receipt', () => {

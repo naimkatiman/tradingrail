@@ -43,6 +43,9 @@ function verdict(h, failures) {
   if (failures.length) return 'FAIL'
   if (Number.isFinite(h.net) && h.net <= 0) return 'LOSES AFTER COSTS'
   if (h.evidence && h.evidence.status !== 'proven') return 'UNPROVEN'
+  // As for trade lists: PASS needs every check that ran to pass, not the luck test alone.
+  if (h.beatRandom && h.beatRandom.status !== 'beats') return 'UNPROVEN'
+  if (h.sharpeGate && h.sharpeGate.status !== 'pass') return 'UNPROVEN'
   return 'PASS'
 }
 
@@ -172,7 +175,7 @@ export function formatAuditMarkdown(doc, failures = []) {
   if (h.beatRandom) rows.push(['Random entries', randomSentence(h.beatRandom)])
   if (h.sharpeGate) rows.push(['Sharpe gate', sharpeSentence(h.sharpeGate)])
   const out = [
-    `### ${icon} TradingRail cost gate: ${v}`,
+    `### ${icon} TradingRail check: ${v}`,
     '',
     `\`${h.symbol}\` · ${h.view} view · ${h.source} data`,
     '',
