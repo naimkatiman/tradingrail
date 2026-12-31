@@ -21,6 +21,8 @@ import { sharpeSentence } from './lib/sharpe-gate.js'
 import { randomSentence } from './lib/random-entries.js'
 import { peekCheck } from './lib/peek.js'
 import { argumentProblems, explainError } from './lib/mcp-args.js'
+import { backtestAnswer, signalsAnswer, lookaheadAnswer } from './lib/agent-answers.js'
+import { checkSharpe } from './lib/sharpe-check.js'
 import { extractTelegram, extractedCsv, SKIP_REASONS } from './lib/telegram-extract.js'
 
 const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
@@ -53,14 +55,15 @@ function extractCosts(args) {
   return costs
 }
 
-export const TOOLS = [
+const ALL_TOOLS = [
   {
-    name: 'audit_signals',
-    description: 'Replay time-stamped trading signals (CSV or Telegram Desktop JSON) against historical candles or bid/ask ticks with explicit spread, slippage, fee, and entry-delay modeling. Returns gross vs after-cost R, cost drag %, drawdown, a luck test (evidence.status is proven, unproven or losing; a positive net alone is not an edge), a comparison with random entries in the same market (beatRandom.status is beats, matches, losing or none), and a canonical holygrail/0.1 SHA-256 digest.',
+    name: 'check_signals',
+    description: 'Use this when the user has dated trading signals (entry, stop and target) plus price candles and asks whether they make money. Replays them after spread, slippage, fees and delay, then answers with a verdict (passes, not proven, fails, too few to judge), one sentence, rounded numbers in R, warnings and a next step; detail: true adds the full report. Checks luck, random entries in the same market and an unseen-data Sharpe. Not for price forecasts or trade ideas. Replay time-stamped trading signals (CSV or Telegram Desktop JSON) against historical candles or bid/ask ticks with explicit spread, slippage, fee, and entry-delay modeling. Returns gross vs after-cost R, cost drag %, drawdown, a luck test (evidence.status is proven, unproven or losing; a positive net alone is not an edge), a comparison with random entries in the same market (beatRandom.status is beats, matches, losing or none), and a canonical holygrail/0.1 SHA-256 digest.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       properties: {
+        detail: { type: 'boolean', description: 'true adds the full report (larger answer). Default false.' },
         demo: { type: 'string', enum: ['XAUUSD', 'BTCUSDT'], description: 'Use built-in synthetic demo dataset instead of local files/text.' },
         pricesPath: { type: 'string', description: 'Local file path to OHLC candle or bid/ask tick CSV/TSV.' },
         signalsPath: { type: 'string', description: 'Local file path to signal CSV or Telegram Desktop JSON export.' },
@@ -117,7 +120,7 @@ export const TOOLS = [
   },
   {
     name: 'measure_broker_spreads',
-    description: 'Compute observed nearest-rank median, P95, peak spreads, and UTC-hour distributions from an MT5 or CSV/TSV paired bid/ask tick export. Optionally emits a signed, anonymized tradingrail-spread/0.1 Open Broker Spread Index receipt.',
+    description: 'Use this when the user has bid/ask tick data from a broker and asks what spread it really charges. Compute observed nearest-rank median, P95, peak spreads, and UTC-hour distributions from an MT5 or CSV/TSV paired bid/ask tick export. Optionally emits a signed, anonymized tradingrail-spread/0.1 Open Broker Spread Index receipt.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -134,12 +137,13 @@ export const TOOLS = [
     }
   },
   {
-    name: 'audit_trade_journal',
-    description: 'Run TraderDNA Checkup on closed positions to inspect net result, profit factor, drawdown, losing runs, entry-hour patterns, oversize/post-loss flags, charges and an unseen-data Sharpe check. Accepts a trades CSV, an English MT5 Positions or MT4 Detailed Statement HTML report, a TradingView Strategy Tester "List of trades" CSV (give symbol unless the file keeps TradingView\'s download name), a freqtrade backtest result JSON or ZIP (give strategy when it holds several), a backtesting.py stats["_trades"] CSV or a vectorbt records_readable CSV (give symbol for these two unless vectorbt names it). Results are in the account currency.',
+    name: 'check_backtest',
+    description: 'Use this when the user has a list of closed trades or a backtest export (TradingView List of trades CSV, MT5 or MT4 report, freqtrade result, backtesting.py or vectorbt trades) and asks whether the result holds up. Answers with a verdict (passes, not proven, fails, too few to judge), one sentence, rounded numbers, warnings and a next step; detail: true adds the full report. Not for live prices or trade ideas. Runs Checkup on closed positions to inspect net result, profit factor, drawdown, losing runs, entry-hour patterns, oversize/post-loss flags, charges and an unseen-data Sharpe check. Accepts a trades CSV, an English MT5 Positions or MT4 Detailed Statement HTML report, a TradingView Strategy Tester "List of trades" CSV (give symbol unless the file keeps TradingView\'s download name), a freqtrade backtest result JSON or ZIP (give strategy when it holds several), a backtesting.py stats["_trades"] CSV or a vectorbt records_readable CSV (give symbol for these two unless vectorbt names it). Results are in the account currency.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       properties: {
+        detail: { type: 'boolean', description: 'true adds the full report (larger answer). Default false.' },
         demo: { type: 'string', enum: ['XAUUSD', 'BTCUSDT'] },
         tradesPath: { type: 'string', description: 'Local path to a trades CSV, MT5/MT4 HTML report, TradingView list of trades, freqtrade result (.json or .zip), backtesting.py or vectorbt trade list.' },
         tradesText: { type: 'string', description: 'Inline content of any of those files.' },
@@ -174,7 +178,7 @@ export const TOOLS = [
   },
   {
     name: 'check_lookahead',
-    description: 'Look-ahead check: compare signals a strategy produced on full prices with the signals it produced on prices cut after a known bar. Any signal at or before the cut that changed, vanished or appeared means the strategy used future prices. Returns verdict clean, peeks or none, with each differing signal.',
+    description: 'Use this when the user suspects a strategy used future prices. Look-ahead check: compare signals a strategy produced on full prices with the signals it produced on prices cut after a known bar. Any signal at or before the cut that changed, vanished or appeared means the strategy used future prices. Returns verdict clean, peeks or none, with each differing signal.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -209,16 +213,43 @@ export const TOOLS = [
 
 // Every tool reads local files or inline text and computes. None writes, deletes, places orders or
 // goes online, so clients may run them without asking each time.
+ALL_TOOLS.push({
+  name: 'check_sharpe',
+  description: 'Use this when the user quotes a backtest Sharpe ratio and asks whether it is real or luck, especially after trying many versions. Needs only the summary numbers: the yearly Sharpe, how long the test ran (years or days) and how many versions were tried. Answers with a verdict (clears luck, could be luck, below the bar), one sentence, the luck level, the confidence and how much longer a test would need. No file needed. Not for judging a strategy\'s trades; use check_backtest for those.',
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['sharpe'],
+    properties: {
+      sharpe: { type: 'number', minimum: -20, maximum: 20, description: 'Yearly (annualised) Sharpe ratio, for example 1.8.' },
+      years: { type: 'number', minimum: 0, description: 'How long the test ran in years. Give this or days.' },
+      days: { type: 'integer', minimum: 10, description: 'Number of returns the Sharpe came from, for example 756 trading days. Give this or years.' },
+      periodsPerYear: { type: 'number', minimum: 1, maximum: 8760, description: 'Returns a year the Sharpe was computed from: 252 trading days (default), 365 crypto days, 52 weeks, 12 months.' },
+      trials: { type: 'integer', minimum: 1, maximum: 1000000, description: 'How many versions, settings or markets were tried before keeping this one (default 1).' },
+      skew: { type: 'number', description: 'Skew of the returns, if known (default 0).' },
+      kurtosis: { type: 'number', minimum: 1, description: 'Kurtosis of the returns, 3 for a normal curve (default 3).' },
+      minSharpe: { type: 'number', minimum: 0, maximum: 20, description: 'Optional bar the Sharpe must also reach, for example 1.5.' }
+    }
+  }
+})
+
+// The few tools an agent sees by default, named for the job. `tradingrail mcp --all` lists the rest.
+const CORE = ['check_backtest', 'check_signals', 'check_sharpe', 'check_lookahead', 'measure_broker_spreads']
+const ALIASES = { audit_signals: 'check_signals', audit_trade_journal: 'check_backtest' }
+export const TOOLS = CORE.map(n => ALL_TOOLS.find(t => t.name === n))
+export { ALL_TOOLS }
+
 const TITLES = {
-  audit_signals: 'Audit trading signals after costs',
+  check_signals: 'Check trading signals after costs',
+  check_backtest: 'Check a backtest or trade list',
+  check_sharpe: 'Check whether a Sharpe ratio is luck',
   stress_test_strategy: 'Stress-test a strategy',
   measure_broker_spreads: 'Measure broker spreads',
-  audit_trade_journal: 'Audit closed trades or a backtest trade list',
   verify_public_record: 'Verify a public trading record',
   check_lookahead: 'Check signals for look-ahead',
   extract_telegram_signals: 'Extract signals from a Telegram export'
 }
-for (const tool of TOOLS) {
+for (const tool of ALL_TOOLS) {
   tool.title = TITLES[tool.name]
   tool.annotations = { title: TITLES[tool.name], readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
 }
@@ -252,6 +283,24 @@ async function loadDataset(args, requiredKinds) {
     offset: asFiniteNumber(args?.offset, 'offset') ?? 0,
     interval: (asFiniteNumber(args?.interval, 'interval') ?? 0) * 1000
   })
+}
+
+/** The tool as an agent calls it: job-named, short answer first. */
+export async function callAgentTool(name, args = {}) {
+  const { detail, ...rest } = args
+  if (name === 'check_signals') {
+    const raw = await callMcpTool('audit_signals', rest)
+    const answer = signalsAnswer(raw, rest)
+    return detail ? { ...answer, report: raw } : answer
+  }
+  if (name === 'check_backtest') {
+    const raw = await callMcpTool('audit_trade_journal', rest)
+    const answer = backtestAnswer(raw, rest)
+    return detail ? { ...answer, report: raw } : answer
+  }
+  if (name === 'check_sharpe') return checkSharpe(rest)
+  if (name === 'check_lookahead') return lookaheadAnswer(await callMcpTool(name, rest))
+  return callMcpTool(name, rest)
 }
 
 export async function callMcpTool(name, args = {}) {
@@ -397,7 +446,7 @@ const isLoopback = host => ['127.0.0.1', '::1', 'localhost'].includes(String(hos
 
 const validId = id => id === undefined || id === null || typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id))
 
-export async function handleMcpMessage(msg, { allowPaths = true } = {}) {
+export async function handleMcpMessage(msg, { allowPaths = true, all = false } = {}) {
   if (!msg || typeof msg !== 'object' || Array.isArray(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string' || !validId(msg.id)) {
     return { jsonrpc: '2.0', id: msg && validId(msg.id) ? msg.id ?? null : null, error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request.' } }
   }
@@ -416,14 +465,12 @@ export async function handleMcpMessage(msg, { allowPaths = true } = {}) {
         instructions: [
           'TradingRail checks whether a trading strategy or signal feed really works. Every tool reads local files or inline text, makes no network calls, places no orders and changes nothing.',
           'Pick the tool by what the user has:',
-          '- A backtest\'s trade list (TradingView "List of trades" CSV, freqtrade result, backtesting.py or vectorbt trades, MT5/MT4 report): audit_trade_journal. Add pricesText or pricesPath to compare with random trades.',
-          '- Signals (entry, stop, target) and candles: audit_signals for the result after spread, slippage and fees, a luck test, random entries and an unseen-data Sharpe gate.',
-          '- A strategy rule or signals to stress: stress_test_strategy.',
-          '- Two signal files from full and shortened prices: check_lookahead.',
-          '- A Telegram channel export: extract_telegram_signals, show the rows, then audit_signals.',
-          '- Bid/ask ticks: measure_broker_spreads. A saved report or receipt: verify_public_record.',
-          'Pass file paths only when this server runs on the same computer as the files; otherwise pass the contents as the *Text argument. Call with demo: "XAUUSD" to see a working example first.',
-          `Report a positive result as passing a check, not as proof of future profit. Spread receipts use ${SPREAD_SCHEMA}.`
+          '- A backtest\'s trade list (TradingView "List of trades" CSV, freqtrade result, backtesting.py or vectorbt trades, MT5/MT4 report): check_backtest. Add pricesText or pricesPath to compare with random trades.',
+          '- Signals (entry, stop, target) and candles: check_signals for the result after spread, slippage and fees, a luck test, random entries and an unseen-data Sharpe.',
+          '- Only a Sharpe ratio, how long the test ran and how many versions were tried: check_sharpe.',
+          '- Two signal files from full and shortened prices: check_lookahead. Bid/ask ticks: measure_broker_spreads.',
+          'Each answer starts with verdict, summary, numbers, warnings and next_step; pass detail: true for the full report. Pass file paths only when this server runs on the same computer as the files; otherwise pass the contents as the *Text argument. Call with demo: "XAUUSD" to see a working example first.',
+          'Report the verdict as given. "not proven" and "too few to judge" are results. A pass means the strategy survived these checks on past data, not that it will make money.'
         ].join('\n')
       })
     }
@@ -431,12 +478,13 @@ export async function handleMcpMessage(msg, { allowPaths = true } = {}) {
       return null
     }
     if (msg.method === 'ping') return reply({})
-    if (msg.method === 'tools/list') return reply({ tools: TOOLS })
+    if (msg.method === 'tools/list') return reply({ tools: all ? ALL_TOOLS : TOOLS })
     if (msg.method === 'tools/call') {
       const name = msg.params?.name
-      const tool = TOOLS.find(t => t.name === name)
+      // Every tool can be called, listed or not; old names keep working.
+      const tool = ALL_TOOLS.find(t => t.name === (ALIASES[name] ?? name))
       if (typeof name !== 'string' || !tool) {
-        return fail(-32602, `Unknown tool: ${name}. Tools: ${TOOLS.map(t => t.name).join(', ')}.`)
+        return fail(-32602, `Unknown tool: ${name}. Tools: ${(all ? ALL_TOOLS : TOOLS).map(t => t.name).join(', ')}.`)
       }
       const args = msg.params?.arguments ?? {}
       const problems = argumentProblems(tool.inputSchema, args)
@@ -451,7 +499,7 @@ export async function handleMcpMessage(msg, { allowPaths = true } = {}) {
         return reply({ content: [{ type: 'text', text: `${name}: ${problems.join(' ')} ${tool.inputSchema.properties.demo ? ' Try demo: "XAUUSD" first to see a working call.' : ''}` }], isError: true })
       }
       try {
-        const output = await callMcpTool(name, args)
+        const output = await callAgentTool(name, args)
         return reply({
           content: [{ type: 'text', text: JSON.stringify(output, null, 2) }],
           structuredContent: output,
@@ -470,7 +518,7 @@ export async function handleMcpMessage(msg, { allowPaths = true } = {}) {
   }
 }
 
-export function startMcpServer(input = process.stdin, output = process.stdout) {
+export function startMcpServer(input = process.stdin, output = process.stdout, { all = false } = {}) {
   const rl = createInterface({ input, crlfDelay: Infinity })
   let chain = Promise.resolve()
   rl.on('line', line => {
@@ -484,7 +532,7 @@ export function startMcpServer(input = process.stdin, output = process.stdout) {
         output.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error.' } }) + '\n')
         return
       }
-      const res = await handleMcpMessage(msg)
+      const res = await handleMcpMessage(msg, { all })
       if (!res) return
       let line
       try { line = JSON.stringify(res) }
@@ -502,7 +550,7 @@ export function startMcpServer(input = process.stdin, output = process.stdout) {
  */
 export const MAX_BATCH = 16
 
-export function startMcpHttpServer({ port = 8787, host = '127.0.0.1', allowPaths = isLoopback(host), origins = [], log = console.error } = {}) {
+export function startMcpHttpServer({ port = 8787, host = '127.0.0.1', allowPaths = isLoopback(host), origins = [], all = false, log = console.error } = {}) {
   const limit = FILE_LIMIT * 2 + 65536
   const server = createServer(async (req, res) => {
     const send = (status, body, headers = {}) => {
@@ -546,7 +594,7 @@ export function startMcpHttpServer({ port = 8787, host = '127.0.0.1', allowPaths
       for (const msg of batch ? body : [body]) {
         // A client's reply to us (a response, not a request) needs no answer.
         if (msg && typeof msg === 'object' && !Array.isArray(msg) && msg.jsonrpc === '2.0' && msg.method === undefined && ('result' in msg || 'error' in msg)) continue
-        const answer = await handleMcpMessage(msg, { allowPaths })
+        const answer = await handleMcpMessage(msg, { allowPaths, all })
         if (answer) answers.push(answer)
       }
       if (!answers.length) return send(202)

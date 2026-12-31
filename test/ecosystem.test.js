@@ -77,9 +77,11 @@ test('MCP handler serves initialize, tools/list and all local research tools cle
     assert.equal(typeof t.title, 'string', t.name)
     assert.deepEqual(t.annotations, { title: t.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false })
   }
-  assert.deepEqual(list.result.tools.map(t => t.name), [
-    'audit_signals', 'stress_test_strategy', 'measure_broker_spreads', 'audit_trade_journal', 'verify_public_record', 'check_lookahead', 'extract_telegram_signals'
-  ])
+  assert.deepEqual(list.result.tools.map(t => t.name), ['check_backtest', 'check_signals', 'check_sharpe', 'check_lookahead', 'measure_broker_spreads'])
+  const every = await handleMcpMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { all: true })
+  assert.equal(every.result.tools.length, 8)
+  for (const t of every.result.tools) assert.equal(t.annotations.readOnlyHint, true, t.name)
+  // Old names still answer, with the full report.
 
   const audit = await handleMcpMessage({
     jsonrpc: '2.0', id: 3, method: 'tools/call',

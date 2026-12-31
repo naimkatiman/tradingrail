@@ -25,7 +25,7 @@ First release on npm: `npx tradingrail …` works without GitHub.
 - `--fail-if-expectancy-lte` read a field that does not exist: it always failed on the command line and always passed over MCP. Fixed.
 
 **MCP server and library**
-- New tools: `check_lookahead` and `extract_telegram_signals`. `audit_signals` returns the random-entry and Sharpe results and can gate on them. `audit_trade_journal` reads the same trade lists and returns a trade summary.
+- Tools are named for the job: `check_backtest`, `check_signals`, `check_sharpe` (new: is a quoted Sharpe luck, from the numbers alone), `check_lookahead` and `measure_broker_spreads`. Answers start with a verdict, one sentence, rounded numbers, warnings and a next step, with `detail: true` for the full report. `mcp --all` adds `stress_test_strategy`, `verify_public_record` and `extract_telegram_signals`. The old names `audit_signals` and `audit_trade_journal` still answer. `audit_trade_journal` reads the same trade lists and returns a trade summary.
 - Every tool has a title and read-only, offline hints, so clients can run it without asking each time.
 - `tradingrail mcp --http` serves the same tools over Streamable HTTP at `/mcp`. Off a loopback address it refuses file paths.
 - Arguments are checked against each tool's schema, and errors say what to fix. `initialize` tells the agent which tool fits which data.
