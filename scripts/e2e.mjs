@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
 // The dataset chip (its name, Synthetic or Local files) stands in the view heading.
 const heading = `document.querySelector('#heading')?.innerText ?? ''`
 // Opens the import form, attaches the trades template and submits it.
-const importTrades = (remember, text = template('trades'), name = 'my-trades.csv') => `(async () => {
+const importTrades = (remember, text = template('trades'), name = 'my-trades.csv', prices = null) => `(async () => {
   document.querySelector('[data-action="import"]').click()
   await new Promise(r => setTimeout(r, 400))
   const form = document.getElementById('import-form')
@@ -28,6 +28,13 @@ const importTrades = (remember, text = template('trades'), name = 'my-trades.csv
   const input = document.getElementById('file-trades')
   input.files = dt.files
   input.dispatchEvent(new Event('change', { bubbles: true }))
+  if (${JSON.stringify(prices)}) {
+    const pt = new DataTransfer()
+    pt.items.add(new File([${JSON.stringify(prices)}], 'prices.csv', { type: 'text/plain' }))
+    const slot = document.getElementById('file-prices')
+    slot.files = pt.files
+    slot.dispatchEvent(new Event('change', { bubbles: true }))
+  }
   form.elements.remember.checked = ${remember}
   await new Promise(r => setTimeout(r, 200))
   const toast = document.getElementById('toast')
@@ -157,6 +164,12 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     await b.evaluate(`document.querySelector('[data-trade-checks]')?.scrollIntoView({block:'center'})`)
     writeFileSync(`${out}/e2e-${tag}-trade-checks.png`, await b.shot())
     check(`${tag}: TradingView list of trades imports`, /TradingView/.test(tvToast) && /positions/.test(tvCount), tvToast + ' · ' + tvCount.replace(/\s+/g,' ').slice(0,100))
+    // Candles with no symbol column beside the trades: the one market the trades share names them,
+    // and the random-trades chip runs.
+    const bare = template('prices').split('\n').map(l => l.split(',').filter((_, i) => i !== 1).join(',')).join('\n')
+    const withPrices = await b.evaluate(importTrades(false, template('trades'), 'my-trades.csv', bare))
+    const randomChip = await b.evaluate(`document.querySelector('[data-trade-checks] [data-ev="random"] b')?.textContent ?? ''`)
+    check(`${tag}: trades with candles compare with random trades`, /loaded/.test(withPrices) && /random|Loses/.test(randomChip) && !/Add prices/.test(randomChip), withPrices + ' · ' + randomChip)
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
   } catch (err) {
     check(`${tag}: run`, false, err.message)

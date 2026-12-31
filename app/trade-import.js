@@ -6,6 +6,12 @@ import { convertTradeList, symbolFromFilename } from '../lib/trade-lists.js'
 
 // The trade-list reader is shared with the command line, so its two command-line hints are
 // reworded for the import form.
+/** The market in TradingView's chart export name, for example "OANDA_XAUUSD, 60.csv". */
+export function chartSymbol(name) {
+  const base = String(name ?? '').split(/[\\/]/).pop()
+  return /^(?:[A-Z0-9]+_)?([A-Z0-9.!]{2,24}), ?\w+(?:[ _(][^,]*)?\.(?:csv|txt)$/.exec(base)?.[1].replace(/!.*$/, '') ?? null
+}
+
 export function tradeList(text,symbol,filename){
   try {return convertTradeList(text,{symbol:symbolFromFilename(filename)||symbol,filename},table)}
   catch(err){

@@ -50,7 +50,7 @@ function randomText(e,failed,symbols,other){
   if(e)return holdsSentence(e)
   const named=symbols.length===1?symbols[0]:'the traded market'
   const now=other?`The price file is for ${other}, and these trades are for ${symbols.slice(0,3).join(', ')}. `:''
-  return `${now}Import again with Mix files, adding candles for ${named}, and the whole set of trades is slid to 1,000 random moments in that market to see whether the timing added anything.`
+  return `${now}Import again with candles for ${named} beside the trades (Review trades, Price history), and the whole set of trades is slid to 1,000 random moments in that market to see whether the timing added anything.`
 }
 const chip=(key,title,[text,tone],said)=>`<li class="ev-chip" data-ev="${key}" data-tone="${tone}" title="${escape(said)}">
   <span>${title}</span><b>${escape(text)}</b></li>`

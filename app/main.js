@@ -21,7 +21,7 @@ import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
 import { decode, FILE_LIMIT } from '../lib/files.js'
 import { TRADE_LIST_LABELS } from '../lib/trade-lists.js'
-import { tradeList } from './trade-import.js'
+import { tradeList, chartSymbol } from './trade-import.js'
 import { exampleWithCharges as example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
@@ -402,7 +402,7 @@ async function load(event) {
       if(input.closest('[data-slot]').hasAttribute('hidden')) continue
       const file=submitted.get(input)
       if(file)files[kind]=await textFile(file)
-      if(file&&kind==='trades')names.trades=file.name
+      if(file)names[kind]=file.name
     }
     if(key!==generation||!dialog.open||!form.isConnected)return
     for(const [input,original] of submitted){
@@ -416,6 +416,15 @@ async function load(event) {
       if(list){files.trades=list.csv;listNote=' Read as a '+TRADE_LIST_LABELS[list.kind]+'.'+(list.note?' '+list.note:'')}
     }
     if(route==='signals' && !files.signals) throw Error('Add signals and matching prices, or select Test a strategy to use prices alone.')
+    // Candles beside trades often name no market. Take TradingView's chart export name, or the one
+    // market every trade is in, so the random-trades check can run without typing it.
+    if(files.prices&&files.trades&&!options.symbol){
+      options.symbol=chartSymbol(names.prices)??''
+      if(!options.symbol){
+        const markets=new Set(loadFiles({trades:files.trades},options).trades.map(t=>t.symbol))
+        if(markets.size===1)options.symbol=[...markets][0]
+      }
+    }
     const next=loadFiles(files,options)
     if(route==='lab' && !next.market?.step) throw Error('Choose candles to test a strategy. Use Practice for ticks.')
     ctx.view=viewFor(route,next)

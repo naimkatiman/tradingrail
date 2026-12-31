@@ -46,6 +46,7 @@ dialog code { font-size:14px; background:var(--hover); padding:1px 4px; overflow
 /* Import */
 .purpose { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:14px; font-size:15px }
 .drops { display:grid; margin:16px 0 8px; border-top:1px solid var(--line) }
+.drops { display:flex; flex-direction:column }
 .drop-slot { border-bottom:1px solid var(--line); padding:12px 0 6px }
 .drop-zone { position:relative; display:flex; align-items:center; gap:14px; padding:12px 14px; border:1px dashed var(--ink-3); border-radius:var(--radius); cursor:pointer }
 .drop-zone:hover { background:var(--hover) }
