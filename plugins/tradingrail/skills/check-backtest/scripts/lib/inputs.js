@@ -53,7 +53,7 @@ export function readTelegram(text) {
     signals.push(signal)
     if (signals.length > 5000) throw Error('Limit the export to 5000 signals.')
   }
-  if (!signals.length) throw Error('No complete single-target signals. Try BUY XAUUSD @ 2500 SL 2490 TP 2520 or use the CSV template.')
+  if (!signals.length) throw Error('No complete single-target signals. Try BUY XAUUSD @ 2500 SL 2490 TP 2520, or turn the export into a signal CSV to check: in the app, Telegram format, Make a signal CSV; on the command line, tradingrail telegram result.json.')
   return { signals: signals.sort((a,b) => a.t - b.t), skipped: messages.length - signals.length }
 }
 

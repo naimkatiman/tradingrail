@@ -60,6 +60,8 @@ function importForm(view) {
     </details>
     <details class="telegram-help"><summary>Telegram format ${icon('down',16)}</summary>
       <p>Use one exported chat. Example <code>BUY XAUUSD @ 2500 SL 2490 TP 2520</code>. Replies, zones and multiple targets are skipped. Edited signals remain unscored. Exports cannot prove deleted posts or receipt time.</p>
+      <p>Most channels write signals their own way. Choose the export above, then make a signal CSV from it to check by eye. It takes each message's first target and skips entry zones. Fix or delete any wrong row, then choose the CSV as Signal history.</p>
+      <p><button class="btn" type="button" data-action="telegram-csv">${icon('export',15)} Make a signal CSV to check</button></p>
     </details>
     <div class="import-bottom">
       <div id="problem" role="alert"></div>

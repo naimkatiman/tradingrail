@@ -170,6 +170,31 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     const withPrices = await b.evaluate(importTrades(false, template('trades'), 'my-trades.csv', bare))
     const randomChip = await b.evaluate(`document.querySelector('[data-trade-checks] [data-ev="random"] b')?.textContent ?? ''`)
     check(`${tag}: trades with candles compare with random trades`, /loaded/.test(withPrices) && /random|Loses/.test(randomChip) && !/Add prices/.test(randomChip), withPrices + ' · ' + randomChip)
+    // A channel that writes signals its own way: the review step saves a CSV and says what it skipped.
+    const chat = JSON.stringify({ messages: [
+      { id: 1, type: 'message', date_unixtime: '1767600000', text: '🔥 GOLD BUY NOW 2650\nSL 2640\nTP1 2660\nTP2 2670' },
+      { id: 2, type: 'message', date_unixtime: '1767603600', text: 'XAUUSD SELL 2655-2658 SL 2665 TP 2640' },
+      { id: 3, type: 'message', date_unixtime: '1767607200', text: 'Good morning traders' }
+    ] })
+    const review = await b.evaluate(`(async () => {
+      document.querySelector('[data-action="import"]').click()
+      await new Promise(r => setTimeout(r, 400))
+      const form = document.getElementById('import-form')
+      form.querySelector('#use-case').value = 'signals'
+      form.querySelector('#use-case').dispatchEvent(new Event('change', { bubbles: true }))
+      const dt = new DataTransfer()
+      dt.items.add(new File([${JSON.stringify(chat)}], 'result.json', { type: 'application/json' }))
+      const input = document.getElementById('file-signals')
+      input.files = dt.files
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+      form.querySelector('.telegram-help').open = true
+      form.querySelector('[data-action="telegram-csv"]').click()
+      for (let i = 0; i < 30 && !document.getElementById('problem').textContent; i++) await new Promise(r => setTimeout(r, 100))
+      const said = document.getElementById('problem').textContent
+      document.querySelector('dialog[open] [data-action="dismiss"], dialog[open] .close')?.click()
+      return said
+    })()`)
+    check(`${tag}: Telegram export becomes a signal CSV to check`, /Saved 1 of 2 messages/.test(review) && /entry is a zone/.test(review), review)
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
   } catch (err) {
     check(`${tag}: run`, false, err.message)
