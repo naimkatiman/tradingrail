@@ -167,8 +167,26 @@ export function sideOf(value) {
   throw Error('Side must be BUY or SELL.')
 }
 
+// Binance's data downloads (data.binance.vision) have no header row: open time in milliseconds,
+// or microseconds since 2025, then open, high, low and close.
+function binanceKlines(text) {
+  const lines = String(text).replace(/^\uFEFF/, '').trim().split(/\r?\n/)
+  if (!/^\d{13}(?:\d{3})?,(?:[\d.]+,){4}/.test(lines[0] ?? '')) return null
+  return 'time,open,high,low,close\n' + lines.map(line => {
+    const [t, o, h, l, c] = line.split(',')
+    return [t.length === 16 ? t.slice(0, 13) : t, o, h, l, c].join(',')
+  }).join('\n')
+}
+
 export function readMarket(text, { symbol = '', offset = 0, interval = 0 } = {}) {
-  const rows = table(text)
+  const klines = binanceKlines(text)
+  const rows = table(klines ?? text)
+  if (rows.length && /^\d[\d.]*$/.test(Object.keys(rows[0])[0] ?? '')) throw Error('This price file has no header row. Add one, such as time,open,high,low,close.')
+  // MT5 splits date and time into two columns; otherwise one column holds the bar's time.
+  const split = 'date' in (rows[0] ?? {}) && 'time' in (rows[0] ?? {})
+  const timeKey = split ? null : ['gmt_time', 'time', 'timestamp', 'local_time', 'date'].find(k => k in (rows[0] ?? {}))
+  const order = timeKey ? slashOrder(rows.map(r => r[timeKey])) : null
+  if (order) mapRows(rows, r => { r[timeKey] = fromSlash(r[timeKey], order) })
   const hasTicks = 'bid' in rows[0] || 'ask' in rows[0]
   const asset = symbolOf(rows[0].symbol ?? symbol)
   let prev = -Infinity
@@ -179,8 +197,11 @@ export function readMarket(text, { symbol = '', offset = 0, interval = 0 } = {})
       throw Error('Include the broker date and time for every tick.')
     }
     // A "Gmt time" column is UTC whatever the file offset says. "Local time" follows the usual rule.
-    const t = 'gmt_time' in r ? timestamp(r.gmt_time)
-      : timestamp(r.date ? r.date + ' ' + r.time : (r.time ?? r.timestamp ?? r.local_time), offset)
+    // A daily bar's date alone, as Yahoo Finance and many data sites write it, is that day's 00:00,
+    // the bar's open. Only price files take a bare date, never signal or trade times.
+    const at = split ? r.date + ' ' + r.time : r[timeKey]
+    const when = /^\d{4}-\d{2}-\d{2}$/.test(String(at ?? '').trim()) ? String(at).trim() + ' 00:00' : at
+    const t = timeKey === 'gmt_time' ? timestamp(when) : timestamp(when, offset)
     if (t <= prev) throw Error('Sort observations oldest first and resolve duplicate timestamps.')
     if (Number.isFinite(prev)) counts.set(t - prev, (counts.get(t - prev) ?? 0) + 1)
     prev = t
