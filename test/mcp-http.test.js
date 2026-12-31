@@ -20,7 +20,7 @@ test('Streamable HTTP: initialize, list, call, notifications and batches', async
     assert.equal(call.result.structuredContent.results.summary.n, 126)
     const batch = await (await post(url, [{ jsonrpc: '2.0', id: 3, method: 'ping' }, { jsonrpc: '2.0', id: 4, method: 'tools/list' }])).json()
     assert.equal(batch.length, 2)
-    assert.equal(batch[1].result.tools.length, 7)
+    assert.equal(batch[1].result.tools.length, 5)
     assert.equal((await fetch(url)).status, 405)
     assert.equal((await post(url.replace('/mcp', '/other'), {})).status, 404)
     assert.equal((await post(url, '{nope')).status, 400)

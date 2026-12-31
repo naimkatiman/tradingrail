@@ -12,15 +12,14 @@ Use TradingRail when a user has a backtest, a trade list, trading signals or a T
 
 ## Pick the tool by what the user has
 
-- `audit_trade_journal`: a backtest's trade list (TradingView "List of trades" CSV, freqtrade result .json or .zip, backtesting.py `stats['_trades']` CSV, vectorbt `records_readable` CSV, MT5 or MT4 report, or a trades CSV). Returns net, profit factor, drawdown, losing runs, a 1,000-run resampled drawdown, an unseen-data Sharpe gate and, with `pricesText`, a comparison with the same trades slid to random moments.
-- `audit_signals`: signals with entry, stop and target, plus candles. Returns the result in R after costs, a luck test, a comparison with random entries in the same market, and a Sharpe gate on the unseen 30%. `failIfNetLte`, `requireEdge`, `requireBeatRandom` and `minSharpe` turn them into pass or fail.
-- `stress_test_strategy`: built-in rules or signals across holdout splits, cost multiples and bootstrap ruin paths.
+- `check_backtest`: a backtest's trade list (TradingView "List of trades" CSV, freqtrade result .json or .zip, backtesting.py `stats['_trades']` CSV, vectorbt `records_readable` CSV, MT5 or MT4 report, or a trades CSV). Net, profit factor, drawdown, a resampled drawdown, an unseen-data Sharpe check and, with `pricesText`, a comparison with the same trades slid to random moments.
+- `check_signals`: signals with entry, stop and target, plus candles. The result in R after costs, a luck test, random entries in the same market and an unseen-data Sharpe. `failIfNetLte`, `requireEdge`, `requireBeatRandom` and `minSharpe` turn them into pass or fail.
+- `check_sharpe`: only numbers, a yearly Sharpe, how long the test ran and how many versions were tried. Says whether luck alone could explain it.
 - `check_lookahead`: two signal files from the same strategy, one from full prices and one from prices cut at a time. Any difference before the cut means the strategy read future prices.
-- `extract_telegram_signals`: a Telegram Desktop channel export to signal rows. Show the rows to the user before auditing them.
 - `measure_broker_spreads`: bid/ask ticks to spread by UTC hour.
-- `verify_public_record`: a saved report, spread receipt or public record.
+- With `mcp --all`: `stress_test_strategy`, `extract_telegram_signals` and `verify_public_record`.
 
-Call any audit tool with `demo: "XAUUSD"` to see a working answer first. Every tool is read-only.
+Each answer starts with `verdict` (check_backtest and check_signals: passes, not proven, fails, too few to judge; check_sharpe: clears luck, could be luck, below the bar, no edge; check_lookahead: clean, peeks, none), `summary`, `numbers`, `warnings` and `next_step`; `detail: true` adds the full report. Pass the verdict on as given. Call `check_backtest` or `check_signals` with `demo: "XAUUSD"` to see a working answer first. Every tool is read-only.
 
 ## Command line
 

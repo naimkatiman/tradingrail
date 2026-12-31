@@ -57,7 +57,8 @@ Usage:
   tradingrail index merge <files...>    Verify and aggregate receipts into the Open Broker Spread Index
                                         (add --format markdown for a leaderboard table)
   tradingrail records <source> [...]    Verify Clasig or TradeClaw public research records
-  tradingrail mcp                       Start the zero-dependency stdio MCP server for AI agents
+  tradingrail mcp [--all]               Start the zero-dependency stdio MCP server for AI agents
+                                        (five tools; --all adds stress, verify and Telegram tools)
   tradingrail mcp --http [--port 8787] [--host 127.0.0.1] [--no-paths] [--origin <url>]
                                         The same server at http://host:port/mcp (Streamable HTTP).
                                         Off loopback it refuses file paths; pass contents as text
@@ -562,16 +563,16 @@ async function main() {
   if (command === 'mcp') {
     const { values: v } = parseArgs({ args: rest, allowPositionals: false, options: {
       help: { type: 'boolean', short: 'h' }, http: { type: 'boolean' }, port: { type: 'string' }, host: { type: 'string' }, 'no-paths': { type: 'boolean' },
-      origin: { type: 'string', multiple: true }
+      origin: { type: 'string', multiple: true }, all: { type: 'boolean' }
     } })
     if (v.help) return console.log(usage)
     if (!v.http) {
       if (v.port || v.host || v['no-paths'] || v.origin) throw Error('--port, --host, --origin and --no-paths go with --http.')
-      return startMcpServer()
+      return startMcpServer(process.stdin, process.stdout, { all: Boolean(v.all) })
     }
     const port = v.port === undefined ? 8787 : number(v.port, 'port', 0, 65535)
     const host = v.host ?? '127.0.0.1'
-    return startMcpHttpServer({ port, host, origins: v.origin ?? [], ...(v['no-paths'] ? { allowPaths: false } : {}) })
+    return startMcpHttpServer({ port, host, origins: v.origin ?? [], all: Boolean(v.all), ...(v['no-paths'] ? { allowPaths: false } : {}) })
   }
   throw Error(`Unknown command "${command}". Run "tradingrail --help" for usage.`)
 }

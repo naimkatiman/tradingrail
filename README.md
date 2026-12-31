@@ -141,7 +141,7 @@ Share of simulated runs called a pass, 60 runs per row, 126 signals with a 2% st
 
 The price model is ours and simple, so read these as sizes, not exact rates. The comparison lives in `lib/random-entries.js`.
 
-The same comparison runs from the command line and in CI. `--format text` prints it, `--beat-random` exits with code 3 unless the signals beat random entries, the GitHub Action takes `require-beat-random: 'true'`, and the MCP tools return `beatRandom` (with `requireBeatRandom` as a gate on `audit_signals`).
+The same comparison runs from the command line and in CI. `--format text` prints it, `--beat-random` exits with code 3 unless the signals beat random entries, the GitHub Action takes `require-beat-random: 'true'`, and `check_signals` reports it (with `requireBeatRandom` as a gate).
 
 ### Kill what fails on unseen data
 
@@ -171,7 +171,7 @@ A short unseen period is where a bar alone fails. One no-edge strategy, one sign
 
 The gate keeps a no-edge strategy's pass rate near its 5% limit at any length, because a short sample needs a much higher Sharpe to reach 95% confidence.
 
-From the command line and in CI, `--min-sharpe 1.5` exits with code 3 unless the gate passes, counting `--trials` as the versions tried, and fails on too little unseen data. The GitHub Action takes `min-sharpe: '1.5'`, and the MCP tools return `sharpeGate` (with `minSharpe` as a gate on `audit_signals`).
+From the command line and in CI, `--min-sharpe 1.5` exits with code 3 unless the gate passes, counting `--trials` as the versions tried, and fails on too little unseen data. The GitHub Action takes `min-sharpe: '1.5'`, and the MCP tools return the Sharpe result (with `minSharpe` as a gate on `check_signals`, and `check_sharpe` for a Sharpe you only have as a number).
 
 The gate lives in `lib/sharpe-gate.js`. A rule that passes has survived one honest test, not proved it will keep working.
 
@@ -262,7 +262,7 @@ Give Claude, Codex, Gemini CLI, Cursor or any MCP client checks a strategy must 
 
 ChatGPT's connectors and the xAI API connect only to servers they can reach over HTTPS, so they need `--http` running behind an HTTPS address. The Gemini and Grok chat apps can't add your own MCP servers yet; Gemini CLI and the xAI API can. Off a loopback address the HTTP server refuses file paths, so a hosted copy never reads its own disk. Agents then pass file contents as the `*Text` arguments.
 
-Tools: `audit_trade_journal` for a backtest's trade list, `audit_signals` for signals and candles, `stress_test_strategy`, `check_lookahead`, `extract_telegram_signals`, `measure_broker_spreads` and `verify_public_record`. The server tells the agent which one fits which data. A wrong or misspelled argument comes back as an error naming the fix. Ask "check my TradingView backtest" or "audit these signals at 2 bps spread and tell me if they survive". [llms.txt](llms.txt) is a short guide for AI assistants.
+Tools: `check_backtest` for a backtest's trade list, `check_signals` for signals and candles, `check_sharpe` for a quoted Sharpe ratio and the number of versions tried, `check_lookahead` and `measure_broker_spreads`. `tradingrail mcp --all` adds `stress_test_strategy`, `verify_public_record` and `extract_telegram_signals`. Each answer starts with a verdict (passes, not proven, fails or too few to judge), one sentence, rounded numbers, warnings and a next step, under 4 KB; `detail: true` adds the full report. The server tells the agent which tool fits which data, and a wrong or misspelled argument comes back as an error naming the fix. Ask "check my TradingView backtest" or "is a Sharpe of 1.8 after 40 tries luck?". [llms.txt](llms.txt) is a short guide for AI assistants.
 
 ### Measure what your broker actually quoted
 
