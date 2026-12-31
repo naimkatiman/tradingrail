@@ -8,6 +8,32 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 export const guides = [
   {
+    slug: 'check-tradingview-strategy',
+    title: 'Check a TradingView strategy backtest before you trade it',
+    description: 'Drop the Strategy Tester List of trades into TradingRail to see the Sharpe on its later, unseen trades, how deep the drawdown could go, and whether its timing beat random trades in the same market.',
+    lead: 'A Strategy Tester report shows the backtest at its best. Drop its List of trades into TradingRail Checkup and three checks run on it: the Sharpe of the later 30% of trades, which a strategy tuned on the whole test often cannot keep, how deep the drawdown could go if the next trades look like these, and whether the timing beat the same trades slid to random moments in that market.',
+    sections: [
+      ['Export the trades from TradingView', `<ol>
+        <li>Open the chart with your strategy and the <b>Strategy Tester</b> panel below it.</li>
+        <li>Choose the <b>List of trades</b> tab and download it as CSV. Keep TradingView's file name: it names the exchange and the market, and Checkup reads the market from it.</li>
+        <li>For the random-trades check, also export the chart's candles: open the chart's layout menu and choose <b>Export chart data</b>, which TradingView offers on its paid plans. Use the same timeframe the strategy runs on. Without candles, the other two checks still run.</li>
+      </ol>
+      <p>A freqtrade backtest result (.json), a backtesting.py or vectorbt trade list, an MT5 report and a plain trades CSV work the same way.</p>`],
+      ['Run the three checks', `<ol>
+        <li>Open <a href="${site}/#journal">Checkup</a>, choose <b>Import trades</b> and <b>Review trades</b>.</li>
+        <li>Choose the List of trades as <b>Closed positions</b> and, if you exported it, the chart data as <b>Price history</b>.</li>
+        <li>Under <b>Clock and price settings</b>, set the offset to your chart's time zone in minutes east of UTC, for example 480 for UTC+8. TradingView writes times in the chart's zone.</li>
+      </ol>`],
+      ['Read the result', `<ul>
+        <li><b>Unseen Sharpe:</b> the Sharpe ratio of the later 30% of trades, each booked on the day it closed. A strategy tuned on the whole history often looks much worse here. It needs at least 60 days of later trades.</li>
+        <li><b>If trades repeat:</b> your own trades drawn again 1,000 times in blocks of five. It shows a typical drawdown, one that only 5% of runs went past, and how often the total ended at or below zero.</li>
+        <li><b>Random trades:</b> the whole set slid to 1,000 random moments in the same market, keeping each trade's side and length. If random timing did as well, a rising market paid for the result, not the entries.</li>
+      </ul>
+      <p>Results stay in the account currency, after the commission set in the strategy's properties. An open trade at the end of the test is left out and counted. The same checks run on the command line with <code>npx -y github:naimkatiman/tradingrail audit --trades &lt;file&gt;</code>, and in CI.</p>`]
+    ],
+    cta: [`${site}/#journal`, 'Open Checkup']
+  },
+  {
     slug: 'mt5-trade-journal',
     title: 'A free MT5 and MT4 trade journal that runs in your browser',
     description: 'Drop your MetaTrader 5 positions report or MetaTrader 4 statement into TradingRail Checkup to see which entry hours, oversized trades and charges cost you money. No sign-up, nothing uploaded.',
@@ -47,7 +73,7 @@ export const guides = [
         <li>Open the menu at the top right and choose <b>Export chat history</b>.</li>
         <li>Untick photos and other media, set the format to <b>Machine-readable JSON</b>, and export.</li>
       </ol>
-      <p>Calls written like <code>BUY XAUUSD @ 2500 SL 2490 TP 2520</code> are read. Replies, entry zones and several targets are skipped and counted, so nothing disappears silently.</p>`],
+      <p>Calls written like <code>BUY XAUUSD @ 2500 SL 2490 TP 2520</code> are read as they are. Most channels write calls their own way, with emoji, TP1 and TP2, or an entry zone. For those, open <b>Telegram format</b> in the import form and choose <b>Make a signal CSV to check</b>. It takes each call's first target, skips entry zones and replies, and says how many it skipped and why. Check the CSV by eye, fix or delete any wrong row, then choose it as the signal file.</p>`],
       ['Export prices for the same market from MT5', `<ol>
         <li>In MetaTrader 5, open <b>View</b>, then <b>Symbols</b> (Ctrl+U), and choose the <b>Bars</b> tab.</li>
         <li>Pick the symbol, the <b>M1</b> timeframe and dates that cover the channel's calls, then <b>Request</b> and <b>Export Bars</b>.</li>
@@ -140,7 +166,7 @@ ${g.sections.map(([h, html]) => `<h2>${esc(h)}</h2>\n${html}`).join('\n')}
 
 export function guideIndex() {
   const body = `<h1>TradingRail guides</h1>
-<p class="lead">Short how-tos for checking your own trading with files you already have from MetaTrader 5 or Telegram.</p>
+<p class="lead">Short how-tos for checking your own trading with files you already have from TradingView, MetaTrader 5 or Telegram.</p>
 <ul class="cards">${guides.map(g => `<li><a href="${site}/guides/${g.slug}/">${esc(g.title)}</a><p>${esc(g.description)}</p></li>`).join('')}</ul>`
-  return page({ path: '/guides/', title: 'Guides', description: 'How to check your MT5 history, a Telegram signal channel and your broker\'s spreads with TradingRail, free in your browser.', body })
+  return page({ path: '/guides/', title: 'Guides', description: 'How to check a TradingView backtest, your MT5 history, a Telegram signal channel and your broker\'s spreads with TradingRail, free in your browser.', body })
 }
