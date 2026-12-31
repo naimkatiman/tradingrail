@@ -40,3 +40,23 @@ test('Streamable HTTP: local paths only on loopback, and other web pages are ref
     assert.equal(ok.status, 200)
   })
 })
+
+test('Streamable HTTP: hostile and odd requests get an answer, never a crash', async () => {
+  await withServer({}, async url => {
+    let deep = 'null'
+    for (let i = 0; i < 100000; i++) deep = '[' + deep + ']'
+    const bomb = await post(url, `{"jsonrpc":"2.0","id":${deep},"method":"ping"}`)
+    assert.equal(bomb.status, 200)
+    assert.equal((await bomb.json()).error.code, -32600)
+    assert.equal((await post(url, [])).status, 400)
+    assert.equal((await post(url, Array.from({ length: 17 }, (_, i) => ({ jsonrpc: '2.0', id: i, method: 'ping' })))).status, 400)
+    assert.equal((await post(url, { jsonrpc: '2.0', id: 1, method: 'ping' }, { 'content-type': 'text/plain' })).status, 415)
+    assert.equal((await post(url, { jsonrpc: '2.0', id: 1, method: 'ping' }, { 'mcp-protocol-version': '1999-01-01' })).status, 400)
+    assert.equal((await post(url, { jsonrpc: '2.0', id: 9, result: {} })).status, 202)
+    assert.equal((await post(url, { jsonrpc: '2.0', id: 1, method: 'ping' })).status, 200)
+  })
+  await withServer({ host: '127.0.0.1', origins: ['https://app.example'] }, async url => {
+    assert.equal((await post(url, { jsonrpc: '2.0', id: 1, method: 'ping' }, { origin: 'https://app.example' })).status, 200)
+    assert.equal((await post(url, { jsonrpc: '2.0', id: 1, method: 'ping' }, { origin: 'https://other.example' })).status, 403)
+  })
+})
