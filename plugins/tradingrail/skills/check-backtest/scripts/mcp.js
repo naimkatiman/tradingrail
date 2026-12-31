@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import './lib/node-version.js'
 import { readFile, stat } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { createServer } from 'node:http'

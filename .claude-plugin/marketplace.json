@@ -1,8 +1,14 @@
 {
   "name": "tradingrail",
-  "owner": { "name": "Naim Katiman" },
+  "owner": {
+    "name": "Naim Katiman"
+  },
   "description": "Checks that tell whether a trading backtest is real.",
   "plugins": [
-    { "name": "tradingrail", "source": "./plugins/tradingrail", "description": "Checks whether a trading backtest is real: costs, look-ahead, luck, overfitting and a rising market." }
+    {
+      "name": "tradingrail",
+      "source": "./plugins/tradingrail",
+      "description": "Checks whether a trading backtest is real. Reads TradingView, MT5, MT4, freqtrade, backtesting.py and vectorbt files, then tests for hidden costs, look-ahead, luck, overfitting and a rising market. Runs offline and places no orders."
+    }
   ]
 }

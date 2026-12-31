@@ -1,0 +1,37 @@
+name: Publish to the MCP registry
+
+# Runs only when the owner presses "Run workflow". Needs tradingrail on npm first, at the same version
+# as server.json. GitHub proves who owns the repository, so there is no token to create or store.
+# The publisher runs with this repository's identity, so it is pinned to one release and its
+# checksum is checked before it runs. To move to a newer release, change both lines together,
+# taking the checksum from that release's registry_<version>_checksums.txt.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PUBLISHER_VERSION: v1.8.5
+  PUBLISHER_SHA256: 2d151ac57275c9a6684d9d22b1cba81058bab195ea0a162e8fce3c6a5ec32812
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: npm has this version
+        run: |
+          v=$(jq -r .version server.json)
+          test "$v" = "$(jq -r .version package.json)" || { echo "::error::server.json and package.json have different versions."; exit 1; }
+          npm view "tradingrail@$v" version || { echo "::error::Publish tradingrail $v to npm first."; exit 1; }
+      - name: Get the registry's publisher, pinned and checked
+        run: |
+          curl -fsSLo publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/${PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          echo "${PUBLISHER_SHA256}  publisher.tar.gz" | sha256sum -c -
+          tar xzf publisher.tar.gz mcp-publisher
+      - name: Sign in as this repository
+        run: ./mcp-publisher login github-oidc
+      - name: Publish
+        run: ./mcp-publisher publish

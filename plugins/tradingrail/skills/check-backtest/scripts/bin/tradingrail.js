@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../lib/node-version.js'
 import { readFile, stat, mkdir, writeFile, access } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
