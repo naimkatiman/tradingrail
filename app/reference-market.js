@@ -225,7 +225,7 @@ export function mountMarket(el,lite,save){
     const same=pinned.pair===fx.pair&&pinned.steps===fx.steps&&pinned.side===fx.side&&pinned.units===fx.units&&pinned.end===p.end
     const label=`Pinned ${pinned.pair} ${days(pinned.steps)}, ${span(pinned.start,pinned.end)}: ${signed(pinned.change*100)}%`
     const gap=(p.change-pinned.change)*100
-    pinOut.innerHTML=`<b>${label}</b>${same?' · the window shown':` · shown is ${signed(Math.abs(gap))} point${Math.abs(gap)===1?'':'s'} ${gap>=0?'better':'worse'}`} <button type="button" data-unpin>Unpin</button>`
+    pinOut.innerHTML=`<b>${label}</b>${same?' · the window shown':` · shown is ${Math.abs(gap).toFixed(2)} percentage point${Math.abs(gap).toFixed(2)==='1.00'?'':'s'} ${gap>=0?'better':'worse'}`} <button type="button" data-unpin>Unpin</button>`
     pinOut.querySelector('[data-unpin]').onclick=()=>pin(null)
   }
   function pin(p){
