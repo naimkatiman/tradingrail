@@ -66,7 +66,7 @@ A strategy that made 14.6% in a market that rose 77%, did no better than random 
 ```text
 TradingRail audit · XAUUSD · signals · synthetic data
 
-  Verdict          PASS
+  Verdict          UNPROVEN
   Signals scored   126  (win rate 61.1%)
   Gross result     +57.35 R
   Modeled costs    -12.60 R  (22.0% of gross)
@@ -128,7 +128,7 @@ Results stay in your account currency, after the commission your backtest alread
 
 ### Is it an edge, or luck?
 
-A strategy with no edge at all still ends above zero about half the time, so a positive total is not a pass. Every audit now runs a luck test and says `PASS`, `UNPROVEN` or `LOSES AFTER COSTS`. Add `--require-edge` to fail the build until the result is unlikely to be luck, and `--trials 20` if you tried 20 versions and kept the best one.
+A strategy with no edge at all still ends above zero about half the time, so a positive total is not a pass. Every audit now runs a luck test and says `PASS`, `UNPROVEN` or `LOSES AFTER COSTS`. `PASS` needs every check that ran to pass: the luck test, random entries and the Sharpe gate. The demo above is `UNPROVEN` because its 8 days after the split are too few for the Sharpe gate. Add `--require-edge` to fail the build until the result is unlikely to be luck, and `--trials 20` if you tried 20 versions and kept the best one.
 
 How often each check approves a strategy that has **no edge**, out of 4,000 simulated strategies per row (1,000 for the last three, which replay signals on random prices):
 

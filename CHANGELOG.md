@@ -17,6 +17,7 @@ From an agent pickup test on a TradingView list of trades:
 - With prices and sizes in a trade list, the report says how much went to costs and what the net would be at double that.
 - A Claude Code plugin, TradingRail Backtest Check, in `plugins/tradingrail/` with the `check-backtest` skill and 12 pickup prompts. Install with `/plugin marketplace add naimkatiman/tradingrail` and `/plugin install tradingrail@tradingrail`. `scripts/build-plugin.js` copies the engine in from the source, and a test fails when the copy is out of date.
 - With prices and sizes in a trade list, the report gives the return on the average position beside the market's move. With the clock check off, random trades say they were not judged.
+- A signals report says `PASS` only when every check that ran passed (luck test, random entries, Sharpe gate), as a trade list already did. The demo is now `UNPROVEN`. The Markdown heading reads "TradingRail check".
 - The website's llms.txt lists the GitHub install commands, the new tool names and the plugin.
 - A golden test writes the same twelve trades in every backtester format and checks they give the same net and the same costs.
 - A weekly workflow runs every published command from an empty folder on Node 22 and 24.
