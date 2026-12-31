@@ -21,12 +21,15 @@ function checks(trades,market,fills){
   const symbols=new Set(trades.map(t=>t.symbol))
   const priced=market?.bars?.length&&symbols.has(market.symbol)
   let random=null,failed=''
+  // Each check stands alone: one that cannot run leaves the others as they are.
+  const quiet=fn=>{try{return fn()}catch{return null}}
   let clock=null,move=null
   if(priced){
-    try{random=randomHolds(trades,market);move=marketMove(trades,market);clock=clockCheck(trades,fills,market)}
-    catch(err){failed=err.message}
+    try{random=randomHolds(trades,market)}catch(err){failed=err.message}
+    move=quiet(()=>marketMove(trades,market))
+    clock=quiet(()=>clockCheck(trades,fills,market))
   }
-  const cost=fills?costInExport(trades,fills):null
+  const cost=fills?quiet(()=>costInExport(trades,fills)):null
   const out={summary,random,failed,symbols:[...symbols],other:market?.bars?.length&&!priced?market.symbol:'',clock,move,cost}
   cache.set(trades,{market,fills,out})
   return out
