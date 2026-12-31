@@ -19,9 +19,10 @@ import { chartMode } from './signals-view.js'
 import { defaults, verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
-import { decode, FILE_LIMIT } from '../lib/files.js'
+import { decode, FILE_LIMIT, symbolOf } from '../lib/files.js'
 import { TRADE_LIST_LABELS } from '../lib/trade-lists.js'
 import { tradeList, chartSymbol, convertedRow } from './trade-import.js'
+import { extractTelegram, extractedCsv, SKIP_REASONS } from '../lib/telegram-extract.js'
 import { exampleWithCharges as example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
@@ -601,6 +602,24 @@ async function action(btn) {
     return
   }
   if(a==='template') return download('synthetic-'+key+'.csv',template(key),'text/csv')
+  // The same review step as 'tradingrail telegram': a CSV a person checks before any test. The
+  // test itself still reads only that CSV or the strict one-line template.
+  if(a==='telegram-csv'){
+    const form=el('import-form'),file=inputById('file-signals').files[0],out=el('problem')
+    out.className=''
+    try{
+      if(!file)throw Error('Choose the Telegram export (result.json) as Signal history first.')
+      const text=await textFile(file)
+      if(!dialog.open||!form.isConnected)return
+      if(!text.replace(/^\uFEFF/,'').trimStart().startsWith('{'))throw Error('This is not a Telegram export. Choose result.json from Telegram Desktop here, or choose your signal CSV as Signal history and load it.')
+      const {rows,considered,skipped}=extractTelegram(text,{symbol:form.elements.symbol.value.trim()?symbolOf(form.elements.symbol.value):''})
+      const why=Object.entries(skipped).filter(([,n])=>n).map(([k,n])=>n+' '+SKIP_REASONS[k]).join(', ')
+      if(!rows.length)throw Error('No signals with an entry, a stop and a target in '+considered+' messages that mention BUY or SELL.'+(why?' Skipped: '+why+'.':'')+(skipped.noSymbol?' For a one-market channel, enter its symbol under Clock and price settings.':''))
+      download(file.name.replace(/\.json$/i,'')+'-signals.csv',extractedCsv(rows),'text/csv')
+      out.textContent='Saved '+rows.length+' of '+considered+' messages as a signal CSV.'+(why?' Skipped: '+why+'.':'')+' Check it, then choose it as Signal history.'
+    }catch(err){problem(err)}
+    return
+  }
   if(a==='png') {
     const canvas=el('evidence-image')
     if(!(canvas instanceof HTMLCanvasElement))return
