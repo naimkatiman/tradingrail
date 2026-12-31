@@ -27,9 +27,20 @@ function buildSignal(r, i, ids, offset) {
   return { id, t, symbol, dir, kind, entry, stop, target, until, edited: ['true','1'].includes(edited) }
 }
 
+const SIGNAL_COLUMNS = [['time', ['time', 'published_at']], ['symbol', ['symbol', 'pair']], ['side', ['side']],
+  ['entry', ['entry']], ['stop', ['stop', 'sl']], ['target', ['target', 'tp']]]
+
 export function readSignals(text, offset = 0) {
   const ids = new Set()
-  const signals = mapRows(table(text, 5000), (r, i) => buildSignal(r, i, ids, offset))
+  const rows = table(text, 5000)
+  const keys = new Set(Object.keys(rows[0] ?? {}))
+  const missing = SIGNAL_COLUMNS.filter(([, names]) => !names.some(k => keys.has(k))).map(([label]) => label)
+  if (missing.length) throw Error(`This signal CSV has no ${missing.join(', ')} column${missing.length > 1 ? 's' : ''}. Columns found: ${[...keys].slice(0, 12).join(', ')}${keys.size > 12 ? ', …' : ''}. Name them as in the CSV example (id, time, symbol, side, entry, stop, target), or turn a Telegram export into one first.`)
+  // Dates a spreadsheet rewrote are read when the file shows their order, as for trades.
+  const timeKey = keys.has('time') ? 'time' : 'published_at'
+  const order = slashOrder(rows.flatMap(r => [r[timeKey], r.expires]))
+  if (order) mapRows(rows, r => { r[timeKey] = fromSlash(r[timeKey], order); if (r.expires) r.expires = fromSlash(r.expires, order) })
+  const signals = mapRows(rows, (r, i) => buildSignal(r, i, ids, offset))
   return { signals: signals.sort((a,b) => a.t - b.t), skipped: 0 }
 }
 
