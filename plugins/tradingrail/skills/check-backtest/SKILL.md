@@ -20,7 +20,7 @@ The command line is `scripts/bin/tradingrail.js` inside this skill's folder. Cal
 | A strategy script that may read future prices | `peek --run "COMMAND" --prices CANDLES.csv` |
 
 Add when known, and ask once if not:
-- `--trials N`: how many versions or settings the user tried before keeping this one. The report then says what Sharpe luck alone would show.
+- `--trials N`: how many versions or settings the user tried before keeping this one (leave it out for one). The report then says what Sharpe luck alone would show.
 - `--symbol XAUUSD`: when the file doesn't name the market (backtesting.py always needs it).
 - `--strategy NAME`: a freqtrade result that holds several strategies.
 - `--spread`, `--slip`, `--fee`: basis points, for signals only. A trade list already holds the costs its backtest charged, so these are refused there.
@@ -29,14 +29,15 @@ Exit 0 means every check you asked for passed, 3 means a check failed (an answer
 
 ## 2. Read the result
 
-- **Verdict:** PASS, UNPROVEN, FAIL, LOSES (trade lists) or LOSES AFTER COSTS (signals). "UNPROVEN" means not enough evidence yet, and it is common.
+- **Verdict:** PASS, UNPROVEN, FAIL, LOSES (trade lists) or LOSES AFTER COSTS (signals). FAIL means a check you turned on, such as `--beat-random`, did not pass; each one is marked ✗. UNPROVEN means no such check failed but the evidence is not there yet, for example a Sharpe on the last 30% under the bar of 1.5 a year, or random trades doing as well. It is common and honest. PASS needs every check that ran to pass.
+- **Return:** the net as a share of the average position, so it can sit beside the market's move. It assumes one position at a time.
 - **Market, buy and hold:** the market's own move over the same dates. Compare the strategy with it; it is often the clearest number.
 - **Random trades:** the same trades slid to random moments in the same market. If random sets often did as well, the timing adds nothing, even when the net is positive.
 - **Sharpe, last 30%:** the later part of the same export. With `--trials` above 1 it says what luck alone would show. It is only out of sample if the user didn't tune on it, and the report says so.
 - **Costs in the export:** what the prices and sizes say went to costs, and the net at double that. If doubling wipes out the profit, the result depends on cheap execution. "Charged almost no costs" means the backtest assumed free trading.
-- **Clock check:** shown only when trade prices don't fit the candles. When the times look shifted, it names how many hours; otherwise it says the candles may be for another market or price feed. Ask the user to export both files in UTC and run again; until then don't trust the random-trade result.
+- **Clock check:** shown only when trade prices don't fit the candles. When the times look shifted, it names how many hours; otherwise it says the candles may be for another market or price feed. Ask the user to export both files in UTC and run again; until then the random-trade result is not judged.
 - **Resampled:** how deep the drawdown gets if the same trades come in another order.
 
 ## 3. Tell the user
 
-Give the verdict first, then the one or two numbers behind it (net against the market's move, random trades, the Sharpe against the luck level), the costs and trials assumed, and what would settle it. Never say a strategy will make money. This is research, not investment advice.
+Leave out the report digest and its fingerprint sentence; they are for checking a saved report later. Give the verdict first, then the one or two numbers behind it (net against the market's move, random trades, the Sharpe against the luck level), the costs and trials assumed, and what would settle it. Never say a strategy will make money. This is research, not investment advice.

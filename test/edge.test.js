@@ -139,7 +139,7 @@ test('--require-edge fails an unproven result and passes a proven one', () => {
   assert.match(lab.stdout, /Verdict\s+FAIL/)
   assert.match(lab.stdout, /Could be luck: 472 signals, .* are not enough to tell/)
   assert.match(lab.stdout, /✗ Luck test: failed \(see above\)/)
-  assert.match(lab.stderr, /TradingRail check failed \(1 of the gates you set\)/)
+  assert.match(lab.stderr, /TradingRail check failed: one check did not pass/)
   const plain = runCli('audit', '--demo', 'XAUUSD', '--view', 'lab', '--rule', 'breakout', '--format', 'markdown')
   assert.equal(plain.status, 0, 'without the flag an unproven result warns but does not fail')
   assert.match(plain.stdout, /UNPROVEN/)

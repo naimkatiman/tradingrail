@@ -78,7 +78,7 @@ test('the cost already in an export comes from prices, size and net, and is left
   assert.equal(c.trades, 20)
   assert.ok(Math.abs(c.cost - 8) < 1e-9)
   assert.ok(Math.abs(c.netAtDouble - (list.reduce((s, t) => s + t.net, 0) - 8)) < 1e-9)
-  assert.match(costSentence(c), /about 8\.00 went to costs over 20 trades \(0\.40 a trade\)/)
+  assert.match(costSentence(c), /about 8\.00 went to the commission, spread and slippage the backtest charged, over 20 trades \(0\.40 a trade\)/)
   // A futures list where net is in dollars at 50 a point: price times size is not net, so no guess.
   const futures = list.map(t => ({ ...t, net: (t.net + 0.4) * 50 }))
   assert.equal(costInExport(futures, fl), null)
