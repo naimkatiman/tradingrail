@@ -1,4 +1,4 @@
-import { mapRows, number, sideOf, symbolOf, table, timestamp } from './files.js'
+import { fromSlash, mapRows, number, sideOf, slashOrder, symbolOf, table, timestamp } from './files.js'
 import { isMt4Statement, mt4Positions } from './detailed-statement.js'
 
 function uniqueId(set, value, i) {
@@ -108,10 +108,18 @@ function missingColumns(rows) {
   throw Error(`This CSV has no ${missing.join(', ')} column${missing.length > 1 ? 's' : ''}. Columns found: ${found}. Name them as in the CSV template (id, open_time, close_time, symbol, side, lots, net), or choose one of the supported reports.`)
 }
 
+// Dates a spreadsheet rewrote are read when the whole file shows their order.
+function spreadsheetDates(rows) {
+  const keys = ['open_time', 'opened_at', 'close_time', 'closed_at']
+  const order = slashOrder(rows.flatMap(r => keys.map(k => r[k])))
+  if (!order) return
+  for (const r of rows) for (const k of keys) if (k in r) r[k] = fromSlash(r[k], order)
+}
+
 export function readTrades(text, offset = 0) {
   const html = text.trimStart().startsWith('<') && /<tr\b/i.test(text)
   const raw = html ? (isMt4Statement(text) ? mt4Positions(text) : positionsFromHtml(text)) : table(text, 50000)
-  if (!html) missingColumns(raw)
+  if (!html) { missingColumns(raw); spreadsheetDates(raw) }
   const ids = new Set()
   const trades = mapRows(raw, (r, i) => {
     const id = uniqueId(ids, r.id ?? r.position ?? r.ticket, i)
