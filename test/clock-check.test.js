@@ -68,3 +68,19 @@ test('on 4-hour candles the shift is given as a range that holds the true hours'
   assert.ok(lo <= -8 && -8 <= hi, JSON.stringify(c))
   assert.match(clockSentence(c), /between \d+ and \d+ hours earlier/)
 })
+
+test('the cost already in an export comes from prices, size and net, and is left out when units do not match', async () => {
+  const { costInExport, costSentence } = await import('../lib/clock-check.js')
+  const list = Array.from({ length: 20 }, (_, k) => ({ id: 'C' + k, dir: k % 4 ? 1 : -1, lots: 2, net: 0 }))
+  const fl = {}
+  list.forEach((t, k) => { const e = 100 + k, x = e + (k % 3 ? 1.5 : -1); fl[t.id] = { entry: e, exit: x }; t.net = t.dir * (x - e) * 2 - 0.4 })
+  const c = costInExport(list, fl)
+  assert.equal(c.trades, 20)
+  assert.ok(Math.abs(c.cost - 8) < 1e-9)
+  assert.ok(Math.abs(c.netAtDouble - (list.reduce((s, t) => s + t.net, 0) - 8)) < 1e-9)
+  assert.match(costSentence(c), /about 8\.00 went to costs over 20 trades \(0\.40 a trade\)/)
+  // A futures list where net is in dollars at 50 a point: price times size is not net, so no guess.
+  const futures = list.map(t => ({ ...t, net: (t.net + 0.4) * 50 }))
+  assert.equal(costInExport(futures, fl), null)
+  assert.equal(costInExport(list.slice(0, 5), fl), null)
+})
