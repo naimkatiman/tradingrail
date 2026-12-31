@@ -184,6 +184,7 @@ const ALL_TOOLS = [
       additionalProperties: false,
       required: ['cutAt'],
       properties: {
+        detail: { type: 'boolean', description: 'true lists every differing signal. Default: the first 5 of each kind.' },
         fullPath: { type: 'string', description: 'Signals CSV from the run on full prices.' },
         cutPath: { type: 'string', description: 'Signals CSV from the run on shortened prices.' },
         fullText: { type: 'string', description: 'Inline CSV (alternative to fullPath).' },
@@ -299,7 +300,7 @@ export async function callAgentTool(name, args = {}) {
     return detail ? { ...answer, report: raw } : answer
   }
   if (name === 'check_sharpe') return checkSharpe(rest)
-  if (name === 'check_lookahead') return lookaheadAnswer(await callMcpTool(name, rest))
+  if (name === 'check_lookahead') return lookaheadAnswer(await callMcpTool(name, rest), Boolean(detail))
   return callMcpTool(name, rest)
 }
 
@@ -330,6 +331,7 @@ export async function callMcpTool(name, args = {}) {
       ...(compared ? { beatRandom: { ...compared, sentence: randomSentence(compared) } } : {}),
       ...(sharpe ? { sharpeGate: { ...sharpe, sentence: sharpeSentence(sharpe) } } : {}),
       costSharePct,
+      quotedSpread: data.market?.bars?.[0]?.bid != null,
       gatePassed: gateReasons.length === 0,
       gateReasons
     }
@@ -412,7 +414,7 @@ export async function callMcpTool(name, args = {}) {
       const current = await report(view, data, payload?.config || {})
       // The audit tools add plain-language and gate fields beside the report. They are not part of
       // the digest, so a report an agent got from this server verifies as it came.
-      const { costSharePct, gatePassed, gateReasons, randomSentence, sharpeSentence, timingSummary, costsSummary, ...saved } = payload ?? {}
+      const { costSharePct, quotedSpread, gatePassed, gateReasons, randomSentence, sharpeSentence, timingSummary, costsSummary, ...saved } = payload ?? {}
       return checkReport(JSON.stringify(saved), current)
     }
     throw Error(`Unsupported verification kind: ${kind}`)
@@ -469,7 +471,7 @@ export async function handleMcpMessage(msg, { allowPaths = true, all = false } =
           '- Signals (entry, stop, target) and candles: check_signals for the result after spread, slippage and fees, a luck test, random entries and an unseen-data Sharpe.',
           '- Only a Sharpe ratio, how long the test ran and how many versions were tried: check_sharpe.',
           '- Two signal files from full and shortened prices: check_lookahead. Bid/ask ticks: measure_broker_spreads.',
-          'Each answer starts with verdict, summary, numbers, warnings and next_step; pass detail: true for the full report. Pass file paths only when this server runs on the same computer as the files; otherwise pass the contents as the *Text argument. Call with demo: "XAUUSD" to see a working example first.',
+          'Each answer starts with verdict, summary, numbers, warnings and next_step; pass detail: true for the full report. Verdicts: passes, not proven, fails or too few to judge for check_backtest and check_signals; clears luck, could be luck, below the bar or no edge for check_sharpe; clean, peeks or none for check_lookahead. Pass file paths only when this server runs on the same computer as the files; otherwise pass the contents as the *Text argument. Call with demo: "XAUUSD" to see a working example first.',
           'Report the verdict as given. "not proven" and "too few to judge" are results. A pass means the strategy survived these checks on past data, not that it will make money.'
         ].join('\n')
       })

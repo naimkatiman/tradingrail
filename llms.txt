@@ -19,7 +19,7 @@ Use TradingRail when a user has a backtest, a trade list, trading signals or a T
 - `measure_broker_spreads`: bid/ask ticks to spread by UTC hour.
 - With `mcp --all`: `stress_test_strategy`, `extract_telegram_signals` and `verify_public_record`.
 
-Each answer starts with `verdict` (passes, not proven, fails, too few to judge), `summary`, `numbers`, `warnings` and `next_step`; `detail: true` adds the full report. Pass the verdict on as given. Call `check_backtest` or `check_signals` with `demo: "XAUUSD"` to see a working answer first. Every tool is read-only.
+Each answer starts with `verdict` (check_backtest and check_signals: passes, not proven, fails, too few to judge; check_sharpe: clears luck, could be luck, below the bar, no edge; check_lookahead: clean, peeks, none), `summary`, `numbers`, `warnings` and `next_step`; `detail: true` adds the full report. Pass the verdict on as given. Call `check_backtest` or `check_signals` with `demo: "XAUUSD"` to see a working answer first. Every tool is read-only.
 
 ## Command line
 
