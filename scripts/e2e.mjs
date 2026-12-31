@@ -195,6 +195,21 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
       return said
     })()`)
     check(`${tag}: Telegram export becomes a signal CSV to check`, /Saved 1 of 2 messages/.test(review) && /entry is a zone/.test(review), review)
+    // The FX chart opens full screen and closes again.
+    const fullChart = await b.evaluate(`(async () => {
+      location.hash = '#market'
+      await new Promise(r => setTimeout(r, 900))
+      const btn = document.querySelector('.fx-expand')
+      if (!btn) return 'no button'
+      btn.click()
+      await new Promise(r => setTimeout(r, 500))
+      const main = document.querySelector('.fx-main'), plot = document.querySelector('.fx-plot, .fx-chart .space')
+      const open = main.classList.contains('fx-full') && plot.getBoundingClientRect().height > 0.4 * innerHeight
+      return (open ? 'open ' : 'closed ') + Math.round(plot.getBoundingClientRect().height) + '/' + innerHeight
+    })()`)
+    writeFileSync(`${out}/e2e-${tag}-fx-full.png`, await b.shot())
+    const closed = await b.evaluate(`(() => { document.querySelector('.fx-expand')?.click(); return document.querySelector('.fx-main')?.classList.contains('fx-full') ? 'still open' : 'closed' })()`)
+    check(`${tag}: FX chart opens full screen and closes`, /^open /.test(fullChart) && closed === 'closed', fullChart + ' · ' + closed)
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
   } catch (err) {
     check(`${tag}: run`, false, err.message)

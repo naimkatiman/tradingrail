@@ -11,7 +11,7 @@ const paths = {
   import:'M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
   export:'M12 3v13m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
   down:'M6 9l6 6 6-6',right:'m9 6 6 6-6 6',left:'m15 6-6 6 6 6',menu:'M3 5h18M3 12h18M3 19h18',
-  close:'m6 6 12 12M6 18 18 6', plus:'M5 12h14M12 5v14',minus:'M5 12h14',
+  close:'m6 6 12 12M6 18 18 6', expand:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', plus:'M5 12h14M12 5v14',minus:'M5 12h14',
   cube:'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9',
   calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2',
   gold:'M3 17l3-9h8l4 9H3Zm11-9h3l4 9h-3M5 12h10',

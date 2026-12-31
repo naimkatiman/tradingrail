@@ -40,6 +40,7 @@ export function mountMarket(el,lite,save){
         ${lite?'':`<div class="segmented" role="group" aria-label="Chart"><button type="button" data-deep="">By date</button><button type="button" data-deep="1">3D by period</button></div>`}
       </div>
       <div class="fx-periods" role="group" aria-label="Holding period, with each period's change for the shown end date">${periods.map(n=>`<button type="button" data-fx="steps" value="${n}"><span>${days(n)}</span><b class="tone"></b></button>`).join('')}</div>
+      <button type="button" class="step fx-expand" aria-pressed="false" aria-label="Show the chart full screen" title="Full screen">${icon('expand',16)}</button>
       <div class="fx-chart"></div>
       <div class="fx-reader">
         <div class="sp-steps"><button type="button" class="step" data-move="-1" aria-label="Previous window">${icon('left',16)}</button><button type="button" class="step" data-move="1" aria-label="Next window">${icon('right',16)}</button></div>
@@ -198,6 +199,26 @@ export function mountMarket(el,lite,save){
   jump.forEach((b,i)=>b.onclick=()=>point(indices[i]))
   for(const b of moves)b.onclick=()=>{point(current+Number(b.dataset.move));if(b.disabled)moves.find(x=>x!==b).focus({preventScroll:true})}
   for(const b of chips)b.onclick=()=>period(+b.value)
+  // Full chart: the result, periods, chart and window steps fill the screen, which on a phone
+  // gives the bars room to read. The browser's own full screen and a landscape turn are asked for
+  // where offered; the layout works without them, as on an iPhone.
+  const main=q('.fx-main'),expand=q('.fx-expand')
+  function full(on){
+    main.classList.toggle('fx-full',on)
+    document.documentElement.classList.toggle('fx-locked',on)
+    expand.setAttribute('aria-pressed',String(on))
+    expand.setAttribute('aria-label',on?'Close the full-screen chart':'Show the chart full screen')
+    expand.innerHTML=icon(on?'close':'expand',16)
+    if(on){
+      main.requestFullscreen?.().then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})
+    }else{
+      if(document.fullscreenElement===main)document.exitFullscreen?.().catch(()=>{})
+      try{screen.orientation?.unlock?.()}catch{}
+    }
+  }
+  expand.onclick=()=>full(!main.classList.contains('fx-full'))
+  main.addEventListener('keydown',e=>{if(e.key==='Escape'&&main.classList.contains('fx-full'))full(false)})
+  document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&main.isConnected&&main.classList.contains('fx-full'))full(false)})
   for(const b of all('[data-fx=side]'))b.onclick=()=>{if(+b.value!==fx.side){fx.side=+b.value;update()}}
   for(const b of all('[data-deep]'))b.onclick=()=>{fx.deep=Boolean(b.dataset.deep);mount();count();point(current)}
   q('#fx-save').onclick=()=>{

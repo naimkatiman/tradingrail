@@ -69,3 +69,15 @@
   .fx-reader { gap:8px } .fx-jumps button { padding:3px 2px; font-size:14px }
 }
 .fx-cut-name { font-size:14px; fill:var(--loss) }
+
+/* Full-screen chart */
+.fx-expand { position:relative; z-index:2; align-self:flex-end; margin:6px var(--pad) -40px 0; background:var(--surface,#fff) }
+.fx-full { position:fixed; inset:0; z-index:60; overflow:auto; background:var(--surface,#fff); padding-bottom:env(safe-area-inset-bottom) }
+.fx-full .fx-plot { min-height:max(240px,calc(100dvh - 300px)) }
+.fx-full .fx-chart .space { min-height:max(240px,calc(100dvh - 300px)) }
+.fx-full .fx-origin { display:none }
+.fx-locked, .fx-locked body { overflow:hidden }
+@media (orientation:landscape) and (max-height:500px) {
+  .fx-full .sp-head { padding-top:6px; padding-bottom:0 }
+  .fx-full .fx-plot, .fx-full .fx-chart .space { min-height:max(180px,calc(100dvh - 190px)) }
+}
