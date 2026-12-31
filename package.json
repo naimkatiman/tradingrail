@@ -3,7 +3,7 @@
   "mcpName": "io.github.naimkatiman/tradingrail",
   "version": "1.5.0",
   "license": "MIT",
-  "description": "Local trading research, execution-cost verification, Open Broker Spread Index, CLI and MCP server",
+  "description": "Check whether a trading backtest is real: costs, look-ahead, luck, random entries and unseen Sharpe. CLI, GitHub Action and MCP server",
   "homepage": "https://tradingrail.com/",
   "repository": {
     "type": "git",
@@ -17,7 +17,17 @@
     "mt5",
     "mcp",
     "quant",
-    "execution-cost"
+    "execution-cost",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agents",
+    "tradingview",
+    "freqtrade",
+    "vectorbt",
+    "lookahead-bias",
+    "overfitting",
+    "sharpe-ratio",
+    "algorithmic-trading"
   ],
   "type": "module",
   "main": "./index.js",
@@ -49,7 +59,8 @@
     "docs/methodology.md",
     "LICENSE",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "llms.txt"
   ],
   "engines": {
     "node": ">=22.13"

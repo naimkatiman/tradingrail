@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFile, stat } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
+import { createServer } from 'node:http'
 import { pathToFileURL } from 'node:url'
 import { isZip, freqtradeFromZip } from './lib/zip.js'
 import { decode, FILE_LIMIT, readMarket, table } from './lib/files.js'
@@ -392,7 +393,9 @@ export async function callMcpTool(name, args = {}) {
   throw Error(`Unknown tool: ${name}`)
 }
 
-export async function handleMcpMessage(msg) {
+const isLoopback = host => ['127.0.0.1', '::1', 'localhost'].includes(String(host).replace(/^\[|\]$/g, ''))
+
+export async function handleMcpMessage(msg, { allowPaths = true } = {}) {
   if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
     return { jsonrpc: '2.0', id: msg?.id ?? null, error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request.' } }
   }
@@ -435,6 +438,13 @@ export async function handleMcpMessage(msg) {
       }
       const args = msg.params?.arguments ?? {}
       const problems = argumentProblems(tool.inputSchema, args)
+      if (!allowPaths && problems.length === 0 && args && typeof args === 'object') {
+        for (const key of Object.keys(args)) {
+          if (!/Path$/.test(key)) continue
+          const text = key === 'filePath' ? (tool.inputSchema.properties.text ? 'text' : 'record') : key.replace(/Path$/, 'Text')
+          problems.push(`This server runs away from your files and can't read "${key}". Pass the file's contents as "${text}" instead.`)
+        }
+      }
       if (problems.length) {
         return reply({ content: [{ type: 'text', text: `${name}: ${problems.join(' ')} ${tool.inputSchema.properties.demo ? ' Try demo: "XAUUSD" first to see a working call.' : ''}` }], isError: true })
       }
@@ -477,6 +487,58 @@ export function startMcpServer(input = process.stdin, output = process.stdout) {
     })
   })
   return rl
+}
+
+/**
+ * The same server over Streamable HTTP (POST JSON-RPC to /mcp, JSON answers), for clients that
+ * connect to a URL. On a loopback address it may read local paths, as stdio does. On any other
+ * address it refuses every *Path argument, so a hosted copy can't be used to read its own disk.
+ */
+export function startMcpHttpServer({ port = 8787, host = '127.0.0.1', allowPaths = isLoopback(host), log = console.error } = {}) {
+  const limit = FILE_LIMIT * 2 + 65536
+  const server = createServer(async (req, res) => {
+    const send = (status, body, headers = {}) => {
+      res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers })
+      res.end(body === undefined ? '' : JSON.stringify(body))
+    }
+    try {
+      const url = new URL(req.url ?? '/', 'http://localhost')
+      if (url.pathname !== '/mcp') return send(404, { error: 'The MCP endpoint is /mcp.' })
+      const origin = req.headers.origin
+      if (origin && isLoopback(host)) {
+        let ok = false
+        try { ok = isLoopback(new URL(origin).hostname) } catch {}
+        if (!ok) return send(403, { error: 'Requests from web pages on other sites are refused.' })
+      }
+      if (req.method === 'GET' || req.method === 'DELETE') return send(405, { error: 'POST JSON-RPC messages to /mcp.' }, { allow: 'POST' })
+      if (req.method !== 'POST') return send(405, { error: 'POST JSON-RPC messages to /mcp.' }, { allow: 'POST' })
+      const chunks = []
+      let size = 0
+      for await (const chunk of req) {
+        size += chunk.length
+        if (size > limit) return send(413, { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Request too large. Send files up to 24 MiB.' } })
+        chunks.push(chunk)
+      }
+      let body
+      try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')) }
+      catch { return send(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error.' } }) }
+      const batch = Array.isArray(body)
+      const answers = []
+      for (const msg of batch ? body : [body]) {
+        const answer = await handleMcpMessage(msg, { allowPaths })
+        if (answer) answers.push(answer)
+      }
+      if (!answers.length) return send(202)
+      send(200, batch ? answers : answers[0])
+    } catch (err) {
+      send(500, { jsonrpc: '2.0', id: null, error: { code: -32603, message: err.message || String(err) } })
+    }
+  })
+  server.listen(port, host, () => {
+    const { port: bound } = server.address()
+    log(`TradingRail MCP server on http://${host.includes(':') ? `[${host}]` : host}:${bound}/mcp${allowPaths ? '' : ' (file paths refused; pass contents as text)'}`)
+  })
+  return server
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -14,7 +14,7 @@ import { loadFiles, available } from '../lib/workspace.js'
 import { report, checkReport } from '../lib/reports.js'
 import { spreadStats } from '../lib/spreads.js'
 import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex } from '../lib/spread-index.js'
-import { startMcpServer } from '../mcp.js'
+import { startMcpServer, startMcpHttpServer } from '../mcp.js'
 import { peekCheck, peekText, suggestCuts } from '../lib/peek.js'
 import { priceLines, cutPrices, allPrices, cutsAtSignals, combinePeeks } from '../lib/peek-run.js'
 import { readSignals } from '../lib/inputs.js'
@@ -58,6 +58,9 @@ Usage:
                                         (add --format markdown for a leaderboard table)
   tradingrail records <source> [...]    Verify Clasig or TradeClaw public research records
   tradingrail mcp                       Start the zero-dependency stdio MCP server for AI agents
+  tradingrail mcp --http [--port 8787] [--host 127.0.0.1] [--no-paths]
+                                        The same server at http://host:port/mcp (Streamable HTTP).
+                                        Off loopback it refuses file paths; pass contents as text
 
 Inputs for "tradingrail audit" (or --demo XAUUSD|BTCUSDT for synthetic data):
   --prices <file>                       Candles or bid/ask ticks (CSV, TSV or MT5 export)
@@ -556,7 +559,19 @@ async function main() {
   if (command === 'spreads') return runSpreads(rest)
   if (command === 'index') return runIndex(rest)
   if (command === 'records') return runRecords(rest)
-  if (command === 'mcp') return startMcpServer()
+  if (command === 'mcp') {
+    const { values: v } = parseArgs({ args: rest, allowPositionals: false, options: {
+      help: { type: 'boolean', short: 'h' }, http: { type: 'boolean' }, port: { type: 'string' }, host: { type: 'string' }, 'no-paths': { type: 'boolean' }
+    } })
+    if (v.help) return console.log(usage)
+    if (!v.http) {
+      if (v.port || v.host || v['no-paths']) throw Error('--port, --host and --no-paths go with --http.')
+      return startMcpServer()
+    }
+    const port = v.port === undefined ? 8787 : number(v.port, 'port', 0, 65535)
+    const host = v.host ?? '127.0.0.1'
+    return startMcpHttpServer({ port, host, ...(v['no-paths'] ? { allowPaths: false } : {}) })
+  }
   throw Error(`Unknown command "${command}". Run "tradingrail --help" for usage.`)
 }
 
