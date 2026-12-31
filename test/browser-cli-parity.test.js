@@ -13,6 +13,7 @@ import { loadFiles, analyze } from '../lib/workspace.js'
 import { tradeSummary } from '../lib/trade-summary.js'
 import { template } from '../lib/examples.js'
 import { tradeList } from '../app/trade-import.js'
+import { tradeChecks } from '../app/trade-checks.js'
 
 const cli = fileURLToPath(new URL('../bin/tradingrail.js', import.meta.url))
 const fixture = name => fileURLToPath(new URL('./fixtures/' + name, import.meta.url))
@@ -62,3 +63,17 @@ for (const [label, file, offset] of cases) {
     assert.deepEqual(a.stress && { ...a.stress }, b.stress)
   })
 }
+
+test('browser and command line agree on random trades, market move and clock with candles', () => {
+  const trades = join(dir, 'pt.csv'), prices = join(dir, 'pp.csv')
+  writeFileSync(trades, template('trades')); writeFileSync(prices, template('prices'))
+  const run = spawnSync(process.execPath, [cli, 'audit', '--trades', trades, '--prices', prices, '--format', 'json'], { encoding: 'utf8' })
+  assert.notEqual(run.stdout, '', run.stderr)
+  const cmd = JSON.parse(run.stdout).tradeSummary
+  const data = loadFiles({ trades: template('trades'), prices: template('prices') }, { offset: 0, interval: 0, symbol: '' })
+  const html = tradeChecks({ data })
+  const tone = html.match(/data-ev="random" data-tone="(\w+)"/)[1]
+  assert.equal(tone, { beats: 'gain', matches: 'warn', losing: 'loss', none: 'flat' }[cmd.randomTrades.status])
+  assert.ok(html.includes(String(cmd.randomTrades.rounds.toLocaleString('en-US'))))
+  assert.ok(html.includes(((cmd.market.move >= 0 ? '+' : '') + (cmd.market.move * 100).toFixed(1)) + '%'))
+})
