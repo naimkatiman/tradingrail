@@ -80,6 +80,8 @@ npx -y github:naimkatiman/tradingrail audit --trades RSI_Strategy_BINANCE_BTCUSD
 npx -y github:naimkatiman/tradingrail audit --trades backtest-result-2026-01-05.json --min-sharpe 1.5
 ```
 
+No terminal needed: in [Checkup](https://tradingrail.com/#journal), choose the same file as Closed positions (unzip a freqtrade .zip first). The symbol and clock offset are under Clock and price settings.
+
 On the sample trades (`npx -y github:naimkatiman/tradingrail template trades > trades.csv`):
 
 ```text
