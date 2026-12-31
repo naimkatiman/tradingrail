@@ -2,11 +2,22 @@
   "name": "tradingrail",
   "version": "1.5.0",
   "description": "Checks whether a trading backtest is real. Reads TradingView, MT5, MT4, freqtrade, backtesting.py and vectorbt files, then tests for hidden costs, look-ahead, luck, overfitting and a rising market. Runs offline and places no orders.",
-  "author": { "name": "Naim Katiman" },
+  "author": {
+    "name": "Naim Katiman"
+  },
   "homepage": "https://tradingrail.com/",
   "repository": "https://github.com/naimkatiman/tradingrail",
   "license": "MIT",
-  "keywords": ["backtest", "tradingview", "mt5", "freqtrade", "look-ahead", "overfitting", "sharpe-ratio", "slippage"],
+  "keywords": [
+    "backtest",
+    "tradingview",
+    "mt5",
+    "freqtrade",
+    "look-ahead",
+    "overfitting",
+    "sharpe-ratio",
+    "slippage"
+  ],
   "skills": "./skills/",
   "interface": {
     "displayName": "TradingRail Backtest Check",
@@ -17,6 +28,7 @@
     "capabilities": [],
     "websiteURL": "https://tradingrail.com/",
     "supportURL": "https://github.com/naimkatiman/tradingrail/issues",
+    "privacyPolicyURL": "https://github.com/naimkatiman/tradingrail/blob/main/plugins/tradingrail/PRIVACY.md",
     "defaultPrompt": [
       "Here is my TradingView list of trades. Is this strategy real or just lucky?",
       "I tried 40 settings and kept the best one. Is this backtest overfitted?",

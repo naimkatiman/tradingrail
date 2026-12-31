@@ -18,6 +18,9 @@ From an agent pickup test on a TradingView list of trades:
 - A Claude Code plugin, TradingRail Backtest Check, in `plugins/tradingrail/` with the `check-backtest` skill and 12 pickup prompts. Install with `/plugin marketplace add naimkatiman/tradingrail` and `/plugin install tradingrail@tradingrail`. `scripts/build-plugin.js` copies the engine in from the source, and a test fails when the copy is out of date.
 - With prices and sizes in a trade list, the report gives the return on the average position beside the market's move. With the clock check off, random trades say they were not judged.
 - A signals report says `PASS` only when every check that ran passed (luck test, random entries, Sharpe gate), as a trade list already did. The demo is now `UNPROVEN`. The Markdown heading reads "TradingRail check".
+- On Node older than 22.13 the command line and MCP server stop with a sentence naming the version needed, instead of a crypto error.
+- A manual workflow publishes server.json to the MCP registry once 1.5.0 is on npm. It pins the registry's publisher to one release and checks its checksum.
+- The marketplace entry and the Codex manifest carry the approved listing text and the privacy page.
 - The website's llms.txt lists the GitHub install commands, the new tool names and the plugin.
 - A golden test writes the same twelve trades in every backtester format and checks they give the same net and the same costs.
 - A weekly workflow runs every published command from an empty folder on Node 22 and 24.
