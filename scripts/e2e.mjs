@@ -209,6 +209,15 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     })()`)
     writeFileSync(`${out}/e2e-${tag}-fx-full.png`, await b.shot())
     const closed = await b.evaluate(`(() => { document.querySelector('.fx-expand')?.click(); return document.querySelector('.fx-main')?.classList.contains('fx-full') ? 'still open' : 'closed' })()`)
+    const fxCompared = await b.evaluate(`(async () => {
+      const cells = [...document.querySelectorAll('.fx-compare button')]
+      const before = cells.map(c => c.innerText.replace(/\\s+/g, ' ')).join(' | ')
+      cells[1]?.click()
+      await new Promise(r => setTimeout(r, 300))
+      return before + ' → ' + (document.getElementById('fx-pair')?.value ?? '')
+    })()`)
+    check(`${tag}: five pairs compare and switch`, /USD\/MYR$/.test(fxCompared) && (fxCompared.match(/%/g) ?? []).length >= 5, fxCompared)
+    await b.evaluate(`document.querySelector('.fx-compare button')?.click()`)
     check(`${tag}: FX chart opens full screen and closes`, /^open /.test(fullChart) && closed === 'closed', fullChart + ' · ' + closed)
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
   } catch (err) {
