@@ -49,7 +49,8 @@ Each check has its own section below. The question most people bring is a backte
   Verdict                  FAIL
   Trades                   145 from 2026-02-03 to 2026-10-29 (win rate 47.6%)
   Net result               +1464.31
-  Costs in the export      The prices and sizes in the export say about 1450.06 went to costs over 145 trades (10.00 a trade). At double that cost the net would be +14.25.
+  Return                   +14.6% of the average position of 10000.00, one position at a time
+  Costs in the export      The prices and sizes in the export say about 1450.06 went to the commission, spread and slippage the backtest charged, over 145 trades (10.00 a trade). At double that cost the net would be +14.25.
   Market, buy and hold     +76.9% from 2026-02-03 to 2026-10-29
   Random trades            ... 37% of 1,000 random sets did as well, so the timing adds nothing clear.
   Sharpe, last 30%         ... 1.26 a year over 44 trades and 85 days. With 30 versions tried, luck alone would show about 4.32, and the chance it is truly above that is 7%. It is also below the bar of 1.50.
@@ -58,7 +59,7 @@ Each check has its own section below. The question most people bring is a backte
   ✗ Random trades: failed (see above)
 ```
 
-A strategy that made money in a market that rose 77%, did no better than random trades, and would barely break even at double the costs. The files are synthetic, from the agent pickup test. Signals work the same way, with `--signals` in place of `--trades`:
+A strategy that made 14.6% in a market that rose 77%, did no better than random trades, and would barely break even at double the costs. The files are synthetic, from the agent pickup test. Signals work the same way, with `--signals` in place of `--trades`:
 
     npx -y github:naimkatiman/tradingrail audit --demo XAUUSD --format text
 

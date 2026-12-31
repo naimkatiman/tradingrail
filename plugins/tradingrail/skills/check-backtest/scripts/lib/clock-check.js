@@ -129,7 +129,20 @@ export function costInExport(trades, fills) {
   const net = plausible.reduce((s, r) => s + r.net, 0)
   const notional = plausible.reduce((s, r) => s + r.notional, 0)
   // Under half a basis point of the traded amount is a backtest that charged almost nothing.
-  return { trades: plausible.length, cost, perTrade: cost / plausible.length, netAtDouble: net - cost, tiny: cost < notional * 5e-5 }
+  const position = notional / plausible.length
+  const tiny = cost < notional * 5e-5
+  // A return on the average position means something only for one position at a time, measured on
+  // nearly every trade in the list. Otherwise it is left out.
+  const single = mostOpenAtOnce(trades) <= 1
+  const returnOnPosition = !tiny && single && plausible.length >= trades.length * 0.9 ? net / position : null
+  return { trades: plausible.length, cost, perTrade: cost / plausible.length, netAtDouble: net - cost, tiny, position, returnOnPosition }
+}
+
+function mostOpenAtOnce(trades) {
+  const edges = trades.flatMap(t => [[t.open, 1], [t.t, -1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  let open = 0, most = 0
+  for (const [, d] of edges) { open += d; most = Math.max(most, open) }
+  return most
 }
 
 const money = x => (x >= 0 ? '' : '-') + Math.abs(x).toFixed(2)
@@ -137,5 +150,11 @@ const money = x => (x >= 0 ? '' : '-') + Math.abs(x).toFixed(2)
 export function costSentence(c) {
   if (!c) return ''
   if (c.tiny) return `The export charged almost no costs (${money(c.cost)} over ${c.trades} trades), so the result assumes trading is close to free. Set your broker's commission and slippage in the backtest and export again.`
-  return `The prices and sizes in the export say about ${money(c.cost)} went to costs over ${c.trades} trades (${money(c.perTrade)} a trade). At double that cost the net would be ${c.netAtDouble >= 0 ? '+' : ''}${money(c.netAtDouble)}.`
+  return `The prices and sizes in the export say about ${money(c.cost)} went to the commission, spread and slippage the backtest charged, over ${c.trades} trades (${money(c.perTrade)} a trade). At double that cost the net would be ${c.netAtDouble >= 0 ? '+' : ''}${money(c.netAtDouble)}.`
+}
+
+/** The net as a percentage of the average amount traded, to set beside the market's own move. */
+export function returnSentence(c) {
+  if (!c || !Number.isFinite(c.returnOnPosition)) return ''
+  return `${c.returnOnPosition >= 0 ? '+' : ''}${(c.returnOnPosition * 100).toFixed(1)}% of the average position of ${money(c.position)}, one position at a time`
 }

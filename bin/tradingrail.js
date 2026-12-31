@@ -264,7 +264,7 @@ async function runAudit(args) {
   if (failures.length) {
     // The text and Markdown reports already list each failure; JSON readers get them here.
     const shown = !v.quiet && format !== 'json'
-    console.error(shown ? `TradingRail check failed (${failures.length} of the gates you set).` : 'TradingRail check failed: ' + failures.join('; '))
+    console.error(shown ? `TradingRail check failed: ${failures.length === 1 ? 'one check' : failures.length + ' checks'} did not pass, listed above.` : 'TradingRail check failed: ' + failures.join('; '))
     process.exitCode = 3
   }
 }
