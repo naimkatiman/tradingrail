@@ -21,7 +21,7 @@ import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
 import { decode, FILE_LIMIT } from '../lib/files.js'
 import { TRADE_LIST_LABELS } from '../lib/trade-lists.js'
-import { tradeList, chartSymbol } from './trade-import.js'
+import { tradeList, chartSymbol, convertedRow } from './trade-import.js'
 import { exampleWithCharges as example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
@@ -430,6 +430,7 @@ async function load(event) {
     let next
     try{next=loadFiles(files,options)}
     catch(err){
+      if(listNote&&/^trades · /.test(err.message))throw Error(convertedRow(err.message,files.trades))
       // On Review trades the candles are optional: a candle file that cannot be read must not
       // stop the trades. Load them alone and say why the candles were left out.
       if(route!=='journal'||!files.prices||!/^prices · /.test(err.message))throw err

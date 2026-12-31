@@ -12,6 +12,14 @@ export function chartSymbol(name) {
   return /^(?:[A-Z0-9]+_)*([A-Z0-9.!]{2,24}), ?\w+(?:[ _(][^,]*)?\.(?:csv|txt)$/i.exec(base)?.[1].toUpperCase().replace(/!.*$/, '') ?? null
 }
 
+/** A row error in a converted list names the backtester's own trade, not the converted CSV's row. */
+export function convertedRow(message, csv) {
+  return message.replace(/\bRecord (\d+) · /, (all, n) => {
+    const id = String(csv).split(/\r?\n/)[+n]?.split(',')[0]
+    return id ? `Trade ${id} · ` : all
+  })
+}
+
 export function tradeList(text,symbol,filename){
   try {return convertTradeList(text,{symbol:symbolFromFilename(filename)||symbol,filename},table)}
   catch(err){
