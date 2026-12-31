@@ -152,6 +152,10 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     // A TradingView List of trades opens the Checkup; the market comes from TradingView's file name.
     const tvToast = await b.evaluate(importTrades(false, tv, tvName))
     const tvCount = await b.evaluate(`document.querySelector('.metrics')?.innerText ?? ''`)
+    const tvChecks = await b.evaluate(`[...document.querySelectorAll('[data-trade-checks] .ev-chip')].map(x => x.dataset.ev + ':' + x.querySelector('b').textContent).join(' · ')`)
+    check(`${tag}: Checkup shows three checks`, tvChecks.split(' · ').length === 3, tvChecks)
+    await b.evaluate(`document.querySelector('[data-trade-checks]')?.scrollIntoView({block:'center'})`)
+    writeFileSync(`${out}/e2e-${tag}-trade-checks.png`, await b.shot())
     check(`${tag}: TradingView list of trades imports`, /TradingView/.test(tvToast) && /positions/.test(tvCount), tvToast + ' · ' + tvCount.replace(/\s+/g,' ').slice(0,100))
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
   } catch (err) {

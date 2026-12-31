@@ -13,7 +13,7 @@ export const fields = {
   trades:['Closed positions','Single-currency CSV, an English MT5 Positions report, an MT4 Detailed Statement, or a TradingView, freqtrade, backtesting.py or vectorbt trade list.','.csv,.txt,.tsv,.html,.htm,.json'],
   equity:['Equity history','Balance, equity and any external cash flows. CSV or TSV.','.csv,.tsv,.txt']
 }
-export const requirements = {market:'Dated ECB rates are included. No file is needed.',signals:'Add price history and signals for the same market.',lab:'Add candle history to test rules, or ticks and their signals.',journal:'Add an MT4 Detailed Statement, an MT5 positions report or a trades CSV.',risk:'Add balance and equity observations with cash flows.',replay:'Add a price history file with at least two observations.'}
+export const requirements = {market:'Dated ECB rates are included. No file is needed.',signals:'Add price history and signals for the same market.',lab:'Add candle history to test rules, or ticks and their signals.',journal:'Add an MT4 Detailed Statement, an MT5 positions report, a TradingView or freqtrade trade list, or a trades CSV.',risk:'Add balance and equity observations with cash flows.',replay:'Add a price history file with at least two observations.'}
 
 const routes = {
   signals:['Test my signals',['prices','signals']],
