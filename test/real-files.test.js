@@ -25,3 +25,19 @@ test('a decimal comma and a slash date say what changed the file', () => {
   assert.throws(() => timestamp('yesterday'), /Use YYYY-MM-DD/)
   assert.equal(timestamp('2025-11-03 09:00', 480), Date.UTC(2025, 10, 3, 1, 0))
 })
+
+test('the usual wrong exports are named, with what to save instead', async () => {
+  const { readTrades } = await import('../lib/inputs.js')
+  const row = cells => '<tr>' + cells.map(c => '<td>' + c + '</td>').join('') + '</tr>'
+  const deals = '<html><table>' + row(['Deals']) + row(['Time', 'Deal', 'Symbol', 'Type', 'Direction', 'Volume', 'Price', 'Order', 'Commission', 'Fee', 'Swap', 'Profit', 'Balance', 'Comment']) +
+    row(['2026.01.05 09:00:00', '1001', 'XAUUSD', 'buy', 'in', '0.10', '2650.10', '2001', '-0.70', '0.00', '0.00', '0.00', '1000.00', '']) + '</table></html>'
+  assert.throws(() => readTrades(deals), /lists deals, not positions.*choose Positions/)
+  const foreign = '<html><table>' + row(['Время', 'Позиция', 'Символ', 'Тип', 'Объем', 'Прибыль']) + row(['2026.01.05 09:00', '1', 'XAUUSD', 'buy', '0.1', '5']) + '</table></html>'
+  assert.throws(() => readTrades(foreign), /View, Languages, English/)
+  const page = '<html><table>' + row(['Symbol', 'Last time']) + row(['XAUUSD', '09:00']) + '</table></html>'
+  assert.throws(() => readTrades(page), /No MT5 Positions table or MT4 Detailed Statement found/)
+  const zip = Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4]).buffer
+  assert.throws(() => decode(zip), /ZIP file, such as an Excel workbook/)
+  assert.throws(() => decode(new TextEncoder().encode('%PDF-1.7\n').buffer), /This is a PDF/)
+  assert.throws(() => decode(Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1]).buffer), /old Excel workbook/)
+})
