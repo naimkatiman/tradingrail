@@ -411,10 +411,10 @@ async function load(event) {
     }
     // A backtester's trade list (TradingView, freqtrade) becomes the closed-positions CSV first,
     // so the remembered copy reopens without converting again.
-    let listNote=''
+    let listNote='',fills=null
     if(files.trades){
       const list=tradeList(files.trades,options.symbol,names.trades)
-      if(list){files.trades=list.csv;listNote=' Read as a '+TRADE_LIST_LABELS[list.kind]+'.'+(list.note?' '+list.note:'')}
+      if(list){files.trades=list.csv;fills=list.fills??null;listNote=' Read as a '+TRADE_LIST_LABELS[list.kind]+'.'+(list.note?' '+list.note:'')}
     }
     if(route==='signals' && !files.signals) throw Error('Add signals and matching prices, or select Test a strategy to use prices alone.')
     if(route==='journal' && !files.trades) throw Error('Add your closed positions. Candles beside them are optional.')
@@ -443,6 +443,9 @@ async function load(event) {
       priceNote=' Candles not used: '+err.message.replace(/^prices · /,'')
     }
     if(route==='lab' && !next.market?.step) throw Error('Choose candles to test a strategy. Use Practice for ticks.')
+    // Entry and exit prices from a backtester's list, for the clock check and the cost inside it.
+    // Not remembered: a reopened list shows the other checks without these two.
+    if(fills)next.fills=fills
     ctx.view=viewFor(route,next)
     history.replaceState(null,'','#'+ctx.view)
     const keepIt=form.elements.remember?.checked

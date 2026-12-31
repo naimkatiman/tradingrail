@@ -4,7 +4,8 @@
 // account's own currency. The random comparison needs candles for the traded market, so without
 // them the chip says what to add.
 import { tradeSummary, tradeSharpeSentence } from '../lib/trade-summary.js'
-import { randomHolds, holdsSentence } from '../lib/random-holds.js'
+import { randomHolds, holdsSentence, marketMove } from '../lib/random-holds.js'
+import { clockCheck, clockSentence, costInExport, costSentence } from '../lib/clock-check.js'
 import { escape, icon } from './ui.js'
 import { money } from './trade-review.js'
 
@@ -13,16 +14,21 @@ const pct=x=>(x*100).toFixed(1)+'%'
 const cache=new WeakMap()
 
 // One answer per imported trade list and price file, so paging and lens changes cost nothing.
-function checks(trades,market){
+function checks(trades,market,fills){
   let held=cache.get(trades)
-  if(held&&held.market===market)return held.out
+  if(held&&held.market===market&&held.fills===fills)return held.out
   const summary=tradeSummary(trades)
   const symbols=new Set(trades.map(t=>t.symbol))
   const priced=market?.bars?.length&&symbols.has(market.symbol)
   let random=null,failed=''
-  if(priced){try{random=randomHolds(trades,market)}catch(err){failed=err.message}}
-  const out={summary,random,failed,symbols:[...symbols],other:market?.bars?.length&&!priced?market.symbol:''}
-  cache.set(trades,{market,out})
+  let clock=null,move=null
+  if(priced){
+    try{random=randomHolds(trades,market);move=marketMove(trades,market);clock=clockCheck(trades,fills,market)}
+    catch(err){failed=err.message}
+  }
+  const cost=fills?costInExport(trades,fills):null
+  const out={summary,random,failed,symbols:[...symbols],other:market?.bars?.length&&!priced?market.symbol:'',clock,move,cost}
+  cache.set(trades,{market,fills,out})
   return out
 }
 
@@ -61,12 +67,18 @@ export function tradeChecks(ctx){
   if(!trades?.length||ctx.data.broker)return ''
   // A check that cannot run must never take the rest of the Checkup down with it.
   let found
-  try{found=checks(trades,ctx.data.market)}catch{return ''}
-  const {summary,random,failed,symbols,other}=found
+  try{found=checks(trades,ctx.data.market,ctx.data.fills??null)}catch{return ''}
+  const {summary,random,failed,symbols,other,clock,move,cost}=found
   const gate=summary.sharpeGate
   const gateSaid=gate?tradeSharpeSentence(gate,{verdict:false}):'No closed trades to judge.'
-  const stressSaid=stressSentence(summary.stress),randomSaid=randomText(random,failed,symbols,other)
+  const stressSaid=stressSentence(summary.stress)
+  const moved=move?` Over the same stretch the market itself moved ${(move.move>=0?'+':'')+(move.move*100).toFixed(1)}%.`:''
+  const randomSaid=randomText(random,failed,symbols,other)+(random?moved:'')
+  // A clock that does not match makes the random-trade and entry-hour results wrong, so it comes
+  // first and in full. A list that charged almost nothing is the other result that misleads.
+  const warn=clock&&clock.status!=='match'?clockSentence(clock):cost?.tiny?costSentence(cost):''
   return `<div class="evidence trade-checks" data-trade-checks>
+    ${warn?`<p class="ev-warn" role="note">${icon('info',16)} ${escape(warn)}</p>`:''}
     <ul class="ev-chips" aria-label="Three checks on these trades">
       ${chip('sharpe','Unseen Sharpe',sharpeChip(gate),gateSaid)}
       ${chip('stress','If trades repeat',stressChip(summary.stress),stressSaid)}
@@ -76,6 +88,8 @@ export function tradeChecks(ctx){
       <p><b>Unseen Sharpe.</b> ${escape(gateSaid)} Each trade's net is booked on the UTC day it closed, and only the later 30% of trades count.</p>
       <p><b>If trades repeat.</b> ${escape(stressSaid)}</p>
       <p><b>Random trades.</b> ${escape(randomSaid)}</p>
+      ${clock?.status==='match'?`<p><b>Clock.</b> ${escape(clockSentence(clock))}</p>`:''}
+      ${cost&&!cost.tiny?`<p><b>Costs in the export.</b> ${escape(costSentence(cost))}</p>`:''}
     </details>
   </div>`
 }
