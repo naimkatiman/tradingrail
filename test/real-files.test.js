@@ -59,3 +59,19 @@ test('a trade CSV with missing columns names them and lists what it has', async 
   assert.equal(convertedRow('trades · Record 2 · Invalid lots.', csv), 'trades · Trade TV-7 · Invalid lots.')
   assert.equal(convertedRow('trades · Record 9 · Invalid lots.', csv), 'trades · Record 9 · Invalid lots.')
 })
+
+test('dates a spreadsheet rewrote are read when the file shows their order', async () => {
+  const { readTrades } = await import('../lib/inputs.js')
+  const head = 'id,open_time,close_time,symbol,side,lots,net\n'
+  const dayFirst = readTrades(head + 'A,3/11/2025 9:00,3/11/2025 10:30,XAUUSD,BUY,1,2\nB,25/11/2025 14:00,25/11/2025 15:00,XAUUSD,SELL,1,-1\n')
+  assert.equal(dayFirst[0].open, Date.UTC(2025, 10, 3, 9, 0))
+  const monthFirst = readTrades(head + 'A,3/11/2025 9:00 AM,3/11/2025 1:30 PM,XAUUSD,BUY,1,2\nB,11/25/2025 2:00 PM,11/25/2025 3:00 PM,XAUUSD,SELL,1,-1\n', 480)
+  assert.equal(monthFirst[0].open, Date.UTC(2025, 2, 11, 1, 0))
+  assert.equal(monthFirst[0].t, Date.UTC(2025, 2, 11, 5, 30))
+  assert.throws(() => readTrades(head + 'A,3/11/2025 9:00,4/11/2025 9:00,XAUUSD,BUY,1,2\n'), /could be day first or month first/)
+  assert.throws(() => readTrades(head + 'A,25/11/2025 9:00,11/25/2025 9:00,XAUUSD,BUY,1,2\n'), /mix day-first and month-first/)
+  assert.throws(() => readTrades(head + 'A,25/11/2025 9:00,25/11/2025 0:30 PM,XAUUSD,BUY,1,2\n'), /Record 1 · Invalid 12-hour time/)
+  assert.equal(readTrades(head + 'A,25/11/2025 9:00:15.250,25/11/2025 10:00,XAUUSD,BUY,1,2\n')[0].open, Date.UTC(2025, 10, 25, 9, 0, 15, 250))
+  // ISO dates are untouched.
+  assert.equal(readTrades(head + 'A,2025-11-03 09:00,2025-11-03 10:00,XAUUSD,BUY,1,2\n')[0].open, Date.UTC(2025, 10, 3, 9, 0))
+})
