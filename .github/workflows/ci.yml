@@ -16,6 +16,12 @@ jobs:
         run: npm test
       - name: Build offline and hosted artifacts
         run: npm run build:hosted
+      - name: MCP contract from a packed install
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
+          npm install --no-save "$RUNNER_TEMP"/tradingrail-*.tgz
+          node "$GITHUB_WORKSPACE/scripts/mcp-contract.js" npx --no-install tradingrail mcp
       - name: CLI execution-cost gate smoke check
         run: node bin/tradingrail.js audit --demo XAUUSD --fail-if-net-lte 40 --quiet
       - name: Verify community Open Spread Index receipts

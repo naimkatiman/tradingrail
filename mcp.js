@@ -19,6 +19,7 @@ import { beatRandom, unseenSharpe } from './lib/beat-random.js'
 import { sharpeSentence } from './lib/sharpe-gate.js'
 import { randomSentence } from './lib/random-entries.js'
 import { peekCheck } from './lib/peek.js'
+import { argumentProblems, explainError } from './lib/mcp-args.js'
 import { extractTelegram, extractedCsv, SKIP_REASONS } from './lib/telegram-extract.js'
 
 const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
@@ -359,7 +360,10 @@ export async function callMcpTool(name, args = {}) {
       const view = args.view || payload?.view || 'signals'
       const data = example(args.demo || 'XAUUSD')
       const current = await report(view, data, payload?.config || {})
-      return checkReport(JSON.stringify(payload), current)
+      // The audit tools add plain-language and gate fields beside the report. They are not part of
+      // the digest, so a report an agent got from this server verifies as it came.
+      const { costSharePct, gatePassed, gateReasons, randomSentence, sharpeSentence, timingSummary, costsSummary, ...saved } = payload ?? {}
+      return checkReport(JSON.stringify(saved), current)
     }
     throw Error(`Unsupported verification kind: ${kind}`)
   }
@@ -404,7 +408,18 @@ export async function handleMcpMessage(msg) {
         protocolVersion,
         capabilities: { tools: {} },
         serverInfo: { name: 'tradingrail', version: pkg.version },
-        instructions: `TradingRail local execution-cost verification & Open Broker Spread Index (${SPREAD_SCHEMA}). All tools run strictly on local data with zero network calls.`
+        instructions: [
+          'TradingRail checks whether a trading strategy or signal feed really works. Every tool reads local files or inline text, makes no network calls, places no orders and changes nothing.',
+          'Pick the tool by what the user has:',
+          '- A backtest\'s trade list (TradingView "List of trades" CSV, freqtrade result, backtesting.py or vectorbt trades, MT5/MT4 report): audit_trade_journal. Add pricesText or pricesPath to compare with random trades.',
+          '- Signals (entry, stop, target) and candles: audit_signals for the result after spread, slippage and fees, a luck test, random entries and an unseen-data Sharpe gate.',
+          '- A strategy rule or signals to stress: stress_test_strategy.',
+          '- Two signal files from full and shortened prices: check_lookahead.',
+          '- A Telegram channel export: extract_telegram_signals, show the rows, then audit_signals.',
+          '- Bid/ask ticks: measure_broker_spreads. A saved report or receipt: verify_public_record.',
+          'Pass file paths only when this server runs on the same computer as the files; otherwise pass the contents as the *Text argument. Call with demo: "XAUUSD" to see a working example first.',
+          `Report a positive result as passing a check, not as proof of future profit. Spread receipts use ${SPREAD_SCHEMA}.`
+        ].join('\n')
       })
     }
     if (msg.method === 'notifications/initialized' || msg.method.startsWith('notifications/')) {
@@ -414,11 +429,17 @@ export async function handleMcpMessage(msg) {
     if (msg.method === 'tools/list') return reply({ tools: TOOLS })
     if (msg.method === 'tools/call') {
       const name = msg.params?.name
-      if (typeof name !== 'string' || !TOOLS.some(t => t.name === name)) {
-        return fail(-32602, `Unknown tool: ${name}`)
+      const tool = TOOLS.find(t => t.name === name)
+      if (typeof name !== 'string' || !tool) {
+        return fail(-32602, `Unknown tool: ${name}. Tools: ${TOOLS.map(t => t.name).join(', ')}.`)
+      }
+      const args = msg.params?.arguments ?? {}
+      const problems = argumentProblems(tool.inputSchema, args)
+      if (problems.length) {
+        return reply({ content: [{ type: 'text', text: `${name}: ${problems.join(' ')} ${tool.inputSchema.properties.demo ? ' Try demo: "XAUUSD" first to see a working call.' : ''}` }], isError: true })
       }
       try {
-        const output = await callMcpTool(name, msg.params?.arguments || {})
+        const output = await callMcpTool(name, args)
         return reply({
           content: [{ type: 'text', text: JSON.stringify(output, null, 2) }],
           structuredContent: output,
@@ -426,7 +447,7 @@ export async function handleMcpMessage(msg) {
         })
       } catch (err) {
         return reply({
-          content: [{ type: 'text', text: err.message || String(err) }],
+          content: [{ type: 'text', text: `${name}: ${explainError(err, args)}` }],
           isError: true
         })
       }
