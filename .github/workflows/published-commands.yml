@@ -1,6 +1,6 @@
 name: published commands
 
-# Runs every command the README, llms.txt and the plugin tell people to run, from an empty folder,
+# Runs the main commands the README, llms.txt and the plugin tell people to run, from an empty folder,
 # exactly as a stranger or an AI agent would. Weekly, and on demand.
 on:
   schedule:

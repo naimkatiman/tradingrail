@@ -29,12 +29,12 @@ Exit 0 means every check you asked for passed, 3 means a check failed (an answer
 
 ## 2. Read the result
 
-- **Verdict:** PASS, UNPROVEN, FAIL or LOSES. "UNPROVEN" means not enough evidence yet, and it is common.
+- **Verdict:** PASS, UNPROVEN, FAIL, LOSES (trade lists) or LOSES AFTER COSTS (signals). "UNPROVEN" means not enough evidence yet, and it is common.
 - **Market, buy and hold:** the market's own move over the same dates. Compare the strategy with it; it is often the clearest number.
 - **Random trades:** the same trades slid to random moments in the same market. If random sets often did as well, the timing adds nothing, even when the net is positive.
 - **Sharpe, last 30%:** the later part of the same export. With `--trials` above 1 it says what luck alone would show. It is only out of sample if the user didn't tune on it, and the report says so.
 - **Costs in the export:** what the prices and sizes say went to costs, and the net at double that. If doubling wipes out the profit, the result depends on cheap execution. "Charged almost no costs" means the backtest assumed free trading.
-- **Clock check:** shown only when trade prices don't fit the candles. It names how many hours off the trade list is. Ask the user to export both files in UTC and run again; until then don't trust the random-trade result.
+- **Clock check:** shown only when trade prices don't fit the candles. When the times look shifted, it names how many hours; otherwise it says the candles may be for another market or price feed. Ask the user to export both files in UTC and run again; until then don't trust the random-trade result.
 - **Resampled:** how deep the drawdown gets if the same trades come in another order.
 
 ## 3. Tell the user

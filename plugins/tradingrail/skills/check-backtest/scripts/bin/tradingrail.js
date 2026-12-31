@@ -608,7 +608,7 @@ async function main() {
 
 main().catch(err => {
   // A system error says what was wrong in words a person or an agent can act on.
-  if (err?.code === 'ENOENT') console.error(`No file at ${JSON.stringify(err.path)}. Check the path, relative to ${JSON.stringify(process.cwd())}.`)
+  if (err?.code === 'ENOENT') console.error(`No file or folder at ${JSON.stringify(err.path)}. Check the path, and that its folder exists, relative to ${JSON.stringify(process.cwd())}.`)
   else if (err?.code === 'EISDIR') console.error(`${JSON.stringify(err.path)} is a folder. Give the path of a file inside it.`)
   else if (err?.code === 'EACCES' || err?.code === 'EPERM') console.error(`No permission to read ${JSON.stringify(err.path)}.`)
   else console.error(err.message)

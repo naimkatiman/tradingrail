@@ -23,7 +23,10 @@ function closure() {
     seen.add(rel)
     if (!/\.(m?js)$/.test(rel)) continue
     const text = readFileSync(join(root, rel), 'utf8')
-    const refs = [...text.matchAll(/(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]|new URL\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*,\s*import\.meta\.url/g)]
+    const refs = [...text.matchAll(/(?:from|import)\s*\(?\s*['"`](\.{1,2}\/[^'"`$]+)['"`]|new URL\(\s*['"`](\.{1,2}\/[^'"`$]+)['"`]\s*,\s*import\.meta\.url/g)]
+    // An import whose path is built at run time can't be followed, so it fails the build.
+    const opaque = text.match(/\bimport\(\s*(?!['"`]\.{1,2}\/[^'"`$]+['"`]\s*\))(?!['"`]node:)[^)]*\)/)
+    if (opaque) throw Error(`${rel} has an import the build can't follow: ${opaque[0]}. Use a fixed relative path.`)
     for (const m of refs) {
       const dep = relative(root, resolve(dirname(join(root, rel)), m[1] ?? m[2]))
       if (dep !== 'package.json' && existsSync(join(root, dep))) queue.push(dep)
