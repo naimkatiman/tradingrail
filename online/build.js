@@ -43,10 +43,13 @@ const llms = `# TradingRail
 - Opt-in indicative quotes: https://tradingrail.com/quotes/ (XAU/USD, EUR/USD, BTC/USD via BiQuote, no account required)
 
 ## Developer & AI agent primitives (MIT, zero dependencies, Node >=22.13)
-- CLI & CI backtest gate: \`npx tradingrail audit --prices bars.csv --signals ideas.csv --fail-if-net-lte 0\` (exits 3 when execution costs erase edge)
-- Broker spread measurement & anonymized receipt export: \`npx tradingrail spreads --ticks mt5-ticks.csv --broker "Broker" --account raw --symbol XAUUSD --offset 120 --receipt\`
-- Open Broker Spread Index verification & aggregation: \`npx tradingrail index merge data/spread-index/*.json\`
-- Zero-dependency stdio MCP server: \`npx tradingrail mcp\` (tools: \`audit_signals\`, \`stress_test_strategy\`, \`measure_broker_spreads\`, \`audit_trade_journal\`, \`verify_public_record\`)
+- Check a backtest export (TradingView List of trades, MT5 or MT4 report, freqtrade, backtesting.py, vectorbt): \`npx -y github:naimkatiman/tradingrail audit --trades <export> --prices <candles> --trials <versions tried> --beat-random --format text\` (exit 0 passed, 3 checked and failed, 1 bad input)
+- CI gate on signals after costs: \`npx -y github:naimkatiman/tradingrail audit --prices bars.csv --signals ideas.csv --fail-if-net-lte 0\`
+- Look-ahead check on your own strategy command: \`npx -y github:naimkatiman/tradingrail peek --run "python strategy.py" --prices bars.csv\`
+- Broker spread measurement & anonymized receipt export: \`npx -y github:naimkatiman/tradingrail spreads --ticks mt5-ticks.csv --broker "Broker" --account raw --symbol XAUUSD --offset 120 --receipt\`
+- MCP server: \`claude mcp add tradingrail -- npx -y github:naimkatiman/tradingrail mcp\` (tools: \`check_backtest\`, \`check_signals\`, \`check_sharpe\`, \`check_lookahead\`, \`measure_broker_spreads\`; \`mcp --all\` adds \`stress_test_strategy\`, \`verify_public_record\`, \`extract_telegram_signals\`)
+- Claude Code plugin: \`/plugin marketplace add naimkatiman/tradingrail\`, then \`/plugin install tradingrail@tradingrail\`
+- Full agent guide: https://github.com/naimkatiman/tradingrail/blob/main/llms.txt
 
 ## Guides
 ${guides.map(g => `- ${g.title}: https://tradingrail.com/guides/${g.slug}/`).join('\n')}
