@@ -19,8 +19,9 @@ import { chartMode } from './signals-view.js'
 import { defaults, verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
-import { decode, FILE_LIMIT, table } from '../lib/files.js'
-import { convertTradeList, symbolFromFilename, TRADE_LIST_LABELS } from '../lib/trade-lists.js'
+import { decode, FILE_LIMIT } from '../lib/files.js'
+import { TRADE_LIST_LABELS } from '../lib/trade-lists.js'
+import { tradeList } from './trade-import.js'
 import { exampleWithCharges as example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
@@ -320,16 +321,6 @@ function menu(show) {
   // From 960px the menu button is gone and the drawer is the rail again: focus its current view instead.
   else settle([document.querySelector('.menu-button'),el('rail').querySelector('nav a[aria-current]')],describe(document.activeElement))
 }
-// The trade-list reader is shared with the command line, so its two command-line hints are
-// reworded for the import form.
-function tradeList(text,symbol,filename){
-  try {return convertTradeList(text,{symbol,filename},table)}
-  catch(err){
-    if(/does not name the market/.test(err.message))throw Error('This TradingView list does not name the market, and its file name does not either. Enter it under Clock and price settings, Symbol if missing.')
-    if(/--strategy/.test(err.message))throw Error(err.message.replace(/ Choose one with --strategy\.$/,' Run the backtest for one strategy and import that result.'))
-    throw err
-  }
-}
 async function textFile(file) {
   if (file.size>FILE_LIMIT) throw Error('Limit each file to 24 MiB.')
   return decode(await file.arrayBuffer())
@@ -418,11 +409,10 @@ async function load(event) {
       if(readInput(input)!==original)throw Error('Selection changed during import. Review the files and submit again.')
     }
     // A backtester's trade list (TradingView, freqtrade) becomes the closed-positions CSV first,
-    // so the remembered copy reopens without converting again. The form's Symbol field is
-    // "if missing", so TradingView's own file name names the market first.
+    // so the remembered copy reopens without converting again.
     let listNote=''
     if(files.trades){
-      const list=tradeList(files.trades,symbolFromFilename(names.trades)||options.symbol,names.trades)
+      const list=tradeList(files.trades,options.symbol,names.trades)
       if(list){files.trades=list.csv;listNote=' Read as a '+TRADE_LIST_LABELS[list.kind]+'.'+(list.note?' '+list.note:'')}
     }
     if(route==='signals' && !files.signals) throw Error('Add signals and matching prices, or select Test a strategy to use prices alone.')
