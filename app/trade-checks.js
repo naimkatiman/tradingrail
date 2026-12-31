@@ -42,6 +42,7 @@ function sharpeChip(g){
 }
 function stressChip(s){
   if(!s)return ['Needs 30 trades','flat']
+  if(!(s.drawdown95>0))return ['No drawdown in 95% of runs','gain']
   return [s.losing>=0.25?'Ends at or below zero in '+pct(s.losing):'Drawdown past '+money(-s.drawdown95)+' in 5%',s.losing>=0.25?'loss':'warn']
 }
 function stressSentence(s){
