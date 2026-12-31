@@ -25,7 +25,7 @@ test('CLI audit supports CI execution-cost gates returning exit code 3 on failur
 
   const failNet = runCli('audit', '--demo', 'XAUUSD', '--fail-if-net-lte', '50')
   assert.equal(failNet.status, 3)
-  assert.match(failNet.stderr, /CI cost gate failed/)
+  assert.match(failNet.stderr, /TradingRail check failed: Net result/)
 
   const failShare = runCli('audit', '--demo', 'XAUUSD', '--fail-if-cost-share-gte', '20', '--quiet')
   assert.equal(failShare.status, 3)

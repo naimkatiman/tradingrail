@@ -8,7 +8,8 @@ import { isZip, freqtradeFromZip } from '../lib/zip.js'
 import { decode, FILE_LIMIT, number, readMarket, table } from '../lib/files.js'
 import { ZIP_MESSAGE, convertTradeList, TRADE_LIST_LABELS } from '../lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from '../lib/trade-summary.js'
-import { randomHolds, holdsSentence } from '../lib/random-holds.js'
+import { randomHolds, holdsSentence, marketMove } from '../lib/random-holds.js'
+import { clockCheck, clockSentence } from '../lib/clock-check.js'
 import { example, template, templates } from '../lib/examples.js'
 import { loadFiles, available } from '../lib/workspace.js'
 import { report, checkReport } from '../lib/reports.js'
@@ -118,42 +119,50 @@ async function readLocalJson(path) {
   return JSON.parse((await readLocalText(path)).replace(/^\uFEFF/, ''))
 }
 
+// A gate that cannot apply to this input is a usage error (exit 1), not a failed strategy (exit 3).
+class UsageError extends Error {}
+
 function evaluateGates(doc, gates) {
   const failures = []
   const net = doc.view === 'journal' ? doc.results.net : doc.results.summary?.net
   const expectancy = doc.results.summary?.expectancy ?? doc.results.summary?.avg ?? doc.tradeSummary?.perTrade
   const gross = doc.results.summary?.gross
   const cost = doc.results.summary?.cost
+  const traded = doc.view === 'journal'
   if (gates.netLte !== undefined) {
-    if (!Number.isFinite(net)) failures.push('Gate --fail-if-net-lte requires a view with a numeric net result.')
-    else if (net <= gates.netLte) failures.push(`Net result ${net.toFixed(4)} <= threshold ${gates.netLte}`)
+    if (!Number.isFinite(net)) throw new UsageError('--fail-if-net-lte needs a view with a net result.')
+    if (net <= gates.netLte) failures.push(`Net result ${net.toFixed(4)} <= threshold ${gates.netLte}`)
   }
   if (gates.expectancyLte !== undefined) {
-    if (!Number.isFinite(expectancy)) failures.push('Gate --fail-if-expectancy-lte requires signals, lab or journal view.')
-    else if (expectancy <= gates.expectancyLte) failures.push(`Expectancy ${expectancy.toFixed(4)} <= threshold ${gates.expectancyLte}`)
+    if (!Number.isFinite(expectancy)) throw new UsageError('--fail-if-expectancy-lte needs signals, lab or closed trades.')
+    if (expectancy <= gates.expectancyLte) failures.push(`Expectancy ${expectancy.toFixed(4)} <= threshold ${gates.expectancyLte}`)
   }
   if (gates.costShareGte !== undefined) {
-    if (!Number.isFinite(gross) || !Number.isFinite(cost)) failures.push('Gate --fail-if-cost-share-gte requires signals or lab view.')
-    else if (gross > 0) {
+    if (!Number.isFinite(gross) || !Number.isFinite(cost)) throw new UsageError('--fail-if-cost-share-gte needs signals or lab view, where costs are modelled.')
+    if (gross > 0) {
       const share = (cost / gross) * 100
       if (share >= gates.costShareGte) failures.push(`Modeled cost share ${share.toFixed(2)}% >= threshold ${gates.costShareGte}%`)
     }
   }
   if (gates.beatRandom) {
-    const traded = doc.tradeSummary?.randomTrades
+    const holds = doc.tradeSummary?.randomTrades
     if (doc.beatRandom) { if (doc.beatRandom.status !== 'beats') failures.push(randomSentence(doc.beatRandom)) }
-    else if (traded) { if (traded.status !== 'beats') failures.push(holdsSentence(traded)) }
-    else failures.push(doc.view === 'journal' ? 'Gate --beat-random on a trade list needs --prices for the same market.' : 'Gate --beat-random requires signals or lab view.')
+    else if (holds) {
+      // On files kept on different clocks the random-trade result means nothing, so it cannot pass.
+      if (doc.tradeSummary.clock && doc.tradeSummary.clock.status !== 'match') failures.push(clockSentence(doc.tradeSummary.clock))
+      else if (holds.status !== 'beats') failures.push(holdsSentence(holds))
+    }
+    else throw new UsageError(traded ? '--beat-random on a trade list needs --prices with candles for the same market.' : '--beat-random needs signals or lab view.')
   }
   if (gates.minSharpe !== undefined) {
-    const traded = doc.tradeSummary?.sharpeGate
+    const gate = doc.tradeSummary?.sharpeGate
     if (doc.sharpeGate) { if (doc.sharpeGate.status !== 'pass') failures.push(sharpeSentence(doc.sharpeGate)) }
-    else if (traded) { if (traded.status !== 'pass') failures.push(tradeSharpeSentence(traded)) }
-    else failures.push('Gate --min-sharpe requires signals, lab or journal view.')
+    else if (gate) { if (gate.status !== 'pass') failures.push(tradeSharpeSentence(gate)) }
+    else throw new UsageError('--min-sharpe needs signals, lab or closed trades.')
   }
   if (gates.requireEdge) {
-    if (!doc.evidence) failures.push('Gate --require-edge requires signals or lab view.')
-    else if (doc.evidence.status !== 'proven') failures.push(edgeSentence(doc.evidence))
+    if (!doc.evidence) throw new UsageError(traded ? '--require-edge needs signals with stops and prices; a trade list has no stops. Use --beat-random with --prices or --min-sharpe instead.' : '--require-edge needs signals or lab view.')
+    if (doc.evidence.status !== 'proven') failures.push(edgeSentence(doc.evidence))
   }
   return failures
 }
@@ -190,10 +199,12 @@ async function runAudit(args) {
   const files = {}
   for (const k of kinds) if (v[k]) files[k] = await readLocalText(v[k], k === 'trades')
   if (v.strategy && !v.trades) throw Error('Use --strategy with a freqtrade result passed as --trades.')
+  let fills = null
   if (files.trades) {
     const list = convertTradeList(files.trades, { symbol: v.symbol, filename: v.trades, strategy: v.strategy }, table)
     if (list) {
       files.trades = list.csv
+      fills = list.fills
       if (!v.quiet) console.error(`Read ${list.trades} closed trades from a ${TRADE_LIST_LABELS[list.kind]}${list.strategy ? ` (${list.strategy})` : ''}.${list.note ? ' ' + list.note : ''}`)
     }
   }
@@ -203,6 +214,12 @@ async function runAudit(args) {
   if (v.rule && view !== 'lab') throw Error('Use --view lab for built-in strategies.')
   const costs = {}
   for (const key of ['spread', 'slip', 'fee', 'minutes', 'delay', 'gap']) if (key in params) costs[key] = params[key]
+  // A trade list's net already holds what the broker or backtester charged. A cost flag here would
+  // change nothing, and an answer that looks costed but is not is the worst kind of wrong.
+  if (view === 'journal' && Object.keys(costs).length) {
+    const flags = Object.keys(costs).map(k => '--' + k).join(', ')
+    throw Error(`${flags} ${Object.keys(costs).length > 1 ? 'model' : 'models'} costs when replaying signals. A trade list's net results already include the costs that were charged, so ${Object.keys(costs).length > 1 ? 'they' : 'it'} would change nothing. Drop ${Object.keys(costs).length > 1 ? 'them' : 'it'}, or pass --signals with --prices to replay with your own costs.`)
+  }
   const controls = { ...params, costs, rule: v.rule ?? (data.signals.length ? 'import' : 'breakout') }
   const doc = await report(view, data, controls)
   if (v.verify) {
@@ -222,7 +239,11 @@ async function runAudit(args) {
   }
   if (view === 'journal') {
     doc.tradeSummary = tradeSummary(data.trades, { minSharpe: params['min-sharpe'] ?? 1.5, trials: params.trials ?? 1, fraction: params.fraction ?? 0.3, gated: params['min-sharpe'] !== undefined })
-    if (data.market) doc.tradeSummary.randomTrades = randomHolds(data.trades, data.market)
+    if (data.market) {
+      doc.tradeSummary.randomTrades = randomHolds(data.trades, data.market)
+      doc.tradeSummary.market = marketMove(data.trades, data.market)
+      doc.tradeSummary.clock = clockCheck(data.trades, fills, data.market)
+    }
   }
   const failures = evaluateGates(doc, {
     netLte: params['fail-if-net-lte'],
@@ -239,7 +260,9 @@ async function runAudit(args) {
   }
   if (v.summary) await appendFile(v.summary, formatAuditMarkdown(doc, failures) + '\n')
   if (failures.length) {
-    console.error('CI cost gate failed: ' + failures.join('; '))
+    // The text and Markdown reports already list each failure; JSON readers get them here.
+    const shown = !v.quiet && format !== 'json'
+    console.error(shown ? `TradingRail check failed (${failures.length} of the gates you set).` : 'TradingRail check failed: ' + failures.join('; '))
     process.exitCode = 3
   }
 }

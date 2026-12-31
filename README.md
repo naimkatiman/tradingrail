@@ -70,7 +70,7 @@ Add `--fail-if-net-lte`, `--fail-if-expectancy-lte` or `--fail-if-cost-share-gte
 
 Download the trade list your backtester already makes and get the numbers that decide whether to trade it: net, profit factor, drawdown, the longest losing run, the weakest entry hours, how deep the drawdown gets when the same trades are drawn again 1,000 times, and a Sharpe gate on the later 30% of trades.
 
-- **TradingView:** Strategy Tester, List of trades, Download. TradingView's download name usually holds the market, and it is read from there; if not, add `--symbol`. Times are in your chart's time zone, so add `--offset` (480 for UTC+8).
+- **TradingView:** Strategy Tester, List of trades, Download. TradingView's download name usually holds the market, and it is read from there; if not, add `--symbol`. Times are in your chart's time zone. `--offset` moves the candles too, so set the chart to UTC before you download, or export the candles in the same zone; the clock check tells you when the two don't line up.
 - **freqtrade:** the result in `user_data/backtest_results`, `.zip` or `.json`. Add `--strategy` if it holds more than one.
 - **backtesting.py:** `stats['_trades'].to_csv('trades.csv')`, then add `--symbol`.
 - **vectorbt:** `pf.trades.records_readable.to_csv('trades.csv')`. Add `--symbol` unless the Column holds the market's name.
@@ -100,10 +100,10 @@ TradingRail audit · closed trades · user supplied data · results in account c
   At least 2× median size  11 trades, +84.56 in total
   No recorded stop         10 trades, -40.90 in total
   Resampled 1,000 times    if the next trades look like these: drawdown -353.75 typical, deeper than -710.85 in 5% of runs, and the total ends at or below zero in 10.7%
-  Sharpe gate              Too little unseen data to judge: 39 trades over 8 days after the split. The gate needs at least 60 days.
+  Sharpe, last 30%         Too little data in the last 30% to judge: 39 trades over 8 days. The gate needs at least 60 days.
 ```
 
-Results stay in your account currency, after the commission your backtest already charged. Add `--prices` with candles for the same market and the whole set of trades is slid to 1,000 random moments in that market, keeping each trade's side and length and the gaps between them, so a rising market's free profit doesn't count; `--beat-random` turns that into a CI gate. A trade list has no stops, so the luck test still needs a signal file. `--fail-if-net-lte`, `--fail-if-expectancy-lte` (per trade) and `--min-sharpe` work as CI gates on trade lists too. Open trades at the end of the test are left out and counted. The resampled runs reuse your own trades, so they show how much the record's shape owed to the order things happened in, not what the market will do next. They need at least 30 trades.
+Results stay in your account currency, after the commission your backtest already charged. Add `--prices` with candles for the same market and the whole set of trades is slid to 1,000 random moments in that market, keeping each trade's side and length and the gaps between them, so a rising market's free profit doesn't count; `--beat-random` turns that into a CI gate. When the export has prices, each entry and exit is checked against its candle, and a trade list kept on another clock (TradingView exports in the chart's time zone) is named with the hours it is off. A trade list has no stops, so the luck test still needs a signal file and `--require-edge` stops with a usage error (exit 1). Its net already holds the costs the backtest charged, so `--spread`, `--slip`, `--fee`, `--delay`, `--minutes` and `--gap` are refused rather than ignored. The last 30% of a trade list is part of the export you tuned on, so it is called that, not unseen data, and with `--trials` above 1 the report says what luck alone would show. `--fail-if-net-lte`, `--fail-if-expectancy-lte` (per trade) and `--min-sharpe` work as CI gates on trade lists too. Open trades at the end of the test are left out and counted. The resampled runs reuse your own trades, so they show how much the record's shape owed to the order things happened in, not what the market will do next. They need at least 30 trades.
 
 ### Is it an edge, or luck?
 

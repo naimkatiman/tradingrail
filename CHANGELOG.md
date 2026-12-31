@@ -3,6 +3,19 @@ Changelog
 
 The command line, MCP server, GitHub Action and library. The browser app's versions are in [docs/releases.md](docs/releases.md).
 
+Unreleased
+----------
+
+From an agent pickup test on a TradingView list of trades:
+- With `--trials` above 1, the Sharpe line always says what luck alone would show for that many versions, even when the Sharpe is already under the bar. Before, `--trials 30` and `--trials 1` printed the same report.
+- A trade list's later 30% is called "the last 30%", not unseen data, and the report says so when `--trials` is above 1.
+- Trade prices are checked against the candles. A list kept on another clock is named, with the hours it is off, and the random-trade result is not trusted in the agent answer.
+- With candles, the report prints the market's own move over the same period.
+- `--spread`, `--slip`, `--fee`, `--delay`, `--minutes` and `--gap` on a trade list stop with exit 1 instead of being ignored.
+- A gate that cannot apply, such as `--require-edge` on a trade list or `--beat-random` without candles, exits 1 (usage), not 3 (failed).
+- A failed gate prints once, and stderr says "TradingRail check failed".
+- `check_backtest` says it is for overfit or lucky results and points to `check_lookahead` for look-ahead bias.
+
 1.5.0
 -----
 
