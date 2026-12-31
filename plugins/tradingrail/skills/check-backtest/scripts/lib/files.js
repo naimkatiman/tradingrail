@@ -51,7 +51,7 @@ export function number(value, name, min = -1e12, max = 1e12) {
 // A spreadsheet re-save writes dates as 3/11/2025 9:00 or 3/11/2025 9:00 PM, day first or month
 // first by the computer's language. One value cannot say which, but a whole column usually can:
 // a first number above 12 means day first, a second number above 12 means month first.
-const SLASH = /^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AaPp])\.?[Mm]\.?)?$/
+const SLASH = /^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2})(\.\d{1,3})?)?(?:\s*([AaPp])\.?[Mm]\.?)?$/
 export function slashOrder(values) {
   let day = false, month = false, any = false
   for (const v of values) {
@@ -70,7 +70,7 @@ export function slashOrder(values) {
 export function fromSlash(value, order) {
   const m = SLASH.exec(String(value ?? '').trim())
   if (!m || !order) return value
-  const [, a, b, y, h, i, s = '00', ap] = m
+  const [, a, b, y, h, i, s = '00', ms = '', ap] = m
   const [d, mo] = order === 'dmy' ? [a, b] : [b, a]
   let hour = +h
   if (ap) {
@@ -78,7 +78,7 @@ export function fromSlash(value, order) {
     hour = hour % 12 + (/[Pp]/.test(ap) ? 12 : 0)
   }
   const two = n => String(n).padStart(2, '0')
-  return `${y}-${two(mo)}-${two(d)} ${two(hour)}:${i}:${s}`
+  return `${y}-${two(mo)}-${two(d)} ${two(hour)}:${i}:${s}${ms}`
 }
 
 export function timestamp(value, offsetMinutes = 0) {

@@ -70,6 +70,8 @@ test('dates a spreadsheet rewrote are read when the file shows their order', asy
   assert.equal(monthFirst[0].t, Date.UTC(2025, 2, 11, 5, 30))
   assert.throws(() => readTrades(head + 'A,3/11/2025 9:00,4/11/2025 9:00,XAUUSD,BUY,1,2\n'), /could be day first or month first/)
   assert.throws(() => readTrades(head + 'A,25/11/2025 9:00,11/25/2025 9:00,XAUUSD,BUY,1,2\n'), /mix day-first and month-first/)
+  assert.throws(() => readTrades(head + 'A,25/11/2025 9:00,25/11/2025 0:30 PM,XAUUSD,BUY,1,2\n'), /Record 1 · Invalid 12-hour time/)
+  assert.equal(readTrades(head + 'A,25/11/2025 9:00:15.250,25/11/2025 10:00,XAUUSD,BUY,1,2\n')[0].open, Date.UTC(2025, 10, 25, 9, 0, 15, 250))
   // ISO dates are untouched.
   assert.equal(readTrades(head + 'A,2025-11-03 09:00,2025-11-03 10:00,XAUUSD,BUY,1,2\n')[0].open, Date.UTC(2025, 10, 3, 9, 0))
 })
