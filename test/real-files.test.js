@@ -45,3 +45,17 @@ test('the usual wrong exports are named, with what to save instead', async () =>
   assert.throws(() => decode(new TextEncoder().encode('%PDF-1.7\n').buffer), /This is a PDF/)
   assert.throws(() => decode(Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1]).buffer), /old Excel workbook/)
 })
+
+test('a trade CSV with missing columns names them and lists what it has', async () => {
+  const { readTrades } = await import('../lib/inputs.js')
+  const { convertedRow } = await import('../app/trade-import.js')
+  const cTrader = 'ID,Symbol,Opening Direction,Opening Time,Closing Time,Closing Quantity,Net USD\n1,XAUUSD,Buy,2026-01-05 09:00,2026-01-05 10:00,1,5.20\n'
+  assert.throws(() => readTrades(cTrader), /no side, open time, close time, lots, net or profit columns\. Columns found: id, symbol, opening_direction, opening_time, closing_time, closing_quantity, net_usd\./)
+  assert.throws(() => readTrades('id,open_time,close_time,symbol,side,lots\nA,2026-01-05 09:00,2026-01-05 10:00,XAUUSD,BUY,1\n'), /no net or profit column\./)
+  // The template still reads.
+  const ok = readTrades('id,open_time,close_time,symbol,side,lots,net\nA,2026-01-05 09:00,2026-01-05 10:00,XAUUSD,BUY,1,2\n')
+  assert.equal(ok.length, 1)
+  const csv = 'id,open_time\nTV-4,x\nTV-7,y'
+  assert.equal(convertedRow('trades · Record 2 · Invalid lots.', csv), 'trades · Trade TV-7 · Invalid lots.')
+  assert.equal(convertedRow('trades · Record 9 · Invalid lots.', csv), 'trades · Record 9 · Invalid lots.')
+})
