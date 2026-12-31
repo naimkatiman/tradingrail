@@ -1,0 +1,11 @@
+{
+  "name": "tradingrail",
+  "version": "1.5.0",
+  "description": "Check whether a trading backtest is real: costs, look-ahead, luck, random entries and unseen Sharpe. CLI, GitHub Action and MCP server",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "private": true
+}

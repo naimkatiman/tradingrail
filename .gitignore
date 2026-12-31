@@ -25,3 +25,8 @@ local/
 !test/fixtures/mt4-statement.htm
 !test/fixtures/*.csv
 !llms.txt
+# Plugin manifests and the marketplace list.
+!.claude-plugin/marketplace.json
+!plugins/tradingrail/.claude-plugin/plugin.json
+!plugins/tradingrail/.codex-plugin/plugin.json
+!plugins/tradingrail/skills/check-backtest/scripts/package.json
