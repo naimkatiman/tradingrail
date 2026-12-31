@@ -37,6 +37,7 @@ export function mountMarket(el,lite,save){
           <p class="sp-label" id="fx-say"></p>
           <div class="sp-figure"><strong id="fx-pnl">0.00</strong><p class="sp-side"><b id="fx-quote"></b><b class="tone" id="fx-pct">0%</b></p></div>
           <p class="fx-line"><span id="fx-when"></span><span id="fx-rates"></span></p>
+          <p class="fx-pinned" id="fx-pinned" hidden></p>
         </div>
         ${lite?'':`<div class="segmented" role="group" aria-label="Chart"><button type="button" data-deep="">By date</button><button type="button" data-deep="1">3D by period</button></div>`}
       </div>
@@ -46,6 +47,7 @@ export function mountMarket(el,lite,save){
       <div class="fx-compare" role="group" aria-label="The same window for five pairs">${pairs.map(p=>`<button type="button" data-pair="${p}"><span>${p}</span><b class="tone"></b></button>`).join('')}</div>
       <div class="fx-reader">
         <div class="sp-steps"><button type="button" class="step" data-move="-1" aria-label="Previous window">${icon('left',16)}</button><button type="button" class="step" data-move="1" aria-label="Next window">${icon('right',16)}</button></div>
+        <button type="button" class="step fx-pin" aria-pressed="false" aria-label="Pin this window to compare others with it" title="Pin">${icon('target',16)}</button>
         <div class="fx-jumps" role="group" aria-label="Jump to a window">${[0,1,2].map(k=>`<button type="button" data-fx="jump" value="${k}"></button>`).join('')}</div>
       </div>
       <p class="fx-origin">${icon('info',16)}<span><b>${named}</b> to ${day(last)}. Research only. Past changes cannot predict future ones.</span></p>
@@ -113,6 +115,7 @@ export function mountMarket(el,lite,save){
     result.classList.toggle('loss',p.pnl<0)
     result.classList.toggle('gain',p.pnl>0)
     compareAt(p.end)
+    pinLine(p)
     const slot=i+fx.steps
     for(const b of chips){
       const n=+b.value,v=span_.bySlot[n][slot],out=b.querySelector('b')
@@ -212,6 +215,26 @@ export function mountMarket(el,lite,save){
   limit.oninput=()=>setLimit(+limit.value)
   units.oninput=()=>update()
   pair.onchange=()=>{fx.pair=pair.value;update()}
+  // Pin one window and every other window reads against it: the pinned window keeps its pair,
+  // side, size and period, so the difference is between two real positions.
+  let pinned=null
+  const pinButton=q('.fx-pin'),pinOut=q('#fx-pinned')
+  function pinLine(p){
+    if(!pinned){pinOut.hidden=true;return}
+    pinOut.hidden=false
+    const same=pinned.pair===fx.pair&&pinned.steps===fx.steps&&pinned.side===fx.side&&pinned.units===fx.units&&pinned.end===p.end
+    const label=`Pinned ${pinned.pair} ${days(pinned.steps)}, ${span(pinned.start,pinned.end)}: ${signed(pinned.change*100)}%`
+    const gap=(p.change-pinned.change)*100
+    pinOut.innerHTML=`<b>${label}</b>${same?' · the window shown':` · shown is ${Math.abs(gap).toFixed(2)} percentage point${Math.abs(gap).toFixed(2)==='1.00'?'':'s'} ${gap>=0?'better':'worse'}`} <button type="button" data-unpin>Unpin</button>`
+    pinOut.querySelector('[data-unpin]').onclick=()=>pin(null)
+  }
+  function pin(p){
+    pinned=p?{...p,pair:fx.pair,steps:fx.steps,side:fx.side,units:fx.units}:null
+    pinButton.setAttribute('aria-pressed',String(Boolean(pinned)))
+    pinButton.setAttribute('aria-label',pinned?'Unpin the pinned window':'Pin this window to compare others with it')
+    if(windows[current])pinLine(windows[current])
+  }
+  pinButton.onclick=()=>pin(pinned?null:windows[current])
   for(const b of compare)b.onclick=()=>{if(b.dataset.pair!==fx.pair){fx.pair=pair.value=b.dataset.pair;update()}}
   for(const b of all('[data-limit]'))b.onclick=()=>setLimit(+b.dataset.limit)
   sizes.forEach(b=>b.onclick=()=>{units.value=String(Math.floor(fx.units*Number(b.dataset.size)));update();if(b.disabled)units.focus({preventScroll:true})})
