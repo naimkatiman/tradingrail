@@ -18,12 +18,13 @@ Try it with your own data
 
 | You want to know | Bring this | Open |
 | --- | --- | --- |
+| Whether a backtest holds up: Sharpe on its later trades, how deep the drawdown could go, and random trades in the same market | TradingView: Strategy Tester, List of trades, download CSV (plus Export chart data for the random-trades check). Or a freqtrade, backtesting.py or vectorbt trade list. [Guide](https://tradingrail.com/guides/check-tradingview-strategy/) | [Checkup](https://tradingrail.com/#journal) |
 | Which hours, sizes and charges cost you money | MT5 desktop: History tab, set to Positions, right-click, Report, HTML. MT4: Account History, right-click, Save as Detailed Report. Or a trades CSV | [Checkup](https://tradingrail.com/#journal) |
-| Whether a signal channel's calls made money after spread | Telegram Desktop: chat menu, Export chat history, JSON. Plus MT5 M1 bars for the same symbol (View, Symbols, Bars, Export) | [SignalProof](https://tradingrail.com/#signals) |
+| Whether a signal channel's calls made money after spread | Telegram Desktop: chat menu, Export chat history, JSON (a channel that writes calls its own way: Telegram format, Make a signal CSV to check). Plus M1 bars for the same symbol from MT5 (View, Symbols, Bars, Export), TradingView, Dukascopy or Binance | [SignalProof](https://tradingrail.com/#signals) |
 | What your broker really quotes, hour by hour | MT5: View, Symbols, Ticks, Request, Export | [FX](https://tradingrail.com/#market), then Check my broker spread |
 | Whether a simple rule survives costs and a later period | Candles for one market | [Strategy Lab](https://tradingrail.com/#lab) |
 
-Every view opens with a labelled synthetic example first, so you can see what you'll get before you import anything. Tick **Remember these files in this browser** on import and they reopen on your next visit. Clear data forgets them.
+Every view opens with a labelled synthetic example first, so you can see what you'll get before you import anything. A file the import can't read says why and what to save instead: a Deals-mode MT5 report, a report in another language, an Excel workbook, re-saved spreadsheet dates or missing columns. The browser and the command line give the same numbers for the same files; a test checks it. Tick **Remember these files in this browser** on import and they reopen on your next visit. Clear data forgets them.
 
 CLI, CI cost gate & MCP server for AI agents
 --------------------------------------------
