@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFile, stat } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
+import { createServer } from 'node:http'
 import { pathToFileURL } from 'node:url'
 import { isZip, freqtradeFromZip } from './lib/zip.js'
 import { decode, FILE_LIMIT, readMarket, table } from './lib/files.js'
@@ -392,9 +393,13 @@ export async function callMcpTool(name, args = {}) {
   throw Error(`Unknown tool: ${name}`)
 }
 
-export async function handleMcpMessage(msg) {
-  if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
-    return { jsonrpc: '2.0', id: msg?.id ?? null, error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request.' } }
+const isLoopback = host => ['127.0.0.1', '::1', 'localhost'].includes(String(host).replace(/^\[|\]$/g, ''))
+
+const validId = id => id === undefined || id === null || typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id))
+
+export async function handleMcpMessage(msg, { allowPaths = true } = {}) {
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string' || !validId(msg.id)) {
+    return { jsonrpc: '2.0', id: msg && validId(msg.id) ? msg.id ?? null : null, error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request.' } }
   }
   const hasId = Object.hasOwn(msg, 'id') && msg.id !== undefined
   const reply = result => (hasId ? { jsonrpc: '2.0', id: msg.id, result } : null)
@@ -435,6 +440,13 @@ export async function handleMcpMessage(msg) {
       }
       const args = msg.params?.arguments ?? {}
       const problems = argumentProblems(tool.inputSchema, args)
+      if (!allowPaths && problems.length === 0 && args && typeof args === 'object') {
+        for (const key of Object.keys(args)) {
+          if (!/Path$/.test(key)) continue
+          const text = key === 'filePath' ? (tool.inputSchema.properties.text ? 'text' : 'record') : key.replace(/Path$/, 'Text')
+          problems.push(`This server runs away from your files and can't read "${key}". Pass the file's contents as "${text}" instead.`)
+        }
+      }
       if (problems.length) {
         return reply({ content: [{ type: 'text', text: `${name}: ${problems.join(' ')} ${tool.inputSchema.properties.demo ? ' Try demo: "XAUUSD" first to see a working call.' : ''}` }], isError: true })
       }
@@ -473,10 +485,84 @@ export function startMcpServer(input = process.stdin, output = process.stdout) {
         return
       }
       const res = await handleMcpMessage(msg)
-      if (res) output.write(JSON.stringify(res) + '\n')
+      if (!res) return
+      let line
+      try { line = JSON.stringify(res) }
+      catch { line = JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'The answer could not be written as JSON.' } }) }
+      output.write(line + '\n')
     })
   })
   return rl
+}
+
+/**
+ * The same server over Streamable HTTP (POST JSON-RPC to /mcp, JSON answers), for clients that
+ * connect to a URL. On a loopback address it may read local paths, as stdio does. On any other
+ * address it refuses every *Path argument, so a hosted copy can't be used to read its own disk.
+ */
+export const MAX_BATCH = 16
+
+export function startMcpHttpServer({ port = 8787, host = '127.0.0.1', allowPaths = isLoopback(host), origins = [], log = console.error } = {}) {
+  const limit = FILE_LIMIT * 2 + 65536
+  const server = createServer(async (req, res) => {
+    const send = (status, body, headers = {}) => {
+      if (res.headersSent) return res.destroy()
+      let text = ''
+      try { text = body === undefined ? '' : JSON.stringify(body) }
+      catch { status = 500; text = JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'The answer could not be written as JSON.' } }) }
+      res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers })
+      res.end(text)
+    }
+    try {
+      const url = new URL(req.url ?? '/', 'http://localhost')
+      if (url.pathname !== '/mcp') return send(404, { error: 'The MCP endpoint is /mcp.' })
+      // A web page may only call this server from its own machine, or from an origin given with --origin.
+      const origin = req.headers.origin
+      if (origin) {
+        let ok = origins.includes(origin)
+        if (!ok && isLoopback(host)) { try { ok = isLoopback(new URL(origin).hostname) } catch {} }
+        if (!ok) return send(403, { error: 'Requests from web pages on other sites are refused.' })
+      }
+      if (req.method !== 'POST') return send(405, { error: 'POST JSON-RPC messages to /mcp.' }, { allow: 'POST' })
+      if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) return send(415, { error: 'Send Content-Type: application/json.' })
+      const version = req.headers['mcp-protocol-version']
+      if (version && !SUPPORTED_PROTOCOLS.includes(version)) return send(400, { error: `Unsupported MCP-Protocol-Version ${version}. Supported: ${SUPPORTED_PROTOCOLS.join(', ')}.` })
+      if (Number(req.headers['content-length']) > limit) return send(413, { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Request too large. Send files up to 24 MiB.' } })
+      const chunks = []
+      let size = 0
+      for await (const chunk of req) {
+        size += chunk.length
+        if (size > limit) return send(413, { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Request too large. Send files up to 24 MiB.' } })
+        chunks.push(chunk)
+      }
+      let body
+      try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')) }
+      catch { return send(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error.' } }) }
+      const batch = Array.isArray(body)
+      if (batch && (!body.length || body.length > MAX_BATCH)) {
+        return send(400, { jsonrpc: '2.0', id: null, error: { code: -32600, message: body.length ? `Send at most ${MAX_BATCH} messages in one batch.` : 'Empty batch.' } })
+      }
+      const answers = []
+      for (const msg of batch ? body : [body]) {
+        // A client's reply to us (a response, not a request) needs no answer.
+        if (msg && typeof msg === 'object' && !Array.isArray(msg) && msg.jsonrpc === '2.0' && msg.method === undefined && ('result' in msg || 'error' in msg)) continue
+        const answer = await handleMcpMessage(msg, { allowPaths })
+        if (answer) answers.push(answer)
+      }
+      if (!answers.length) return send(202)
+      send(200, batch ? answers : answers[0])
+    } catch (err) {
+      send(500, { jsonrpc: '2.0', id: null, error: { code: -32603, message: err.message || String(err) } })
+    }
+  })
+  server.requestTimeout = 60000
+  server.headersTimeout = 15000
+  server.maxConnections = 64
+  server.listen(port, host, () => {
+    const { port: bound } = server.address()
+    log(`TradingRail MCP server on http://${host.includes(':') ? `[${host}]` : host}:${bound}/mcp${allowPaths ? '' : ' (file paths refused; pass contents as text)'}`)
+  })
+  return server
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

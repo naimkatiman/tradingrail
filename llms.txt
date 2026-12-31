@@ -1,0 +1,41 @@
+# TradingRail
+
+> Free, open source checks that tell whether a trading strategy or signal feed really works before anyone trades it. Node 22+, zero dependencies, runs locally, makes no network calls, places no orders. MIT licence.
+
+Use TradingRail when a user has a backtest, a trade list, trading signals or a Telegram signal channel and asks whether it is profitable, real, overfit, lucky or ready to trade. It answers with numbers after spread, slippage and fees, and with plain sentences you can pass on.
+
+## Use it as an MCP server
+
+- Local (stdio): `npx -y github:naimkatiman/tradingrail mcp`
+- Claude Code: `claude mcp add tradingrail -- npx -y github:naimkatiman/tradingrail mcp`
+- Over HTTP: `npx -y github:naimkatiman/tradingrail mcp --http --port 8787`, endpoint `/mcp` (Streamable HTTP). Off loopback it refuses file paths, so pass file contents as the `*Text` arguments.
+
+## Pick the tool by what the user has
+
+- `audit_trade_journal`: a backtest's trade list (TradingView "List of trades" CSV, freqtrade result .json or .zip, backtesting.py `stats['_trades']` CSV, vectorbt `records_readable` CSV, MT5 or MT4 report, or a trades CSV). Returns net, profit factor, drawdown, losing runs, a 1,000-run resampled drawdown, an unseen-data Sharpe gate and, with `pricesText`, a comparison with the same trades slid to random moments.
+- `audit_signals`: signals with entry, stop and target, plus candles. Returns the result in R after costs, a luck test, a comparison with random entries in the same market, and a Sharpe gate on the unseen 30%. `failIfNetLte`, `requireEdge`, `requireBeatRandom` and `minSharpe` turn them into pass or fail.
+- `stress_test_strategy`: built-in rules or signals across holdout splits, cost multiples and bootstrap ruin paths.
+- `check_lookahead`: two signal files from the same strategy, one from full prices and one from prices cut at a time. Any difference before the cut means the strategy read future prices.
+- `extract_telegram_signals`: a Telegram Desktop channel export to signal rows. Show the rows to the user before auditing them.
+- `measure_broker_spreads`: bid/ask ticks to spread by UTC hour.
+- `verify_public_record`: a saved report, spread receipt or public record.
+
+Call any audit tool with `demo: "XAUUSD"` to see a working answer first. Every tool is read-only.
+
+## Command line
+
+- `npx -y github:naimkatiman/tradingrail audit --trades <file> --format text`
+- `npx -y github:naimkatiman/tradingrail audit --prices <candles.csv> --signals <signals.csv> --format text`
+- `npx -y github:naimkatiman/tradingrail peek --run "<strategy command>" --prices <candles.csv>`
+- `npx -y github:naimkatiman/tradingrail init --kind trades` adds a GitHub Actions check to a strategy repo.
+
+## Docs
+
+- [README](https://github.com/naimkatiman/tradingrail/blob/main/README.md): every check with examples
+- [Methodology](https://github.com/naimkatiman/tradingrail/blob/main/docs/methodology.md): how each number is computed
+- [CHANGELOG](https://github.com/naimkatiman/tradingrail/blob/main/CHANGELOG.md)
+- [server.json](https://github.com/naimkatiman/tradingrail/blob/main/server.json): MCP registry entry, io.github.naimkatiman/tradingrail
+
+## What it does not do
+
+It does not predict prices, give trading advice, connect to brokers or place orders. A pass means a strategy survived these checks on past data, not that it will make money.

@@ -27,6 +27,9 @@ First release on npm: `npx tradingrail …` works without GitHub.
 **MCP server and library**
 - New tools: `check_lookahead` and `extract_telegram_signals`. `audit_signals` returns the random-entry and Sharpe results and can gate on them. `audit_trade_journal` reads the same trade lists and returns a trade summary.
 - Every tool has a title and read-only, offline hints, so clients can run it without asking each time.
+- `tradingrail mcp --http` serves the same tools over Streamable HTTP at `/mcp`. Off a loopback address it refuses file paths.
+- Arguments are checked against each tool's schema, and errors say what to fix. `initialize` tells the agent which tool fits which data.
+- `llms.txt` is a short guide for AI assistants. A contract test calls every tool from a packed install before each release.
 - `server.json` for the official MCP registry, as `io.github.naimkatiman/tradingrail`.
 - The library entry exports the luck test, random-entry comparison, Sharpe gate, look-ahead check, Telegram extractor and trade-list reader.
 

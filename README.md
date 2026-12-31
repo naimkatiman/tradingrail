@@ -239,11 +239,15 @@ Every run writes the after-cost table to the job summary and sets the `net`, `gr
 
 ### MCP server for AI trading agents
 
-Give Claude, Cursor or any MCP client a cost check it must pass before it believes a backtest. Everything runs locally with no network calls.
+Give Claude, Codex, Gemini CLI, Cursor or any MCP client checks a strategy must pass before the agent believes a backtest. Everything runs on your machine with no network calls, and every tool is read-only.
 
-    claude mcp add tradingrail -- npx -y github:naimkatiman/tradingrail mcp
-
-Claude Desktop, Cursor and other clients:
+| Client | Add it |
+| --- | --- |
+| Claude Code | `claude mcp add tradingrail -- npx -y github:naimkatiman/tradingrail mcp` |
+| Codex CLI | `codex mcp add tradingrail -- npx -y github:naimkatiman/tradingrail mcp` |
+| Claude Desktop, Cursor, Gemini CLI | the `mcpServers` block below, in `claude_desktop_config.json`, `~/.cursor/mcp.json` or `~/.gemini/settings.json` |
+| VS Code | the same block under `"servers"` in `.vscode/mcp.json`, with `"type": "stdio"` |
+| Clients that connect to a URL | `npx -y github:naimkatiman/tradingrail mcp --http --port 8787`, then `http://127.0.0.1:8787/mcp` |
 
 ```json
 {
@@ -256,7 +260,9 @@ Claude Desktop, Cursor and other clients:
 }
 ```
 
-Tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, `verify_public_record`, `check_lookahead` and `extract_telegram_signals`. Ask "audit these signals at 2 bps spread and tell me if they survive", and the agent gets gross versus after-cost R, drawdown, a holdout split, a luck test and a SHA-256 report digest.
+ChatGPT's connectors and the xAI API connect only to servers they can reach over HTTPS, so they need `--http` running behind an HTTPS address. The Gemini and Grok chat apps can't add your own MCP servers yet; Gemini CLI and the xAI API can. Off a loopback address the HTTP server refuses file paths, so a hosted copy never reads its own disk. Agents then pass file contents as the `*Text` arguments.
+
+Tools: `audit_trade_journal` for a backtest's trade list, `audit_signals` for signals and candles, `stress_test_strategy`, `check_lookahead`, `extract_telegram_signals`, `measure_broker_spreads` and `verify_public_record`. The server tells the agent which one fits which data. A wrong or misspelled argument comes back as an error naming the fix. Ask "check my TradingView backtest" or "audit these signals at 2 bps spread and tell me if they survive". [llms.txt](llms.txt) is a short guide for AI assistants.
 
 ### Measure what your broker actually quoted
 
