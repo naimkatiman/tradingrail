@@ -420,15 +420,14 @@ async function load(event) {
     // Candles beside trades often name no market. Take TradingView's chart export name, or the one
     // market every trade is in, so the random-trades check can run without typing it.
     let priceNote=''
+    // A price file's usual name (TradingView, MetaTrader 5, Binance) names its market.
+    if(files.prices&&!options.symbol)options.symbol=chartSymbol(names.prices)??''
     if(files.prices&&files.trades&&!options.symbol){
-      options.symbol=chartSymbol(names.prices)??''
-      if(!options.symbol){
-        let alone
-        try{alone=loadFiles({trades:files.trades},options)}
-        catch(err){throw listNote&&/^trades · /.test(err.message)?Error(convertedRow(err.message,files.trades)):err}
-        const markets=new Set(alone.trades.map(t=>t.symbol))
-        if(markets.size===1){options.symbol=[...markets][0];priceNote=' Candles read as '+options.symbol+'.'}
-      }
+      let alone
+      try{alone=loadFiles({trades:files.trades},options)}
+      catch(err){throw listNote&&/^trades · /.test(err.message)?Error(convertedRow(err.message,files.trades)):err}
+      const markets=new Set(alone.trades.map(t=>t.symbol))
+      if(markets.size===1){options.symbol=[...markets][0];priceNote=' Candles read as '+options.symbol+'.'}
     }
     let next
     try{next=loadFiles(files,options)}
