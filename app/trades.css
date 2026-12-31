@@ -125,3 +125,5 @@
   .size-plot { height:200px } .scale-top strong { font-size:38px }
 }
 .trade-checks { padding:10px var(--pad) }
+.ev-warn { display:flex; gap:8px; align-items:flex-start; margin:0 0 10px; padding:8px 10px; border-left:3px solid var(--loss); background:var(--surface-2, #f6f7f9); font-size:14px; line-height:1.45 }
+.ev-warn svg { flex:none; margin-top:2px; color:var(--loss) }
