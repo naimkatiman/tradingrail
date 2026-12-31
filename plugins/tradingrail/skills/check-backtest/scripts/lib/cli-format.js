@@ -91,7 +91,7 @@ function journalRows(doc) {
   if (t.stress) {
     rows.push(['Resampled 1,000 times', `if the next trades look like these: drawdown -${t.stress.drawdownMedian.toFixed(2)} typical, deeper than -${t.stress.drawdown95.toFixed(2)} in 5% of runs, and the total ends at or below zero in ${pct(t.stress.losing)}`])
   }
-  if (t.costInExport && !t.costInExport.tiny) rows.push(['Return', returnSentence(t.costInExport)])
+  if (Number.isFinite(t.costInExport?.returnOnPosition)) rows.push(['Return', returnSentence(t.costInExport)])
   if (t.costInExport) rows.push(['Costs in the export', costSentence(t.costInExport)])
   if (t.clock && t.clock.status !== 'match') rows.push(['Clock check', clockSentence(t.clock)])
   if (t.market) rows.push(['Market, buy and hold', `${t.market.move >= 0 ? '+' : ''}${(t.market.move * 100).toFixed(1)}% from ${day(t.market.from)} to ${day(t.market.to)}`])

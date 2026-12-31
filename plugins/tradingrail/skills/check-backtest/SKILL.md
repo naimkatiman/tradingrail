@@ -29,8 +29,8 @@ Exit 0 means every check you asked for passed, 3 means a check failed (an answer
 
 ## 2. Read the result
 
-- **Verdict:** PASS, UNPROVEN, FAIL, LOSES (trade lists) or LOSES AFTER COSTS (signals). FAIL means a check you turned on, such as `--beat-random`, did not pass; each one is marked ✗. UNPROVEN means no such check failed but the evidence is not there yet, for example a Sharpe on the last 30% under the bar of 1.5 a year, or random trades doing as well. It is common and honest. PASS needs every check that ran to pass.
-- **Return:** the net as a share of the average position, so it can sit beside the market's move. It assumes one position at a time.
+- **Verdict:** PASS, UNPROVEN, FAIL, LOSES (trade lists) or LOSES AFTER COSTS (signals). FAIL means a check you turned on, such as `--beat-random` or `--min-sharpe`, did not pass; each one is listed at the end. For a trade list, UNPROVEN means no such check failed but the evidence is not there yet: the Sharpe on the last 30% is under the bar (1.5 a year unless `--min-sharpe` says otherwise) or within luck, random trades did as well, or the clock check is off; PASS needs every check that ran to pass. For signals, the verdict is the luck test's alone, so read the random-entry and Sharpe rows as well. UNPROVEN is common and honest.
+- **Return:** the net as a share of the average position, so it can sit beside the market's move. Shown only when trades never overlap and nearly every trade has prices.
 - **Market, buy and hold:** the market's own move over the same dates. Compare the strategy with it; it is often the clearest number.
 - **Random trades:** the same trades slid to random moments in the same market. If random sets often did as well, the timing adds nothing, even when the net is positive.
 - **Sharpe, last 30%:** the later part of the same export. With `--trials` above 1 it says what luck alone would show. It is only out of sample if the user didn't tune on it, and the report says so.

@@ -102,3 +102,17 @@ test('no cost guess for an account in another currency, bad rows stay out of the
   const free = list.slice(0, 40).map(t => ({ ...t, net: t.net + 0.1 - 0.0001 }))
   assert.match(costSentence(costInExport(free, fb)), /charged almost no costs/)
 })
+
+test('the return on the average position is left out when trades overlap or few trades have prices', async () => {
+  const { costInExport } = await import('../lib/clock-check.js')
+  const HOUR = 36e5
+  const list = Array.from({ length: 20 }, (_, k) => ({ id: 'R' + k, dir: 1, lots: 1, open: k * 10 * HOUR, t: (k * 10 + 5) * HOUR, net: 0 }))
+  const fl = {}
+  list.forEach((t, k) => { const e = 100, x = 100 + (k % 4 ? 2 : -1); fl[t.id] = { entry: e, exit: x }; t.net = x - e - 0.1 })
+  const alone = costInExport(list, fl)
+  assert.ok(Math.abs(alone.returnOnPosition - list.reduce((s, t) => s + t.net, 0) / 100) < 1e-9)
+  const overlapping = list.map(t => ({ ...t, t: t.t + 20 * HOUR }))
+  assert.equal(costInExport(overlapping, fl).returnOnPosition, null)
+  const extra = [...list, ...Array.from({ length: 5 }, (_, k) => ({ id: 'X' + k, dir: 1, lots: 1, open: (300 + k * 10) * HOUR, t: (305 + k * 10) * HOUR, net: 1 }))]
+  assert.equal(costInExport(extra, fl).returnOnPosition, null, 'five of 25 trades have no prices')
+})

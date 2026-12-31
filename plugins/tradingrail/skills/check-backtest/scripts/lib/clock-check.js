@@ -130,8 +130,19 @@ export function costInExport(trades, fills) {
   const notional = plausible.reduce((s, r) => s + r.notional, 0)
   // Under half a basis point of the traded amount is a backtest that charged almost nothing.
   const position = notional / plausible.length
-  return { trades: plausible.length, cost, perTrade: cost / plausible.length, netAtDouble: net - cost, tiny: cost < notional * 5e-5,
-    position, returnOnPosition: net / position }
+  const tiny = cost < notional * 5e-5
+  // A return on the average position means something only for one position at a time, measured on
+  // nearly every trade in the list. Otherwise it is left out.
+  const single = mostOpenAtOnce(trades) <= 1
+  const returnOnPosition = !tiny && single && plausible.length >= trades.length * 0.9 ? net / position : null
+  return { trades: plausible.length, cost, perTrade: cost / plausible.length, netAtDouble: net - cost, tiny, position, returnOnPosition }
+}
+
+function mostOpenAtOnce(trades) {
+  const edges = trades.flatMap(t => [[t.open, 1], [t.t, -1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  let open = 0, most = 0
+  for (const [, d] of edges) { open += d; most = Math.max(most, open) }
+  return most
 }
 
 const money = x => (x >= 0 ? '' : '-') + Math.abs(x).toFixed(2)
