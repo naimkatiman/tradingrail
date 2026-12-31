@@ -68,3 +68,37 @@ test('on 4-hour candles the shift is given as a range that holds the true hours'
   assert.ok(lo <= -8 && -8 <= hi, JSON.stringify(c))
   assert.match(clockSentence(c), /between \d+ and \d+ hours earlier/)
 })
+
+test('the cost already in an export comes from prices, size and net, and is left out when units do not match', async () => {
+  const { costInExport, costSentence } = await import('../lib/clock-check.js')
+  const list = Array.from({ length: 20 }, (_, k) => ({ id: 'C' + k, dir: k % 4 ? 1 : -1, lots: 2, net: 0 }))
+  const fl = {}
+  list.forEach((t, k) => { const e = 100 + k, x = e + (k % 3 ? 1.5 : -1); fl[t.id] = { entry: e, exit: x }; t.net = t.dir * (x - e) * 2 - 0.4 })
+  const c = costInExport(list, fl)
+  assert.equal(c.trades, 20)
+  assert.ok(Math.abs(c.cost - 8) < 1e-9)
+  assert.ok(Math.abs(c.netAtDouble - (list.reduce((s, t) => s + t.net, 0) - 8)) < 1e-9)
+  assert.match(costSentence(c), /about 8\.00 went to costs over 20 trades \(0\.40 a trade\)/)
+  // A futures list where net is in dollars at 50 a point: price times size is not net, so no guess.
+  const futures = list.map(t => ({ ...t, net: (t.net + 0.4) * 50 }))
+  assert.equal(costInExport(futures, fl), null)
+  assert.equal(costInExport(list.slice(0, 5), fl), null)
+})
+
+test('no cost guess for an account in another currency, bad rows stay out of the total, and a free backtest is named', async () => {
+  const { costInExport, costSentence } = await import('../lib/clock-check.js')
+  // A USD account trading USDJPY: price moves in yen, net in dollars, mostly winners.
+  const jpy = Array.from({ length: 50 }, (_, k) => ({ id: 'J' + k, dir: 1, lots: 10000, net: 0 }))
+  const fj = {}
+  jpy.forEach((t, k) => { const e = 150 + k * 0.01, x = e + (k % 13 ? 0.2 : -0.5); fj[t.id] = { entry: e, exit: x }; t.net = (x - e) * 10000 / x })
+  assert.equal(costInExport(jpy, fj), null)
+  const list = Array.from({ length: 41 }, (_, k) => ({ id: 'B' + k, dir: 1, lots: 1, net: 0 }))
+  const fb = {}
+  list.forEach((t, k) => { const e = 100 + k, x = e + (k % 3 ? 2 : -1); fb[t.id] = { entry: e, exit: x }; t.net = x - e - 0.1 })
+  list[40].net -= 3 // a funding charge or partial exit the prices don't explain
+  const c = costInExport(list, fb)
+  assert.equal(c.trades, 40)
+  assert.ok(Math.abs(c.cost - 4) < 1e-9)
+  const free = list.slice(0, 40).map(t => ({ ...t, net: t.net + 0.1 - 0.0001 }))
+  assert.match(costSentence(costInExport(free, fb)), /charged almost no costs/)
+})

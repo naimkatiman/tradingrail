@@ -8,7 +8,7 @@ import { decode, FILE_LIMIT, readMarket, table } from './lib/files.js'
 import { ZIP_MESSAGE, convertTradeList } from './lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from './lib/trade-summary.js'
 import { randomHolds, holdsSentence, marketMove } from './lib/random-holds.js'
-import { clockCheck } from './lib/clock-check.js'
+import { clockCheck, costInExport } from './lib/clock-check.js'
 import { example } from './lib/examples.js'
 import { loadFiles, analyze } from './lib/workspace.js'
 import { edgeSentence } from './lib/edge.js'
@@ -397,6 +397,8 @@ export async function callMcpTool(name, args = {}) {
     const analysis = analyze('journal', data, {})
     const review = tradeReview(analysis.rows)
     const summary = tradeSummary(data.trades, { minSharpe: asFiniteNumber(args.minSharpe, 'minSharpe') ?? 1.5, trials: asFiniteNumber(args.trials, 'trials') ?? 1 })
+    const inside = costInExport(data.trades, data.fills)
+    if (inside) summary.costInExport = inside
     return {
       ...doc,
       tradeSummary: randomTrades ? { ...summary, randomTrades, market: marketMove(data.trades, data.market), clock: clockCheck(data.trades, data.fills, data.market) } : summary,

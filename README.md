@@ -7,6 +7,8 @@ TradingRail
 
 Open-source, local-first execution-cost verification. Replay trading signals after spread and slippage, measure what your broker actually quoted, gate AI trading agents in CI or over MCP, and contribute anonymized receipts to the Open Broker Spread Index. Runs in your browser or Node 22+ with zero dependencies and no broker login. Places no orders.
 
+**For AI agents.** One job: tell whether a backtest or signal feed holds up after costs, luck and random entries. One command, no install or key: `npx -y github:naimkatiman/tradingrail audit --trades <export> --prices <candles> --trials <versions tried> --beat-random --format text`. It reads TradingView, MT4, MT5, freqtrade, backtesting.py and vectorbt exports. Exit 0 passed, 3 checked and failed, 1 bad input with a sentence saying why. MCP: `claude mcp add tradingrail -- npx -y github:naimkatiman/tradingrail mcp`. More in [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt).
+
 ![TradingRail demo: SignalProof on a synthetic gold example drops from +44.75R to +36.69R when spread and slippage double, then Checkup, Strategy Lab and FX exposure](docs/demo.gif)
 
 *Synthetic gold example. Doubling spread and slippage takes the result from +44.75R to +36.69R. One R is the planned entry-to-stop distance.*
@@ -38,7 +40,25 @@ Five ways a backtest fools you, and the check for each:
 | You tried 50 versions and kept the best | Sharpe on the unseen 30%, against what luck would show for that many tries | `--min-sharpe 1.5 --trials 50` |
 | A lucky run of wins | luck test, and 1,000 resampled runs of your own trades | `--require-edge` |
 
-Each check has its own section below.
+Each check has its own section below. The question most people bring is a backtester's trade list, the candles for that market and how many versions they tried:
+
+    npx -y github:naimkatiman/tradingrail audit --trades "RSI_Dip_Buyer_BINANCE_BTCUSDT_2026-10-30_7c1d2.csv" \
+      --prices BTCUSDT_60.csv --trials 30 --beat-random --format text
+
+```text
+  Verdict                  FAIL
+  Trades                   145 from 2026-02-03 to 2026-10-29 (win rate 47.6%)
+  Net result               +1464.31
+  Costs in the export      The prices and sizes in the export say about 1450.06 went to costs over 145 trades (10.00 a trade). At double that cost the net would be +14.25.
+  Market, buy and hold     +76.9% from 2026-02-03 to 2026-10-29
+  Random trades            ... 37% of 1,000 random sets did as well, so the timing adds nothing clear.
+  Sharpe, last 30%         ... 1.26 a year over 44 trades and 85 days. With 30 versions tried, luck alone would show about 4.32, and the chance it is truly above that is 7%. It is also below the bar of 1.50.
+  Versions tried           30. The last 30% is part of the same export these settings were chosen on, so it is not unseen data.
+
+  ✗ Random trades: failed (see above)
+```
+
+A strategy that made money in a market that rose 77%, did no better than random trades, and would barely break even at double the costs. The files are synthetic, from the agent pickup test. Signals work the same way, with `--signals` in place of `--trades`:
 
     npx -y github:naimkatiman/tradingrail audit --demo XAUUSD --format text
 
@@ -260,7 +280,7 @@ Give Claude, Codex, Gemini CLI, Cursor or any MCP client checks a strategy must 
 }
 ```
 
-ChatGPT's connectors and the xAI API connect only to servers they can reach over HTTPS, so they need `--http` running behind an HTTPS address. The Gemini and Grok chat apps can't add your own MCP servers yet; Gemini CLI and the xAI API can. Off a loopback address the HTTP server refuses file paths, so a hosted copy never reads its own disk. Agents then pass file contents as the `*Text` arguments.
+ChatGPT's connectors and the xAI API connect only to servers they can reach over HTTPS, so they need `--http` running behind an HTTPS address. The Grok app lets any user add an MCP server by its public URL ([xAI's connector docs](https://docs.grok.com/grok/connectors)), so it needs the same `--http` setup. Gemini CLI runs the server locally. Off a loopback address the HTTP server refuses file paths, so a hosted copy never reads its own disk. Agents then pass file contents as the `*Text` arguments.
 
 Tools: `check_backtest` for a backtest's trade list, `check_signals` for signals and candles, `check_sharpe` for a quoted Sharpe ratio and the number of versions tried, `check_lookahead` and `measure_broker_spreads`. `tradingrail mcp --all` adds `stress_test_strategy`, `verify_public_record` and `extract_telegram_signals`. Each answer starts with a verdict (passes, not proven, fails or too few to judge), one sentence, rounded numbers, warnings and a next step, under 4 KB; `detail: true` adds the full report. The server tells the agent which tool fits which data, and a wrong or misspelled argument comes back as an error naming the fix. Ask "check my TradingView backtest" or "is a Sharpe of 1.8 after 40 tries luck?". [llms.txt](llms.txt) is a short guide for AI assistants.
 

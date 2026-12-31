@@ -12,7 +12,7 @@ Use TradingRail when a user has a backtest, a trade list, trading signals or a T
 
 ## Pick the tool by what the user has
 
-- `check_backtest`: a backtest's trade list (TradingView "List of trades" CSV, freqtrade result .json or .zip, backtesting.py `stats['_trades']` CSV, vectorbt `records_readable` CSV, MT5 or MT4 report, or a trades CSV). Net, profit factor, drawdown, a resampled drawdown, an unseen-data Sharpe check and, with `pricesText`, a comparison with the same trades slid to random moments.
+- `check_backtest`: a backtest's trade list (TradingView "List of trades" CSV, freqtrade result .json or .zip, backtesting.py `stats['_trades']` CSV, vectorbt `records_readable` CSV, MT5 or MT4 report, or a trades CSV). Net, profit factor, drawdown, a resampled drawdown, the costs already in the export and the net at double them, a Sharpe check on the last 30% of trades with the luck level for `trials` versions and, with `pricesText`, the market's own move, a check that the two files keep the same clock and a comparison with the same trades slid to random moments. Pass `trials` whenever the user tried more than one version.
 - `check_signals`: signals with entry, stop and target, plus candles. The result in R after costs, a luck test, random entries in the same market and an unseen-data Sharpe. `failIfNetLte`, `requireEdge`, `requireBeatRandom` and `minSharpe` turn them into pass or fail.
 - `check_sharpe`: only numbers, a yearly Sharpe, how long the test ran and how many versions were tried. Says whether luck alone could explain it.
 - `check_lookahead`: two signal files from the same strategy, one from full prices and one from prices cut at a time. Any difference before the cut means the strategy read future prices.

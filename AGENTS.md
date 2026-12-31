@@ -1,3 +1,10 @@
+Using TradingRail
+=================
+
+- **Job:** check whether a backtest or signal feed holds up after costs, luck, random entries and look-ahead. Read-only, offline, places no orders.
+- **Command:** `npx -y github:naimkatiman/tradingrail audit --trades <export> --prices <candles> --trials <versions tried> --beat-random --format text` (`--signals` for entry, stop and target signals; `peek --run "<cmd>" --prices <file>` for look-ahead).
+- **Exit codes:** 0 passed, 3 checked and failed a bar you set, 1 bad input or a gate that cannot apply, always with a sentence saying why. MCP: `npx -y github:naimkatiman/tradingrail mcp` (tools check_backtest, check_signals, check_sharpe, check_lookahead, measure_broker_spreads).
+
 TradingRail contributor instructions
 ===================================
 

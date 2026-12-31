@@ -9,7 +9,7 @@ import { decode, FILE_LIMIT, number, readMarket, table } from '../lib/files.js'
 import { ZIP_MESSAGE, convertTradeList, TRADE_LIST_LABELS } from '../lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from '../lib/trade-summary.js'
 import { randomHolds, holdsSentence, marketMove } from '../lib/random-holds.js'
-import { clockCheck, clockSentence } from '../lib/clock-check.js'
+import { clockCheck, clockSentence, costInExport } from '../lib/clock-check.js'
 import { example, template, templates } from '../lib/examples.js'
 import { loadFiles, available } from '../lib/workspace.js'
 import { report, checkReport } from '../lib/reports.js'
@@ -239,6 +239,8 @@ async function runAudit(args) {
   }
   if (view === 'journal') {
     doc.tradeSummary = tradeSummary(data.trades, { minSharpe: params['min-sharpe'] ?? 1.5, trials: params.trials ?? 1, fraction: params.fraction ?? 0.3, gated: params['min-sharpe'] !== undefined })
+    const inside = costInExport(data.trades, fills)
+    if (inside) doc.tradeSummary.costInExport = inside
     if (data.market) {
       doc.tradeSummary.randomTrades = randomHolds(data.trades, data.market)
       doc.tradeSummary.market = marketMove(data.trades, data.market)
