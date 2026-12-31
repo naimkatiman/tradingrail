@@ -84,3 +84,21 @@ test('the cost already in an export comes from prices, size and net, and is left
   assert.equal(costInExport(futures, fl), null)
   assert.equal(costInExport(list.slice(0, 5), fl), null)
 })
+
+test('no cost guess for an account in another currency, bad rows stay out of the total, and a free backtest is named', async () => {
+  const { costInExport, costSentence } = await import('../lib/clock-check.js')
+  // A USD account trading USDJPY: price moves in yen, net in dollars, mostly winners.
+  const jpy = Array.from({ length: 50 }, (_, k) => ({ id: 'J' + k, dir: 1, lots: 10000, net: 0 }))
+  const fj = {}
+  jpy.forEach((t, k) => { const e = 150 + k * 0.01, x = e + (k % 13 ? 0.2 : -0.5); fj[t.id] = { entry: e, exit: x }; t.net = (x - e) * 10000 / x })
+  assert.equal(costInExport(jpy, fj), null)
+  const list = Array.from({ length: 41 }, (_, k) => ({ id: 'B' + k, dir: 1, lots: 1, net: 0 }))
+  const fb = {}
+  list.forEach((t, k) => { const e = 100 + k, x = e + (k % 3 ? 2 : -1); fb[t.id] = { entry: e, exit: x }; t.net = x - e - 0.1 })
+  list[40].net -= 3 // a funding charge or partial exit the prices don't explain
+  const c = costInExport(list, fb)
+  assert.equal(c.trades, 40)
+  assert.ok(Math.abs(c.cost - 4) < 1e-9)
+  const free = list.slice(0, 40).map(t => ({ ...t, net: t.net + 0.1 - 0.0001 }))
+  assert.match(costSentence(costInExport(free, fb)), /charged almost no costs/)
+})

@@ -52,7 +52,8 @@ Each check has its own section below. The question most people bring is a backte
   Costs in the export      The prices and sizes in the export say about 1450.06 went to costs over 145 trades (10.00 a trade). At double that cost the net would be +14.25.
   Market, buy and hold     +76.9% from 2026-02-03 to 2026-10-29
   Random trades            ... 37% of 1,000 random sets did as well, so the timing adds nothing clear.
-  Sharpe, last 30%         ... 1.26 a year over 44 trades and 85 days. With 30 versions tried, luck alone would show about 4.32, and the chance it is truly above that is 7%. It is also below the bar of 1.50, so it fails.
+  Sharpe, last 30%         ... 1.26 a year over 44 trades and 85 days. With 30 versions tried, luck alone would show about 4.32, and the chance it is truly above that is 7%. It is also below the bar of 1.50.
+  Versions tried           30. The last 30% is part of the same export these settings were chosen on, so it is not unseen data.
 
   ✗ Random trades: failed (see above)
 ```
