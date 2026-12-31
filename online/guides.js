@@ -11,7 +11,7 @@ export const guides = [
     slug: 'check-tradingview-strategy',
     title: 'Check a TradingView strategy backtest before you trade it',
     description: 'Drop the Strategy Tester List of trades into TradingRail to see the Sharpe on its later, unseen trades, how deep the drawdown could go, and whether its timing beat random trades in the same market.',
-    lead: 'A Strategy Tester report shows the backtest at its best. Drop its List of trades into TradingRail Checkup and three checks run on it: the Sharpe of the later trades the strategy was not tuned on, how deep the drawdown could go if the next trades look like these, and whether the timing beat the same trades slid to random moments in that market.',
+    lead: 'A Strategy Tester report shows the backtest at its best. Drop its List of trades into TradingRail Checkup and three checks run on it: the Sharpe of the later 30% of trades, which a strategy tuned on the whole test often cannot keep, how deep the drawdown could go if the next trades look like these, and whether the timing beat the same trades slid to random moments in that market.',
     sections: [
       ['Export the trades from TradingView', `<ol>
         <li>Open the chart with your strategy and the <b>Strategy Tester</b> panel below it.</li>
