@@ -19,10 +19,14 @@ const routes = {
   signals:['Test my signals',['prices','signals']],
   lab:['Test a strategy',['prices']],
   replay:['Practice',['prices']],
-  journal:['Review trades',['trades']],
+  journal:['Review trades',['trades','prices']],
   risk:['Check equity',['equity']],
   all:['Mix files',['prices','signals','trades','equity']]
 }
+// Slots a route shows but does not need. Candles beside trades let the Checkup compare them with
+// random trades in the same market.
+const optional = {journal:['prices']}
+const optionalHints = {prices:'Optional · candles for the same market, to compare with random trades'}
 const symbols = {prices:'chart',signals:'signals',trades:'journal',equity:'risk'}
 const hints = {prices:'Price CSV · Candles or bid/ask ticks',signals:'Signal CSV or Telegram JSON',trades:'MT4, MT5, TradingView or freqtrade, or trade CSV',equity:'Balance, equity and cash flows'}
 
@@ -69,7 +73,7 @@ function importForm(view) {
 
 export function syncImport(form) {
   const mode=form.querySelector('#use-case').value
-  const needed=routes[mode][1]
+  const needed=routes[mode][1],spare=optional[mode]??[]
   let count=0
   for(const key of Object.keys(fields)){
     const slot=form.querySelector('[data-slot="'+key+'"]')
@@ -77,12 +81,16 @@ export function syncImport(form) {
     slot.hidden=!needed.includes(key)
     slot.classList.toggle('selected',Boolean(file))
     slot.querySelector('.remove-file').hidden=!file
-    slot.querySelector('small').textContent=file?file.name:hints[key]
+    slot.querySelector('small').textContent=file?file.name:spare.includes(key)?optionalHints[key]:hints[key]
     slot.querySelector('.pick').innerHTML=icon(file?'check':'plus',20)
     if (!slot.hidden && file) count++
   }
   form.querySelector('.telegram-help').hidden=!needed.includes('signals')
-  form.querySelector('.file-tally').textContent=mode==='all'?count+' selected':count+' of '+needed.length+' selected'
+  // Optional slots go last in the page itself, so keyboard order matches what is seen.
+  const drops=form.querySelector('.drops')
+  for(const key of [...Object.keys(fields).filter(k=>!spare.includes(k)),...spare])drops.append(form.querySelector('[data-slot="'+key+'"]'))
+  const required=needed.length-spare.length
+  form.querySelector('.file-tally').textContent=mode==='all'?count+' selected':spare.length?count+' selected':count+' of '+required+' selected'
   form.querySelector('#problem').textContent=''
   form.querySelector('#problem').className=''
 }
