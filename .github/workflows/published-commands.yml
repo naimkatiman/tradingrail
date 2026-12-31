@@ -1,0 +1,41 @@
+name: published commands
+
+# Runs every command the README, llms.txt and the plugin tell people to run, from an empty folder,
+# exactly as a stranger or an AI agent would. Weekly, and on demand.
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: npx from GitHub, in an empty folder
+        working-directory: ${{ runner.temp }}
+        run: |
+          npx -y github:naimkatiman/tradingrail --version
+          npx -y github:naimkatiman/tradingrail audit --demo XAUUSD --format text
+          npx -y github:naimkatiman/tradingrail init --kind trades
+          npx -y github:naimkatiman/tradingrail audit --trades tradingrail/trades.csv --trials 10 --format text
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | npx -y github:naimkatiman/tradingrail mcp | grep -q check_backtest
+      - uses: actions/checkout@v4
+        with:
+          path: repo
+      - name: the plugin, copied alone into an empty folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/plugin/work" && cp -r repo/plugins/tradingrail "$RUNNER_TEMP/plugin/"
+          cd "$RUNNER_TEMP/plugin/work"
+          node ../tradingrail/skills/check-backtest/scripts/bin/tradingrail.js audit --demo XAUUSD --format text
+          node ../tradingrail/skills/check-backtest/scripts/bin/tradingrail.js init --kind trades
+          node ../tradingrail/skills/check-backtest/scripts/bin/tradingrail.js audit --trades tradingrail/trades.csv --format text

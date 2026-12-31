@@ -14,6 +14,10 @@ From an agent pickup test on a TradingView list of trades:
 - `--spread`, `--slip`, `--fee`, `--delay`, `--minutes` and `--gap` on a trade list stop with exit 1 instead of being ignored.
 - A gate that cannot apply, such as `--require-edge` on a trade list or `--beat-random` without candles, exits 1 (usage), not 3 (failed).
 - A failed gate prints once, and stderr says "TradingRail check failed".
+- With prices and sizes in a trade list, the report says how much went to costs and what the net would be at double that.
+- A Claude Code plugin, TradingRail Backtest Check, in `plugins/tradingrail/` with the `check-backtest` skill and 12 pickup prompts. Install with `/plugin marketplace add naimkatiman/tradingrail` and `/plugin install tradingrail@tradingrail`. `scripts/build-plugin.js` copies the engine in from the source, and a test fails when the copy is out of date.
+- A weekly workflow runs every published command from an empty folder on Node 22 and 24.
+- A missing file says which path was tried and from which folder, instead of a bare system error. `template --help` prints its usage.
 - `check_backtest` says it is for overfit or lucky results and points to `check_lookahead` for look-ahead bias.
 
 1.5.0

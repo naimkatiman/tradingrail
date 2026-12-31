@@ -559,6 +559,10 @@ async function runPeekCommand(v) {
 
 function runTemplate(args) {
   const [kind, symbol = 'XAUUSD'] = args
+  if (kind === '--help' || kind === '-h') {
+    console.log(`Usage: tradingrail template <${Object.keys(templates).join('|')}> [XAUUSD|BTCUSDT]\n\nPrints a sample file with the columns each input needs.`)
+    return
+  }
   if (!kind || !(kind in templates)) throw Error('Choose a template: ' + Object.keys(templates).join(', ') + '.')
   if (!['XAUUSD', 'BTCUSDT'].includes(symbol)) throw Error('Sample symbols are XAUUSD and BTCUSDT.')
   process.stdout.write(template(kind, symbol))
@@ -603,6 +607,10 @@ async function main() {
 }
 
 main().catch(err => {
-  console.error(err.message)
+  // A system error says what was wrong in words a person or an agent can act on.
+  if (err?.code === 'ENOENT') console.error(`No file at ${JSON.stringify(err.path)}. Check the path, relative to ${JSON.stringify(process.cwd())}.`)
+  else if (err?.code === 'EISDIR') console.error(`${JSON.stringify(err.path)} is a folder. Give the path of a file inside it.`)
+  else if (err?.code === 'EACCES' || err?.code === 'EPERM') console.error(`No permission to read ${JSON.stringify(err.path)}.`)
+  else console.error(err.message)
   process.exitCode = 1
 })

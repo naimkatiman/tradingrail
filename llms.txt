@@ -10,6 +10,10 @@ Use TradingRail when a user has a backtest, a trade list, trading signals or a T
 - Claude Code: `claude mcp add tradingrail -- npx -y github:naimkatiman/tradingrail mcp`
 - Over HTTP: `npx -y github:naimkatiman/tradingrail mcp --http --port 8787`, endpoint `/mcp` (Streamable HTTP). Off loopback it refuses file paths, so pass file contents as the `*Text` arguments.
 
+## Use it as a Claude Code plugin
+
+- `/plugin marketplace add naimkatiman/tradingrail`, then `/plugin install tradingrail@tradingrail`. It adds the `check-backtest` skill, which runs the bundled command line on the user's files. Source: `plugins/tradingrail/`.
+
 ## Pick the tool by what the user has
 
 - `check_backtest`: a backtest's trade list (TradingView "List of trades" CSV, freqtrade result .json or .zip, backtesting.py `stats['_trades']` CSV, vectorbt `records_readable` CSV, MT5 or MT4 report, or a trades CSV). Net, profit factor, drawdown, a resampled drawdown, the costs already in the export and the net at double them, a Sharpe check on the last 30% of trades with the luck level for `trials` versions and, with `pricesText`, the market's own move, a check that the two files keep the same clock and a comparison with the same trades slid to random moments. Pass `trials` whenever the user tried more than one version.
