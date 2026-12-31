@@ -124,3 +124,4 @@
   .demo-notice { flex-wrap:wrap }
   .size-plot { height:200px } .scale-top strong { font-size:38px }
 }
+.trade-checks { padding:10px var(--pad) }
