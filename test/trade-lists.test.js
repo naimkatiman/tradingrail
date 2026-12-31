@@ -116,7 +116,7 @@ test('CLI: gates work on trade lists, and --min-sharpe fails closed on too littl
   assert.match(low.stderr, /Expectancy 307\.1275 <= threshold 400/)
   const sharpe = run(['audit', '--trades', fixture, '--min-sharpe', '1.5', '--quiet'])
   assert.equal(sharpe.status, 3)
-  assert.match(sharpe.stderr, /Too little unseen data to judge: \d+ trades/)
+  assert.match(sharpe.stderr, /Too little data in the last 30% to judge: \d+ trades/)
   const dir = await mkdtemp(join(tmpdir(), 'tr-ft-'))
   const path = join(dir, 'backtest-result.json')
   await writeFile(path, freqtrade([ft(0), ft(1), ft(2)]))
@@ -281,4 +281,44 @@ test('a vectorbt list from one price series asks for the market instead of using
   const two = head + row(0, 'GOOG') + row(1, 'MSFT')
   assert.deepEqual(loadFiles({ trades: convertTradeList(two, {}, table).csv }).trades.map(t => t.symbol), ['GOOG', 'MSFT'])
   assert.throws(() => convertTradeList(head + row(0, 'Close') + row(1, 'Open'), {}, table), /portfolio columns/)
+})
+
+test('pickup test: --trials shows the luck level even when the Sharpe is under the bar, and the last 30% is not called unseen', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tr-trials-'))
+  const path = join(dir, 'trades.csv')
+  const day = 864e5, start = Date.UTC(2025, 0, 1)
+  await writeFile(path, 'id,open_time,close_time,symbol,side,lots,net\n' + Array.from({ length: 150 }, (_, i) =>
+    `T${i},${new Date(start + i * 2 * day).toISOString()},${new Date(start + i * 2 * day + 5 * 36e5).toISOString()},BTCUSDT,BUY,1,${[12, -9, 7, -10, 4][i % 5]}`).join('\n') + '\n')
+  const one = run(['audit', '--trades', path, '--trials', '1', '--format', 'text']).stdout
+  const thirty = run(['audit', '--trades', path, '--trials', '30', '--format', 'text']).stdout
+  assert.notEqual(one, thirty)
+  assert.match(thirty, /With 30 versions tried, luck alone would show about \d+\.\d\d/)
+  assert.match(thirty, /Versions tried\s+30\. The last 30% is part of the same export/)
+  assert.doesNotMatch(thirty, /Unseen-part|unseen data to judge/)
+  const { callAgentTool } = await import('../mcp.js')
+  const answer = await callAgentTool('check_backtest', { tradesPath: path, trials: 30 })
+  assert.ok(answer.warnings.some(w => /30 versions were tried/.test(w)))
+  assert.ok(Number.isFinite(answer.numbers.luck_level_sharpe))
+})
+
+test('the CLI flags a trade list kept on another clock and refuses cost flags it would ignore', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tr-clock-'))
+  const HOUR = 36e5, start = Date.UTC(2026, 0, 5)
+  const iso = ms => new Date(ms).toISOString().slice(0, 16).replace('T', ' ')
+  const prices = ['time,symbol,open,high,low,close']
+  for (let i = 0; i < 1500; i++) prices.push(`${new Date(start + i * HOUR).toISOString()},BTCUSDT,${100 + i},${100.8 + i},${99.8 + i},${100.6 + i}`)
+  await writeFile(join(dir, 'BTCUSDT_60.csv'), prices.join('\n') + '\n')
+  const rows = ['Trade #,Type,Signal,Date/Time,Price USDT,Quantity,Net P&L USDT']
+  for (let k = 0; k < 35; k++) {
+    const a = 10 + k * 40, b = a + 5, shift = 8 * HOUR
+    rows.push(`${k + 1},Exit long,x,${iso(start + b * HOUR + shift)},${100.3 + b},1,${k % 3 ? 5 : -4}`)
+    rows.push(`${k + 1},Entry long,x,${iso(start + a * HOUR + shift)},${100.3 + a},1,${k % 3 ? 5 : -4}`)
+  }
+  const list = join(dir, 'Test_BINANCE_BTCUSDT_2026-03-01_ab12c.csv')
+  await writeFile(list, rows.join('\n') + '\n')
+  const out = run(['audit', '--trades', list, '--prices', join(dir, 'BTCUSDT_60.csv'), '--format', 'text'])
+  assert.match(out.stdout, /Clock check\s+Only \d+% of 70 trade prices sit inside their candles, but 100% do if the trade times move 8 hours earlier/)
+  const cost = run(['audit', '--trades', list, '--spread', '2', '--quiet'])
+  assert.equal(cost.status, 1)
+  assert.match(cost.stderr, /--spread models costs when replaying signals/)
 })

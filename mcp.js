@@ -7,7 +7,8 @@ import { isZip, freqtradeFromZip } from './lib/zip.js'
 import { decode, FILE_LIMIT, readMarket, table } from './lib/files.js'
 import { ZIP_MESSAGE, convertTradeList } from './lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from './lib/trade-summary.js'
-import { randomHolds, holdsSentence } from './lib/random-holds.js'
+import { randomHolds, holdsSentence, marketMove } from './lib/random-holds.js'
+import { clockCheck } from './lib/clock-check.js'
 import { example } from './lib/examples.js'
 import { loadFiles, analyze } from './lib/workspace.js'
 import { edgeSentence } from './lib/edge.js'
@@ -138,7 +139,7 @@ const ALL_TOOLS = [
   },
   {
     name: 'check_backtest',
-    description: 'Use this when the user has a list of closed trades or a backtest export (TradingView List of trades CSV, MT5 or MT4 report, freqtrade result, backtesting.py or vectorbt trades) and asks whether the result holds up. Answers with a verdict (passes, not proven, fails, too few to judge), one sentence, rounded numbers, warnings and a next step; detail: true adds the full report. Not for live prices or trade ideas. Runs Checkup on closed positions to inspect net result, profit factor, drawdown, losing runs, entry-hour patterns, oversize/post-loss flags, charges and an unseen-data Sharpe check. Accepts a trades CSV, an English MT5 Positions or MT4 Detailed Statement HTML report, a TradingView Strategy Tester "List of trades" CSV (give symbol unless the file keeps TradingView\'s download name), a freqtrade backtest result JSON or ZIP (give strategy when it holds several), a backtesting.py stats["_trades"] CSV or a vectorbt records_readable CSV (give symbol for these two unless vectorbt names it). Results are in the account currency.',
+    description: 'Use this when the user has a list of closed trades or a backtest export (TradingView List of trades CSV, MT5 or MT4 report, freqtrade result, backtesting.py or vectorbt trades) and asks whether the result holds up, is overfit or is luck. Answers with a verdict (passes, not proven, fails, too few to judge), one sentence, rounded numbers, warnings and a next step; detail: true adds the full report. Compares the trades with random trades in the same market (give pricesPath), and gives a Sharpe check on the last 30% of trades with the luck level for the number of versions tried. To test the strategy code itself for look-ahead bias (peeking at future candles), use check_lookahead. Not for live prices or trade ideas. Inspects net result, profit factor, drawdown, losing runs, entry-hour patterns, oversize/post-loss flags and charges. Accepts a trades CSV, an English MT5 Positions or MT4 Detailed Statement HTML report, a TradingView Strategy Tester "List of trades" CSV (give symbol unless the file keeps TradingView\'s download name), a freqtrade backtest result JSON or ZIP (give strategy when it holds several), a backtesting.py stats["_trades"] CSV or a vectorbt records_readable CSV (give symbol for these two unless vectorbt names it). Results are in the account currency.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -263,6 +264,7 @@ async function loadDataset(args, requiredKinds) {
     return example(args.demo)
   }
   const files = {}
+  let fills = null
   if (args?.pricesPath && args?.pricesText) throw Error('Supply pricesPath or pricesText, not both.')
   if (args?.signalsPath && args?.signalsText) throw Error('Supply signalsPath or signalsText, not both.')
   if (args?.tradesPath && args?.tradesText) throw Error('Supply tradesPath or tradesText, not both.')
@@ -274,16 +276,19 @@ async function loadDataset(args, requiredKinds) {
   else if (args?.tradesText) files.trades = String(args.tradesText)
   if (files.trades) {
     const list = convertTradeList(files.trades, { symbol: args?.symbol, filename: args?.tradesPath, strategy: args?.strategy }, table)
-    if (list) files.trades = list.csv
+    if (list) { files.trades = list.csv; fills = list.fills }
   }
   for (const kind of requiredKinds) {
     if (!files[kind]) throw Error(`Missing required input: ${kind} (or pass demo: "XAUUSD").`)
   }
-  return loadFiles(files, {
+  const data = loadFiles(files, {
     symbol: args?.symbol,
     offset: asFiniteNumber(args?.offset, 'offset') ?? 0,
     interval: (asFiniteNumber(args?.interval, 'interval') ?? 0) * 1000
   })
+  // Kept off the enumerable data so no report or digest can pick it up.
+  if (fills) Object.defineProperty(data, 'fills', { value: fills })
+  return data
 }
 
 /** The tool as an agent calls it: job-named, short answer first. */
@@ -394,7 +399,7 @@ export async function callMcpTool(name, args = {}) {
     const summary = tradeSummary(data.trades, { minSharpe: asFiniteNumber(args.minSharpe, 'minSharpe') ?? 1.5, trials: asFiniteNumber(args.trials, 'trials') ?? 1 })
     return {
       ...doc,
-      tradeSummary: randomTrades ? { ...summary, randomTrades } : summary,
+      tradeSummary: randomTrades ? { ...summary, randomTrades, market: marketMove(data.trades, data.market), clock: clockCheck(data.trades, data.fills, data.market) } : summary,
       randomSentence: randomTrades ? holdsSentence(randomTrades) : null,
       sharpeSentence: summary.sharpeGate ? tradeSharpeSentence(summary.sharpeGate) : null,
       timingSummary: review.timing.map(({ label, count, net }) => ({ label, count, net })),

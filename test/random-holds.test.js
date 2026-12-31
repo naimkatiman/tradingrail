@@ -67,7 +67,7 @@ test('CLI: --prices beside --trades picks the journal view, prints random trades
   assert.equal(gate.status, 3)
   assert.match(gate.stderr, /adds nothing clear|moved against/)
   const alone = run(['--trades', 'trades.csv', '--beat-random', '--quiet'])
-  assert.equal(alone.status, 3)
+  assert.equal(alone.status, 1)
   assert.match(alone.stderr, /needs --prices/)
   const { callMcpTool } = await import('../mcp.js')
   const out = await callMcpTool('audit_trade_journal', { tradesPath: join(dir, 'trades.csv'), pricesPath: join(dir, 'prices.csv') })
