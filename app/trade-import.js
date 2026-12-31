@@ -15,7 +15,8 @@ export function chartSymbol(name) {
 /** A row error in a converted list names the backtester's own trade, not the converted CSV's row. */
 export function convertedRow(message, csv) {
   return message.replace(/\bRecord (\d+) · /, (all, n) => {
-    const id = String(csv).split(/\r?\n/)[+n]?.split(',')[0]
+    let id
+    try { id = table(String(csv))[n - 1]?.id } catch { id = null }
     return id ? `Trade ${id} · ` : all
   })
 }

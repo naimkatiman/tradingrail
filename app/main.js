@@ -423,7 +423,10 @@ async function load(event) {
     if(files.prices&&files.trades&&!options.symbol){
       options.symbol=chartSymbol(names.prices)??''
       if(!options.symbol){
-        const markets=new Set(loadFiles({trades:files.trades},options).trades.map(t=>t.symbol))
+        let alone
+        try{alone=loadFiles({trades:files.trades},options)}
+        catch(err){throw listNote&&/^trades · /.test(err.message)?Error(convertedRow(err.message,files.trades)):err}
+        const markets=new Set(alone.trades.map(t=>t.symbol))
         if(markets.size===1){options.symbol=[...markets][0];priceNote=' Candles read as '+options.symbol+'.'}
       }
     }
