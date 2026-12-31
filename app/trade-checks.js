@@ -57,8 +57,12 @@ const chip=(key,title,[text,tone],said)=>`<li class="ev-chip" data-ev="${key}" d
 
 export function tradeChecks(ctx){
   const trades=ctx.data.trades
+  // A broker demo is settled deals in broker units, not a strategy's record, so it gets no verdicts.
   if(!trades?.length||ctx.data.broker)return ''
-  const {summary,random,failed,symbols,other}=checks(trades,ctx.data.market)
+  // A check that cannot run must never take the rest of the Checkup down with it.
+  let found
+  try{found=checks(trades,ctx.data.market)}catch{return ''}
+  const {summary,random,failed,symbols,other}=found
   const gate=summary.sharpeGate
   const gateSaid=gate?tradeSharpeSentence(gate,{verdict:false}):'No closed trades to judge.'
   const stressSaid=stressSentence(summary.stress),randomSaid=randomText(random,failed,symbols,other)
