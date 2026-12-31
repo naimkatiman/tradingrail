@@ -421,7 +421,8 @@ async function load(event) {
     // market every trade is in, so the random-trades check can run without typing it.
     let priceNote=''
     // A price file's usual name (TradingView, MetaTrader 5, Binance) names its market.
-    if(files.prices&&!options.symbol)options.symbol=chartSymbol(names.prices)??''
+    // Not beside signals: a broker suffix in the name (EURUSD.r) would stop the signals matching.
+    if(files.prices&&!files.signals&&!options.symbol)options.symbol=chartSymbol(names.prices)??''
     if(files.prices&&files.trades&&!options.symbol){
       let alone
       try{alone=loadFiles({trades:files.trades},options)}

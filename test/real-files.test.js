@@ -91,6 +91,10 @@ test('price files as data sites and exchanges write them', async () => {
   assert.throws(() => readMarket('1,2,3,4\n5,6,7,8\n', { symbol: 'X' }), /no header row/)
   const slash = Array.from({ length: 20 }, (_, i) => `${i + 3}/11/2025 9:00,10,11,9,10`)
   assert.equal(readMarket('time,open,high,low,close\n' + slash.join('\n'), { symbol: 'XAUUSD' }).bars[0].t, Date.UTC(2025, 10, 3, 9))
+  const { timestamp } = await import('../lib/files.js')
+  assert.throws(() => timestamp('2025-01-02'), /Use YYYY-MM-DD HH:mm/) // signals and trades stay strict
+  const both = readMarket('date,timestamp,open,high,low,close\n2025-01-02,2025-01-02 09:00,1,2,0.5,1\n2025-01-02,2025-01-02 10:00,1,2,0.5,1\n', { symbol: 'XAUUSD' })
+  assert.equal(both.step, 36e5)
   assert.equal(chartSymbol('XAUUSD_H1_202511030000_202512030000.csv'), 'XAUUSD')
   assert.equal(chartSymbol('EURUSD.r_M15_202511030000_202512030000.csv'), 'EURUSD.R')
   assert.equal(chartSymbol('BTCUSDT-1h-2025-11.csv'), 'BTCUSDT')
