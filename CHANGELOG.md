@@ -16,6 +16,8 @@ From an agent pickup test on a TradingView list of trades:
 - A failed gate prints once, and stderr says "TradingRail check failed".
 - With prices and sizes in a trade list, the report says how much went to costs and what the net would be at double that.
 - A Claude Code plugin, TradingRail Backtest Check, in `plugins/tradingrail/` with the `check-backtest` skill and 12 pickup prompts. Install with `/plugin marketplace add naimkatiman/tradingrail` and `/plugin install tradingrail@tradingrail`. `scripts/build-plugin.js` copies the engine in from the source, and a test fails when the copy is out of date.
+- The website's llms.txt lists the GitHub install commands, the new tool names and the plugin.
+- A golden test writes the same twelve trades in every backtester format and checks they give the same net and the same costs.
 - A weekly workflow runs every published command from an empty folder on Node 22 and 24.
 - A missing file says which path was tried and from which folder, instead of a bare system error. `template --help` prints its usage.
 - `check_backtest` says it is for overfit or lucky results and points to `check_lookahead` for look-ahead bias.

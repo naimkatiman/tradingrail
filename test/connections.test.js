@@ -105,7 +105,7 @@ test('public pages have separate hashed scripts and the download permits no conn
   assert.deepEqual([...ogBytes.subarray(0,8)],[137,80,78,71,13,10,26,10])
   assert.match(await read('public/robots.txt'),/Sitemap: https:\/\/tradingrail\.com\/sitemap\.xml/)
   assert.match(await read('public/sitemap.xml'),/https:\/\/tradingrail\.com\/quotes\//)
-  assert.match(await read('public/llms.txt'),/npx tradingrail mcp/)
+  assert.match(await read('public/llms.txt'),/npx -y github:naimkatiman\/tradingrail mcp\b[^]*check_backtest/)
   for(const name of ['demo','quotes']){
     const page=await read('public/'+name+'/index.html')
     const blocks=[...page.matchAll(/<(script|style)>([\s\S]*?)<\/\1>/g)]
