@@ -81,3 +81,13 @@
   .fx-full .sp-head { padding-top:6px; padding-bottom:0 }
   .fx-full .fx-plot, .fx-full .fx-chart .space { min-height:max(180px,calc(100dvh - 190px)) }
 }
+
+/* The same window for five pairs */
+.fx-compare { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); margin:6px var(--pad) 2px; border:1px solid var(--line-2); border-radius:var(--radius); overflow:hidden }
+.fx-compare button { display:flex; flex-direction:column; align-items:center; gap:1px; min-height:max(40px,var(--hit)); padding:5px 2px; font-size:12.5px; line-height:1.3; color:var(--ink-2); border-radius:0 }
+.fx-compare button+button { border-left:1px solid var(--line-2) }
+.fx-compare button b { font-size:14px }
+.fx-compare button:hover { background:var(--hover) }
+.fx-compare button[aria-pressed=true] { background:var(--brand-weak); color:var(--brand-dark); box-shadow:inset 0 -3px var(--brand) }
+.fx-compare :focus-visible { outline-offset:-3px }
+.fx-invalid .fx-compare { opacity:.45 }

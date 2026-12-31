@@ -1,4 +1,5 @@
 import { polarity } from '../lib/levels.js'
+import { exposures } from '../lib/reference.js'
 import { windowChart, periodScene, headline } from './reference-chart.js'
 import { windowTable } from './reference-table.js'
 import { spaceTools, connectSpace } from './space.js'
@@ -42,6 +43,7 @@ export function mountMarket(el,lite,save){
       <div class="fx-periods" role="group" aria-label="Holding period, with each period's change for the shown end date">${periods.map(n=>`<button type="button" data-fx="steps" value="${n}"><span>${days(n)}</span><b class="tone"></b></button>`).join('')}</div>
       <button type="button" class="step fx-expand" aria-pressed="false" aria-label="Show the chart full screen" title="Full screen">${icon('expand',16)}</button>
       <div class="fx-chart"></div>
+      <div class="fx-compare" role="group" aria-label="The same window for five pairs">${pairs.map(p=>`<button type="button" data-pair="${p}"><span>${p}</span><b class="tone"></b></button>`).join('')}</div>
       <div class="fx-reader">
         <div class="sp-steps"><button type="button" class="step" data-move="-1" aria-label="Previous window">${icon('left',16)}</button><button type="button" class="step" data-move="1" aria-label="Next window">${icon('right',16)}</button></div>
         <div class="fx-jumps" role="group" aria-label="Jump to a window">${[0,1,2].map(k=>`<button type="button" data-fx="jump" value="${k}"></button>`).join('')}</div>
@@ -79,6 +81,21 @@ export function mountMarket(el,lite,save){
   const units=q('#fx-units'),result=q('.fx-result'),place=q('.fx-chart'),pair=q('#fx-pair'),limit=q('#fx-limit'),field=q('#num-fx-limit')
   const jump=all('[data-fx="jump"]'),sizes=all('[data-size]'),chips=all('[data-fx="steps"]'),moves=all('[data-move]')
   const table=windowTable(q('.fx-below'))
+  // The shown window for each of the five pairs: same side, period and end date, as a change in
+  // percent so pairs with different quote currencies compare. One pass per period and side.
+  const compare=all('[data-pair]'),others=new Map()
+  function compareAt(end){
+    const key=fx.steps+':'+fx.side
+    if(!others.has(key))others.set(key,new Map(pairs.map(p=>[p,new Map(exposures(rows,p,1,fx.steps,fx.side).map(w=>[w.end,w.change]))])))
+    const byPair=others.get(key)
+    for(const b of compare){
+      const v=byPair.get(b.dataset.pair).get(end),out=b.querySelector('b')
+      out.textContent=Number.isFinite(v)?signed(v*100)+'%':'n/a'
+      out.dataset.tone=Number.isFinite(v)?polarity(v).tone:'flat'
+      b.setAttribute('aria-pressed',String(b.dataset.pair===fx.pair))
+      b.setAttribute('aria-label',b.dataset.pair+', '+(fx.side===1?'long':'short')+', '+(Number.isFinite(v)?signed(v*100)+'%':'no window')+' over the same '+days(fx.steps)+' to '+date(end))
+    }
+  }
   pair.value=fx.pair
   let span_=null,windows=[],indices=[],current=-1,ceiling=1,scene=null,draw=null
   // The headline and every period button state the shown window: the
@@ -95,6 +112,7 @@ export function mountMarket(el,lite,save){
     write('rates',fx.pair+' '+rate(p.from)+' → '+rate(p.to))
     result.classList.toggle('loss',p.pnl<0)
     result.classList.toggle('gain',p.pnl>0)
+    compareAt(p.end)
     const slot=i+fx.steps
     for(const b of chips){
       const n=+b.value,v=span_.bySlot[n][slot],out=b.querySelector('b')
@@ -194,6 +212,7 @@ export function mountMarket(el,lite,save){
   limit.oninput=()=>setLimit(+limit.value)
   units.oninput=()=>update()
   pair.onchange=()=>{fx.pair=pair.value;update()}
+  for(const b of compare)b.onclick=()=>{if(b.dataset.pair!==fx.pair){fx.pair=pair.value=b.dataset.pair;update()}}
   for(const b of all('[data-limit]'))b.onclick=()=>setLimit(+b.dataset.limit)
   sizes.forEach(b=>b.onclick=()=>{units.value=String(Math.floor(fx.units*Number(b.dataset.size)));update();if(b.disabled)units.focus({preventScroll:true})})
   jump.forEach((b,i)=>b.onclick=()=>point(indices[i]))
