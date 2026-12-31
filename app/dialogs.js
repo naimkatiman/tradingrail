@@ -82,11 +82,13 @@ export function syncImport(form) {
     slot.classList.toggle('selected',Boolean(file))
     slot.querySelector('.remove-file').hidden=!file
     slot.querySelector('small').textContent=file?file.name:spare.includes(key)?optionalHints[key]:hints[key]
-    slot.style.order=spare.includes(key)?'1':''
     slot.querySelector('.pick').innerHTML=icon(file?'check':'plus',20)
     if (!slot.hidden && file) count++
   }
   form.querySelector('.telegram-help').hidden=!needed.includes('signals')
+  // Optional slots go last in the page itself, so keyboard order matches what is seen.
+  const drops=form.querySelector('.drops')
+  for(const key of [...Object.keys(fields).filter(k=>!spare.includes(k)),...spare])drops.append(form.querySelector('[data-slot="'+key+'"]'))
   const required=needed.length-spare.length
   form.querySelector('.file-tally').textContent=mode==='all'?count+' selected':spare.length?count+' selected':count+' of '+required+' selected'
   form.querySelector('#problem').textContent=''

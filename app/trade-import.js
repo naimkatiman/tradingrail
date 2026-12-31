@@ -9,7 +9,7 @@ import { convertTradeList, symbolFromFilename } from '../lib/trade-lists.js'
 /** The market in TradingView's chart export name, for example "OANDA_XAUUSD, 60.csv". */
 export function chartSymbol(name) {
   const base = String(name ?? '').split(/[\\/]/).pop()
-  return /^(?:[A-Z0-9]+_)?([A-Z0-9.!]{2,24}), ?\w+(?:[ _(][^,]*)?\.(?:csv|txt)$/.exec(base)?.[1].replace(/!.*$/, '') ?? null
+  return /^(?:[A-Z0-9]+_)*([A-Z0-9.!]{2,24}), ?\w+(?:[ _(][^,]*)?\.(?:csv|txt)$/i.exec(base)?.[1].toUpperCase().replace(/!.*$/, '') ?? null
 }
 
 export function tradeList(text,symbol,filename){

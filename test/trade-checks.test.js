@@ -39,6 +39,8 @@ test('TradingView chart export names its market in the file name', () => {
   assert.equal(chartSymbol('OANDA_XAUUSD, 60.csv'), 'XAUUSD')
   assert.equal(chartSymbol('BINANCE_BTCUSDT, 1D_8f3a1.csv'), 'BTCUSDT')
   assert.equal(chartSymbol('C:\\Downloads\\FX_EURUSD, 15 (1).csv'), 'EURUSD')
+  assert.equal(chartSymbol('FX_IDC_EURUSD, 60.CSV'), 'EURUSD')
+  assert.equal(chartSymbol('oanda_xauusd, 60.csv'), 'XAUUSD')
   assert.equal(chartSymbol('prices.csv'), null)
   assert.equal(chartSymbol('RSI_Strategy_BINANCE_BTCUSDT_2026-01-05.csv'), null)
 })
