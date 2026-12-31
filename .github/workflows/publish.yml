@@ -56,7 +56,7 @@ jobs:
           mkdir -p /tmp/smoke && cd /tmp/smoke
           npm install --no-save "$GITHUB_WORKSPACE"/tradingrail-*.tgz
           npx --no-install tradingrail audit --demo XAUUSD --format text
-          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' | npx --no-install tradingrail mcp | grep -q '"serverInfo"'
+          node "$GITHUB_WORKSPACE/scripts/mcp-contract.js" npx --no-install tradingrail mcp
       - name: Publish
         if: github.event_name == 'release' || inputs.dry-run == false
         env:
