@@ -33,16 +33,16 @@ inputs:
     description: Price file clock offset in minutes east of UTC.
     required: false
   spread:
-    description: Round-trip spread in basis points.
+    description: Round-trip spread in basis points, for signals. Leave it out with trades, whose net already holds the costs.
     required: false
   slip:
-    description: Per-side slippage in basis points.
+    description: Per-side slippage in basis points, for signals. Leave it out with trades, whose net already holds the costs.
     required: false
   fee:
-    description: Round-trip fee in basis points.
+    description: Round-trip fee in basis points, for signals. Leave it out with trades, whose net already holds the costs.
     required: false
   delay:
-    description: Entry delay in seconds after each signal.
+    description: Entry delay in seconds after each signal, for signals. Leave it out with trades, whose net already holds the costs.
     required: false
   fail-if-net-lte:
     description: Fail when the after-cost net result in R is at or below this value.

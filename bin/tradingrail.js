@@ -147,7 +147,11 @@ function evaluateGates(doc, gates) {
   if (gates.beatRandom) {
     const holds = doc.tradeSummary?.randomTrades
     if (doc.beatRandom) { if (doc.beatRandom.status !== 'beats') failures.push(randomSentence(doc.beatRandom)) }
-    else if (holds) { if (holds.status !== 'beats') failures.push(holdsSentence(holds)) }
+    else if (holds) {
+      // On files kept on different clocks the random-trade result means nothing, so it cannot pass.
+      if (doc.tradeSummary.clock && doc.tradeSummary.clock.status !== 'match') failures.push(clockSentence(doc.tradeSummary.clock))
+      else if (holds.status !== 'beats') failures.push(holdsSentence(holds))
+    }
     else throw new UsageError(traded ? '--beat-random on a trade list needs --prices with candles for the same market.' : '--beat-random needs signals or lab view.')
   }
   if (gates.minSharpe !== undefined) {

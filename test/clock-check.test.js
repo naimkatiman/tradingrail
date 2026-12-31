@@ -32,3 +32,39 @@ test('prices from another market are unclear, and too few points give no answer'
   assert.equal(clockCheck(trades.slice(0, 3), fills, market), null)
   assert.equal(clockCheck(trades, null, market), null)
 })
+
+// Real prices move continuously, so a fill at a candle's open also sits in the candle before.
+function walk(n, step) {
+  let p = 100
+  return Array.from({ length: n }, (_, i) => {
+    const o = p, c = o + (Math.sin(i * 1.7) * 0.6 + 0.7)
+    p = c
+    return { t: start + i * step, o, h: Math.max(o, c) + 0.1, l: Math.min(o, c) - 0.1, c }
+  })
+}
+
+test('fills at the next candle open name the true hour, behind or ahead of UTC', () => {
+  const hourly = { symbol: 'BTCUSDT', bars: walk(3000, HOUR) }
+  const at = i => ({ time: hourly.bars[i].t, price: hourly.bars[i].o })
+  const list = Array.from({ length: 60 }, (_, k) => ({ id: 'F' + k, a: at(20 + k * 45), b: at(26 + k * 45) }))
+  const fl = Object.fromEntries(list.map(x => [x.id, { entry: x.a.price, exit: x.b.price }]))
+  for (const d of [-5, 8]) {
+    const tr = list.map(x => ({ id: x.id, symbol: 'BTCUSDT', open: x.a.time + d * HOUR, t: x.b.time + d * HOUR }))
+    const c = clockCheck(tr, fl, hourly)
+    assert.equal(c.status, 'off')
+    assert.equal(c.shiftHours, -d, `list ${d} hours off`)
+  }
+})
+
+test('on 4-hour candles the shift is given as a range that holds the true hours', () => {
+  const four = { symbol: 'BTCUSDT', bars: walk(1500, 4 * HOUR) }
+  const list = Array.from({ length: 60 }, (_, k) => {
+    const a = four.bars[10 + k * 20], b = four.bars[13 + k * 20]
+    return { id: 'G' + k, open: a.t + 2 * HOUR + 8 * HOUR, t: b.t + 2 * HOUR + 8 * HOUR, symbol: 'BTCUSDT', fill: { entry: (a.h + a.l) / 2, exit: (b.h + b.l) / 2 } }
+  })
+  const c = clockCheck(list, Object.fromEntries(list.map(x => [x.id, x.fill])), four)
+  assert.equal(c.status, 'off')
+  const [lo, hi] = c.shiftRange
+  assert.ok(lo <= -8 && -8 <= hi, JSON.stringify(c))
+  assert.match(clockSentence(c), /between \d+ and \d+ hours earlier/)
+})
