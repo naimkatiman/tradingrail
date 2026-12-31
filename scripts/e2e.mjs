@@ -218,6 +218,17 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     })()`)
     check(`${tag}: five pairs compare and switch`, /USD\/MYR$/.test(fxCompared) && (fxCompared.match(/%/g) ?? []).length >= 5, fxCompared)
     await b.evaluate(`document.querySelector('.fx-compare button')?.click()`)
+    const pinnedLine = await b.evaluate(`(async () => {
+      document.querySelector('.fx-pin')?.click()
+      await new Promise(r => setTimeout(r, 150))
+      document.querySelector('[data-fx="jump"]')?.click()
+      await new Promise(r => setTimeout(r, 200))
+      const line = document.getElementById('fx-pinned')
+      const text = line && !line.hidden ? line.innerText : 'hidden'
+      line?.querySelector('[data-unpin]')?.click()
+      return text + ' · after unpin ' + (document.getElementById('fx-pinned').hidden ? 'hidden' : 'shown')
+    })()`)
+    check(`${tag}: a pinned FX window reads against the shown one`, /Pinned EUR\/USD 5 days/.test(pinnedLine) && /(better|worse|the window shown)/.test(pinnedLine) && /after unpin hidden/.test(pinnedLine), pinnedLine)
     check(`${tag}: FX chart opens full screen and closes`, /^open /.test(fullChart) && closed === 'closed', fullChart + ' · ' + closed)
     check(`${tag}: no page errors`, b.errors.length === 0, b.errors.join(' | ').slice(0, 300))
   } catch (err) {
