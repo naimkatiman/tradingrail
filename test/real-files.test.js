@@ -100,3 +100,11 @@ test('price files as data sites and exchanges write them', async () => {
   assert.equal(chartSymbol('BTCUSDT-1h-2025-11.csv'), 'BTCUSDT')
   assert.equal(chartSymbol('my-prices.csv'), null)
 })
+
+test('a signal CSV with missing columns names them; re-saved dates read', async () => {
+  const { readSignals } = await import('../lib/inputs.js')
+  assert.throws(() => readSignals('date,pair,action,price,sl,tp\n2026-01-05 09:00,XAUUSD,BUY,2650,2640,2670\n'), /no time, side, entry columns\. Columns found: date, pair, action, price, sl, tp\./)
+  const head = 'id,time,symbol,side,entry,stop,target\n'
+  const s = readSignals(head + 'A,3/1/2026 9:00,XAUUSD,BUY,2650,2640,2670\nB,15/1/2026 9:00,XAUUSD,SELL,2650,2660,2630\n').signals
+  assert.equal(s[0].t, Date.UTC(2026, 0, 3, 9))
+})
