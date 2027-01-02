@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { isZip, freqtradeFromZip } from '../lib/zip.js'
 import { decode, FILE_LIMIT, number, readMarket, table } from '../lib/files.js'
-import { ZIP_MESSAGE, convertTradeList, TRADE_LIST_LABELS, priceFileSymbol } from '../lib/trade-lists.js'
+import { ZIP_MESSAGE, convertTradeList, TRADE_LIST_LABELS, chartSymbol } from '../lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from '../lib/trade-summary.js'
 import { randomHolds, holdsSentence, marketMove } from '../lib/random-holds.js'
 import { clockCheck, clockSentence, costInExport } from '../lib/clock-check.js'
@@ -210,7 +210,7 @@ async function runAudit(args) {
       if (!v.quiet) console.error(`Read ${list.trades} closed trades from a ${TRADE_LIST_LABELS[list.kind]}${list.strategy ? ` (${list.strategy})` : ''}.${list.note ? ' ' + list.note : ''}`)
     }
   }
-  const data = v.demo ? example(v.demo) : loadFiles(files, { symbol: v.symbol ?? (v.prices && priceFileSymbol(v.prices)) ?? listMarket ?? undefined, offset: params.offset, interval: (params.interval ?? 0) * 1000 })
+  const data = v.demo ? example(v.demo) : loadFiles(files, { symbol: v.symbol ?? (v.prices && chartSymbol(v.prices)) ?? listMarket ?? undefined, offset: params.offset, interval: (params.interval ?? 0) * 1000 })
   const view = v.view || (data.trades.length && !data.signals.length && !v.rule ? 'journal' : Object.keys(available(data)).find(k => available(data)[k]))
   if (!['signals', 'lab', 'journal', 'risk'].includes(view)) throw Error('Choose a supported report view. Practice requires the browser.')
   if (v.rule && view !== 'lab') throw Error('Use --view lab for built-in strategies.')

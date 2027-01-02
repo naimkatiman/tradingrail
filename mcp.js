@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { pathToFileURL } from 'node:url'
 import { isZip, freqtradeFromZip } from './lib/zip.js'
 import { decode, FILE_LIMIT, readMarket, table } from './lib/files.js'
-import { ZIP_MESSAGE, convertTradeList, priceFileSymbol } from './lib/trade-lists.js'
+import { ZIP_MESSAGE, convertTradeList, chartSymbol } from './lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from './lib/trade-summary.js'
 import { randomHolds, holdsSentence, marketMove } from './lib/random-holds.js'
 import { clockCheck, costInExport } from './lib/clock-check.js'
@@ -284,7 +284,7 @@ async function loadDataset(args, requiredKinds) {
   }
   const data = loadFiles(files, {
     // A price file with no symbol column: the symbol given, the file's download name, or the trade list's market.
-    symbol: args?.symbol ?? (args?.pricesPath && priceFileSymbol(args.pricesPath)) ?? listMarket ?? undefined,
+    symbol: args?.symbol ?? (args?.pricesPath && chartSymbol(args.pricesPath)) ?? listMarket ?? undefined,
     offset: asFiniteNumber(args?.offset, 'offset') ?? 0,
     interval: (asFiniteNumber(args?.interval, 'interval') ?? 0) * 1000
   })

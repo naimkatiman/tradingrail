@@ -74,3 +74,9 @@ test('a trade list on another clock than its candles gets a warning above the ch
   assert.match(off, /class="ev-warn"/)
   assert.match(off, /if the trade times move \d+ hours earlier/)
 })
+
+test('the command line can read the market from a price file name too', async () => {
+  const lib = await import('../lib/trade-lists.js')
+  assert.equal(lib.chartSymbol('OANDA_XAUUSD, 60.csv'), 'XAUUSD')
+  assert.equal(lib.chartSymbol, chartSymbol)
+})

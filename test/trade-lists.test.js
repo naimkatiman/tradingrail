@@ -324,8 +324,8 @@ test('the CLI flags a trade list kept on another clock and refuses cost flags it
 })
 
 test('a price file with no symbol column takes its market from its download name or from the trade list', async () => {
-  const { priceFileSymbol } = await import('../lib/trade-lists.js')
-  assert.deepEqual(['BINANCE_BTCUSDT, 60.csv', 'OANDA_XAUUSD, 1D (1).csv', 'XAUUSD_M1_202601020000_202601312359.csv', 'BTCUSDT-1h-2026-01.csv', 'prices.csv'].map(priceFileSymbol),
+  const { chartSymbol } = await import('../lib/trade-lists.js')
+  assert.deepEqual(['BINANCE_BTCUSDT, 60.csv', 'OANDA_XAUUSD, 1D (1).csv', 'XAUUSD_M1_202601020000_202601312359.csv', 'BTCUSDT-1h-2026-01.csv', 'prices.csv'].map(chartSymbol),
     ['BTCUSDT', 'XAUUSD', 'XAUUSD', 'BTCUSDT', null])
   const dir = await mkdtemp(join(tmpdir(), 'tr-pricename-'))
   const HOUR = 36e5, start = Date.UTC(2026, 0, 5)
