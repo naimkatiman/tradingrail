@@ -22,7 +22,7 @@ The command line is `scripts/bin/tradingrail.js` inside this skill's folder. Cal
 Add when known, and ask once if not:
 - `--trials N`: how many versions or settings the user tried before keeping this one (leave it out for one). The report then says what Sharpe luck alone would show.
 - `--symbol XAUUSD`: when the file doesn't name the market (backtesting.py always needs it).
-- `--strategy NAME`: a freqtrade result that holds several strategies.
+- `--strategy NAME`: a freqtrade result where more than one strategy closed trades. With only one, it is read and named.
 - `--spread`, `--slip`, `--fee`: basis points, for signals only. A trade list already holds the costs its backtest charged, so these are refused there.
 
 Exit 0 means every check you asked for passed, 3 means a check failed (an answer, not a crash), 1 means the input or a flag was wrong, with a sentence saying why. Fix a 1 from its sentence and run again.
@@ -34,7 +34,7 @@ Exit 0 means every check you asked for passed, 3 means a check failed (an answer
 - **Market, buy and hold:** the market's own move over the same dates. Compare the strategy with it; it is often the clearest number.
 - **Random trades:** the same trades slid to random moments in the same market. If random sets often did as well, the timing adds nothing, even when the net is positive.
 - **Sharpe, last 30%:** the later part of the same export. With `--trials` above 1 it says what luck alone would show. It is only out of sample if the user didn't tune on it, and the report says so.
-- **Costs in the export:** what the prices and sizes say went to costs, and the net at double that. If doubling wipes out the profit, the result depends on cheap execution. "Charged almost no costs" means the backtest assumed free trading.
+- **Costs in the export:** shown when the export has entry and exit prices and sizes: what they say went to costs, and the net at double that. If doubling wipes out the profit, the result depends on cheap execution. "Charged almost no costs" means the backtest assumed free trading.
 - **Clock check:** shown only when trade prices don't fit the candles. When the times look shifted, it names how many hours; otherwise it says the candles may be for another market or price feed. Ask the user to export both files in UTC and run again; until then the random-trade result is not judged.
 - **Resampled:** how deep the drawdown gets if the same trades come in another order.
 

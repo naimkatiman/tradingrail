@@ -18,6 +18,7 @@ From an agent pickup test on a TradingView list of trades:
 - A Claude Code plugin, TradingRail Backtest Check, in `plugins/tradingrail/` with the `check-backtest` skill and 12 pickup prompts. Install with `/plugin marketplace add naimkatiman/tradingrail` and `/plugin install tradingrail@tradingrail`. `scripts/build-plugin.js` copies the engine in from the source, and a test fails when the copy is out of date.
 - With prices and sizes in a trade list, the report gives the return on the average position beside the market's move. With the clock check off, random trades say they were not judged.
 - A signals report says `PASS` only when every check that ran passed (luck test, random entries, Sharpe gate), as a trade list already did. The demo is now `UNPROVEN`. The Markdown heading reads "TradingRail check".
+- The costs already in a trade list are found when every trade makes a similar move, as in a steady trend, where the earlier check gave up. A freqtrade result where only one strategy closed trades reads that one and says so.
 - A price file with no symbol column, such as a TradingView chart export ("BINANCE_BTCUSDT, 60.csv"), an MT5 bar export or a Binance download, takes its market from its file name or from the trade list, so `--symbol` is no longer needed there.
 - On Node older than 22.13 the command line and MCP server stop with a sentence naming the version needed, instead of a crypto error.
 - A manual workflow publishes server.json to the MCP registry once 1.5.0 is on npm. It pins the registry's publisher to one release and checks its checksum.

@@ -197,8 +197,11 @@ function vectorbt(rows, { symbol }) {
 function freqtrade(json, { strategy }) {
   const names = Object.keys(json.strategy)
   if (!names.length) throw Error('This freqtrade result holds no strategy.')
-  const name = strategy ?? (names.length === 1 ? names[0] : null)
-  if (!name) throw Error(`This freqtrade result holds ${names.length} strategies (${names.join(', ')}). Choose one with --strategy.`)
+  // Several strategies with only one that closed any trades: that one is the one to read.
+  const traded = names.filter(n => Array.isArray(json.strategy[n]?.trades) && json.strategy[n].trades.some(t => t && !t.is_open))
+  const name = strategy ?? (names.length === 1 ? names[0] : traded.length === 1 ? traded[0] : null)
+  if (!name) throw Error(`This freqtrade result holds ${names.length} strategies (${names.join(', ')})${traded.length && traded.length < names.length ? `, and ${traded.join(', ')} closed trades` : ''}. Choose one with --strategy.`)
+  const picked = !strategy && names.length > 1 ? `${names.filter(n => n !== name).join(', ')} closed no trades, so ${name} was read.` : ''
   const result = Object.hasOwn(json.strategy, name) ? json.strategy[name] : null
   if (!result) throw Error(`No strategy named ${name}. This file holds ${names.join(', ')}.`)
   if (!Array.isArray(result.trades)) throw Error('Expected a trades list in the freqtrade result.')
@@ -215,7 +218,8 @@ function freqtrade(json, { strategy }) {
   const closed = trades.filter(Boolean)
   if (!closed.length) throw Error('No closed trades in this freqtrade result.')
   const open = trades.length - closed.length
-  return { trades: closed, skipped: open, strategy: name, note: open === 1 ? '1 open trade was left out.' : open ? `${open} open trades were left out.` : '' }
+  const left = open === 1 ? '1 open trade was left out.' : open ? `${open} open trades were left out.` : ''
+  return { trades: closed, skipped: open, strategy: name, note: [picked, left].filter(Boolean).join(' ') }
 }
 
 /**
