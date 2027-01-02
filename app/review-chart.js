@@ -1,6 +1,7 @@
 import { scrubber } from './scrub.js'
 import { niceScale } from './scale.js'
 import { railTall } from './rail.js'
+import { highest } from '../lib/extent.js'
 
 const f=v=>v.toFixed(1)
 const text=(kind,x,y,body,anchor='middle')=>'<text class="'+kind+'" x="'+f(x)+'" y="'+f(y)+'" text-anchor="'+anchor+'">'+body+'</text>'
@@ -56,7 +57,7 @@ export function bucketChart(host,handlers){
 // touch share the last, paler piece.
 // rows: [{tone, trades:[{v,k,name}]}], k: the trade's place in the list.
 export function tradeRows(rows,width,least=12){
-  const sum=list=>list.reduce((a,t)=>a+Math.abs(t.v),0),longest=Math.max(...rows.map(r=>sum(r.trades)))
+  const sum=list=>list.reduce((a,t)=>a+Math.abs(t.v),0),longest=highest(rows.map(r=>sum(r.trades)))
   const per=longest>0?width/longest:0
   return rows.map(r=>{
     let x=0,cut=r.trades.findIndex(t=>Math.abs(t.v)*per<least)
