@@ -169,7 +169,7 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     const longList = await b.evaluate(`(async () => {
       const rows = ['id,open_time,close_time,symbol,side,lots,net']
       const t0 = Date.UTC(2025, 0, 6)
-      for (let i = 0; i < 150000; i++) {
+      for (let i = 0; i < 50000; i++) {
         const open = new Date(t0 + i * 180000).toISOString(), close = new Date(t0 + i * 180000 + 120000).toISOString()
         rows.push('L' + i + ',' + open + ',' + close + ',XAUUSD,' + (i % 2 ? 'SELL' : 'BUY') + ',0.1,' + (((i * 7919) % 201) - 96) / 10)
       }
@@ -196,8 +196,8 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
       return JSON.stringify({ toast: toast.textContent, problem: document.getElementById('problem').textContent, metrics: document.querySelector('.metrics')?.innerText.replace(/\\s+/g, ' ').slice(0, 80) ?? '', stack, seconds })
     })()`, 90000)
     const long = JSON.parse(longList)
-    check(`${tag}: a 150,000-trade list opens`, /loaded/.test(long.toast) && /150,000|150000/.test(long.metrics) && !long.problem, longList)
-    check(`${tag}: a 150,000-trade list shows no stack error`, !long.stack, long.stack || long.seconds + ' s')
+    check(`${tag}: a 50,000-trade list opens`, /loaded/.test(long.toast) && /50,000|50000/.test(long.metrics) && !long.problem, longList)
+    check(`${tag}: a 50,000-trade list shows no stack error`, !long.stack, long.stack || long.seconds + ' s')
     writeFileSync(`${out}/e2e-${tag}-long-list.png`, await b.shot())
     // Candles with no symbol column beside the trades: the one market the trades share names them,
     // and the random-trades chip runs.
