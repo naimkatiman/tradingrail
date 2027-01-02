@@ -131,3 +131,16 @@ test('costs are found when every trade makes a similar move, as long as they are
   const yen = list.map(t => ({ ...t, net: ((fl[t.id].exit - fl[t.id].entry) * 0.1) / 150 }))
   assert.equal(costInExport(yen, fl), null)
 })
+
+test('a tight take-profit list in another unit gets no cost guess, even when every trade wins', async () => {
+  const { costInExport } = await import('../lib/clock-check.js')
+  // USD account on a yen pair, 0.3% target every time, varied sizes: net is the move divided by the price.
+  const list = Array.from({ length: 40 }, (_, k) => ({ id: 'Y' + k, dir: 1, lots: 10000 * (1 + (k % 5)), open: k * 10 * 36e5, t: (k * 10 + 6) * 36e5, net: 0 }))
+  const fl = {}
+  list.forEach((t, k) => { const e = 150 + (k % 7) * 0.4, x = e * 1.003; fl[t.id] = { entry: e, exit: x }; t.net = (x - e) * t.lots / x })
+  assert.equal(costInExport(list, fl), null)
+  // Futures with a point value of 0.5 and a 0.4% target: net is half the price move.
+  const fut = list.map(t => { const e = 5000 + Number(t.id.slice(1)) * 3; fl['F' + t.id] = { entry: e, exit: e * 1.004 }; return { ...t, id: 'F' + t.id, lots: 1 + (Number(t.id.slice(1)) % 3), net: 0 } })
+  fut.forEach(t => { t.net = (fl[t.id].exit - fl[t.id].entry) * t.lots * 0.5 })
+  assert.equal(costInExport(fut, fl), null)
+})

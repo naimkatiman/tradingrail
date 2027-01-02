@@ -356,3 +356,8 @@ test('a freqtrade result where only one strategy closed trades reads that one an
   const two = JSON.stringify({ strategy: { A: { trades: [trade] }, B: { trades: [trade] }, C: { trades: [] } } })
   assert.throws(() => convertTradeList(two, {}, table), /holds 3 strategies \(A, B, C\), and A, B closed trades\. Choose one with --strategy/)
 })
+
+test('a freqtrade result where no strategy closed a trade says so', () => {
+  const json = JSON.stringify({ strategy: { A: { trades: [] }, B: { trades: [] } } })
+  assert.throws(() => convertTradeList(json, {}, table), /None of the 2 strategies in this freqtrade result \(A, B\) closed a trade\./)
+})

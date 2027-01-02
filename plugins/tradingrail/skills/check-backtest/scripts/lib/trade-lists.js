@@ -200,6 +200,7 @@ function freqtrade(json, { strategy }) {
   // Several strategies with only one that closed any trades: that one is the one to read.
   const traded = names.filter(n => Array.isArray(json.strategy[n]?.trades) && json.strategy[n].trades.some(t => t && !t.is_open))
   const name = strategy ?? (names.length === 1 ? names[0] : traded.length === 1 ? traded[0] : null)
+  if (!name && !traded.length) throw Error(`None of the ${names.length} strategies in this freqtrade result (${names.join(', ')}) closed a trade.`)
   if (!name) throw Error(`This freqtrade result holds ${names.length} strategies (${names.join(', ')})${traded.length && traded.length < names.length ? `, and ${traded.join(', ')} closed trades` : ''}. Choose one with --strategy.`)
   const picked = !strategy && names.length > 1 ? `${names.filter(n => n !== name).join(', ')} closed no trades, so ${name} was read.` : ''
   const result = Object.hasOwn(json.strategy, name) ? json.strategy[name] : null
