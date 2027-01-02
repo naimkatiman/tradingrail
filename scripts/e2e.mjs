@@ -164,8 +164,7 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     await b.evaluate(`document.querySelector('[data-trade-checks]')?.scrollIntoView({block:'center'})`)
     writeFileSync(`${out}/e2e-${tag}-trade-checks.png`, await b.shot())
     check(`${tag}: TradingView list of trades imports`, /TradingView/.test(tvToast) && /positions/.test(tvCount), tvToast + ' · ' + tvCount.replace(/\s+/g,' ').slice(0,100))
-    // A long list inside the 200,000-row limit still opens: charts and ranges loop over their values
-    // rather than spreading them into Math.min, which runs out of stack near 100,000.
+    // A trade list at the 50,000-row limit opens, and its counts read with thousands separators.
     const longList = await b.evaluate(`(async () => {
       const rows = ['id,open_time,close_time,symbol,side,lots,net']
       const t0 = Date.UTC(2025, 0, 6)
@@ -193,10 +192,10 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
       const seconds = ((performance.now() - started) / 1000).toFixed(1)
       const page = document.body.innerText
       const stack = (page.match(/[^\\n]*call stack[^\\n]*/g) ?? []).join(' | ')
-      return JSON.stringify({ toast: toast.textContent, problem: document.getElementById('problem')?.textContent ?? '', metrics: document.querySelector('.metrics')?.innerText.replace(/\\s+/g, ' ').slice(0, 80) ?? '', stack, seconds })
+      return JSON.stringify({ toast: toast.textContent, problem: document.getElementById('problem')?.textContent ?? '', metrics: document.querySelector('.metrics')?.innerText.replace(/\\s+/g, ' ').slice(0, 120) ?? '', stack, seconds })
     })()`, 90000)
     const long = JSON.parse(longList)
-    check(`${tag}: a 50,000-trade list opens`, /loaded/.test(long.toast) && /50,000|50000/.test(long.metrics) && !long.problem, longList)
+    check(`${tag}: a 50,000-trade list opens`, /loaded/.test(long.toast) && / of 50,000 positions/.test(long.metrics) && !long.problem, longList)
     check(`${tag}: a 50,000-trade list shows no stack error`, !long.stack, long.stack || long.seconds + ' s')
     writeFileSync(`${out}/e2e-${tag}-long-list.png`, await b.shot())
     // Candles with no symbol column beside the trades: the one market the trades share names them,

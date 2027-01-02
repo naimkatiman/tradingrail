@@ -1,14 +1,13 @@
 import { escape,exact,icon,option,price,stamp } from './ui.js'
 import { money,trend } from './trade-review.js'
 import { positionContext } from '../lib/portfolio.js'
-import { highest } from '../lib/extent.js'
 
 const labels={ quick:'Larger after loss',size:'≥ 2× median',stop:'No recorded stop',all:'All positions' }
 const minutes=ms=>ms<60000?Math.floor(ms/1000)+' s':ms<3600000?Math.floor(ms/60000)+' min':ms<86400000?(ms/3600000).toFixed(1)+' h':Math.floor(ms/86400000)+' days'
 
 function historyPlot(entry, history, unit) {
   const rows=[...history,entry]
-  const max=highest(rows.map(x=>x.lots))
+  const max=Math.max(...rows.map(x=>x.lots))
   const bars=rows.map((tr,index)=>{
     const active=index===history.length
     const label=stamp(tr.t)+' UTC · '+price(tr.lots)+' '+unit+' · '+money(tr.net)

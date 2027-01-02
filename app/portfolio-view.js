@@ -27,7 +27,7 @@ export function trader(ctx,r) {
   // Signed like the Checkup above, so one amount never reads two ways.
   // A drawdown that prints 0.00 carries no sign and no loss colour.
   const m = metric(broker?'Settled P&L':'Reported net',money(r.net),broker?.currency??noCurrency(ctx.data.demo),trend(r.net))+
-    metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+(broker?' deals':' positions'))+
+    metric('Win rate',percent(r.rate),r.wins.toLocaleString('en-US')+' of '+r.rows.length.toLocaleString('en-US')+(broker?' deals':' positions'))+
     metric(broker?'Flagged deals':'Flagged positions',r.flagged,'Each counted once')+
     metric('Max drawdown',money(-r.drawdown),broker?'Settled deals only':'Closed positions only',trend(-r.drawdown))
   const graph = card('Cumulative P&L',legend(chartData(ctx,r))+frame)

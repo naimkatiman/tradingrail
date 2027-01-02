@@ -2,7 +2,6 @@ import { stressPaths,breachSummary } from '../lib/research.js'
 import { percent, control, mirror } from './ui.js'
 import { box, slices, spaceTools, connectSpace } from './space.js'
 import { niceScale } from './scale.js'
-import { highest, lowest } from '../lib/extent.js'
 
 export function pathSlot(r) {
   if(!r.stress)return '<section class="panel intro" id="paths">At least 10 scored results are needed for stress tests.</section>'
@@ -29,7 +28,7 @@ function shell(ctx,r,spatial,risk) {
   </div>`
 }
 function pathShape(p,k,hit) {
-  const hi=highest(p.curve),lo=lowest(p.curve)
+  const hi=Math.max(...p.curve),lo=Math.min(...p.curve)
   const x=i=>i/(p.curve.length-1)*300
   const y=v=>86-78*(v-lo)/(hi-lo||1)
   const d=Array.from(p.curve,(v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('')
@@ -69,7 +68,7 @@ export function rankSample(index,count=1000) {
 
 function curveScene(view,paths,limit,index) {
   const shown=rankSample(index,paths.length)
-  const values=shown.flatMap(i=>[lowest(paths[i].curve),highest(paths[i].curve)]).map(v=>v-1)
+  const values=shown.flatMap(i=>[Math.min(...paths[i].curve),Math.max(...paths[i].curve)]).map(v=>v-1)
   const scale=niceScale(Math.min(0,...values),Math.max(0,...values),4)
   const last=paths[0].curve.length-1
   const y=v=>(v-scale.min)/(scale.max-scale.min),z=i=>i/(paths.length-1)

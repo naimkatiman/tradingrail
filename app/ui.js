@@ -1,4 +1,3 @@
-import { highest, lowest } from '../lib/extent.js'
 const paths = {
   market:'M3 12h18M7 12V6.5M11.5 12V4M16 12v6M20 12v3.5',
   code:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',
@@ -75,7 +74,7 @@ export function metric(label,value,detail,style='',values=[]) {
   return '<div class="metric"><span>'+label+'</span><div class="metric-number '+style+'"><strong>'+value+'</strong>'+line+'</div><small>'+detail+'</small></div>'
 }
 function spark(values) {
-  const hi=highest(values), lo=lowest(values)
+  const hi=Math.max(...values), lo=Math.min(...values)
   const path=values.map((v,i)=> (i?'L':'M')+(i/(values.length-1)*62+1).toFixed(1)+','+(23-20*(v-lo)/(hi-lo||1)).toFixed(1)).join('')
   return '<svg class="spark" viewBox="0 0 64 26" aria-hidden="true"><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 }
