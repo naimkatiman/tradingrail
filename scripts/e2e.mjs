@@ -164,6 +164,40 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
     await b.evaluate(`document.querySelector('[data-trade-checks]')?.scrollIntoView({block:'center'})`)
     writeFileSync(`${out}/e2e-${tag}-trade-checks.png`, await b.shot())
     check(`${tag}: TradingView list of trades imports`, /TradingView/.test(tvToast) && /positions/.test(tvCount), tvToast + ' · ' + tvCount.replace(/\s+/g,' ').slice(0,100))
+    // A trade list at the 50,000-row limit opens, and its counts read with thousands separators.
+    const longList = await b.evaluate(`(async () => {
+      const rows = ['id,open_time,close_time,symbol,side,lots,net']
+      const t0 = Date.UTC(2025, 0, 6)
+      for (let i = 0; i < 50000; i++) {
+        const open = new Date(t0 + i * 180000).toISOString(), close = new Date(t0 + i * 180000 + 120000).toISOString()
+        rows.push('L' + i + ',' + open + ',' + close + ',XAUUSD,' + (i % 2 ? 'SELL' : 'BUY') + ',0.1,' + (((i * 7919) % 201) - 96) / 10)
+      }
+      document.querySelector('[data-action="import"]').click()
+      await new Promise(r => setTimeout(r, 400))
+      const form = document.getElementById('import-form')
+      form.querySelector('#use-case').value = 'journal'
+      form.querySelector('#use-case').dispatchEvent(new Event('change', { bubbles: true }))
+      const dt = new DataTransfer()
+      dt.items.add(new File([rows.join('\\n')], 'long-list.csv', { type: 'text/plain' }))
+      const input = document.getElementById('file-trades')
+      input.files = dt.files
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+      form.elements.remember.checked = false
+      await new Promise(r => setTimeout(r, 200))
+      const toast = document.getElementById('toast')
+      toast.textContent = ''
+      const started = performance.now()
+      form.requestSubmit()
+      for (let i = 0; i < 600 && !/loaded/.test(toast.textContent) && !document.getElementById('problem')?.textContent; i++) await new Promise(r => setTimeout(r, 100))
+      const seconds = ((performance.now() - started) / 1000).toFixed(1)
+      const page = document.body.innerText
+      const stack = (page.match(/[^\\n]*call stack[^\\n]*/g) ?? []).join(' | ')
+      return JSON.stringify({ toast: toast.textContent, problem: document.getElementById('problem')?.textContent ?? '', metrics: document.querySelector('.metrics')?.innerText.replace(/\\s+/g, ' ').slice(0, 120) ?? '', stack, seconds })
+    })()`, 90000)
+    const long = JSON.parse(longList)
+    check(`${tag}: a 50,000-trade list opens`, /loaded/.test(long.toast) && / of 50,000 positions/.test(long.metrics) && !long.problem, longList)
+    check(`${tag}: a 50,000-trade list shows no stack error`, !long.stack, long.stack || long.seconds + ' s')
+    writeFileSync(`${out}/e2e-${tag}-long-list.png`, await b.shot())
     // Candles with no symbol column beside the trades: the one market the trades share names them,
     // and the random-trades chip runs.
     const bare = template('prices').split('\n').map(l => l.split(',').filter((_, i) => i !== 1).join(',')).join('\n')
@@ -189,7 +223,7 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
       input.dispatchEvent(new Event('change', { bubbles: true }))
       form.querySelector('.telegram-help').open = true
       form.querySelector('[data-action="telegram-csv"]').click()
-      for (let i = 0; i < 30 && !document.getElementById('problem').textContent; i++) await new Promise(r => setTimeout(r, 100))
+      for (let i = 0; i < 30 && !document.getElementById('problem')?.textContent; i++) await new Promise(r => setTimeout(r, 100))
       const said = document.getElementById('problem').textContent
       document.querySelector('dialog[open] [data-action="dismiss"], dialog[open] .close')?.click()
       return said

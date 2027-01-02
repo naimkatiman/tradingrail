@@ -31,7 +31,7 @@ export function resultBadge(r) {
 function metrics(s) {
   const curve = s.series.filter((_,i) => i % Math.max(1,Math.ceil(s.n/28))===0)
   return `<div class="metrics">
-    ${metric('Win rate',percent(s.rate),s.wins+' of '+s.n+' scored signals')}
+    ${metric('Win rate',percent(s.rate),s.wins.toLocaleString('en-US')+' of '+s.n.toLocaleString('en-US')+' scored signals')}
     ${metric('Expectancy',multiple(s.avg),'Per scored signal',tone(s.avg))}
     ${metric('Max drawdown',s.n?multiple(-s.drawdown):'–','Peak to trough','down',curve.map(p=>-p.drawdown))}
     ${metric('Longest losing run',s.n?String(s.longest):'–','Consecutive losses')}
