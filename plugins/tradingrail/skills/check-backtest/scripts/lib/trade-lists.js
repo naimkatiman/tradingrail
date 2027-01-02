@@ -90,6 +90,20 @@ export function symbolFromFilename(name) {
   return null
 }
 
+/**
+ * The market in a price file's usual name: TradingView's chart export ("OANDA_XAUUSD, 60.csv"),
+ * MetaTrader 5's bar export ("XAUUSD_H1_202511030000_202512030000.csv") or a Binance download
+ * ("BTCUSDT-1h-2025-11.csv").
+ */
+export function chartSymbol(name) {
+  const base = String(name ?? '').split(/[\\/]/).pop()
+  const mt5 = /^([A-Za-z0-9.!#_-]{2,24}?)_(?:M\d{1,2}|H\d{1,2}|D1|W1|MN1)_\d{12}_\d{12}\.(?:csv|txt)$/i.exec(base)
+  if (mt5) return mt5[1].toUpperCase()
+  const binance = /^([A-Z0-9]{4,20})-(?:\d+[smhdwM]|1mo)-\d{4}-\d{2}(?:-\d{2})?\.csv$/.exec(base)
+  if (binance) return binance[1]
+  return /^(?:[A-Z0-9]+_)*([A-Z0-9.!]{2,24}), ?\w+(?:[ _(][^,]*)?\.(?:csv|txt)$/i.exec(base)?.[1].toUpperCase().replace(/!.*$/, '') ?? null
+}
+
 function pick(row, patterns) {
   for (const p of patterns) {
     const key = Object.keys(row).find(k => p.test(k))
