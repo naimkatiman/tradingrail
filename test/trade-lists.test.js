@@ -346,3 +346,18 @@ test('a price file with no symbol column takes its market from its download name
     assert.ok(JSON.parse(r.stdout).tradeSummary.market, prices)
   }
 })
+
+test('a freqtrade result where only one strategy closed trades reads that one and says so', () => {
+  const trade = { pair: 'BTC/USDT', open_date: '2026-03-02T01:00:00+00:00', close_date: '2026-03-02T07:00:00+00:00', amount: 0.1, open_rate: 60000, close_rate: 60500, profit_abs: 38.0, is_short: false, is_open: false }
+  const json = JSON.stringify({ strategy: { A: { trades: [trade] }, B: { trades: [] }, C: { trades: [{ ...trade, is_open: true }] } } })
+  const list = convertTradeList(json, {}, table)
+  assert.equal(list.strategy, 'A')
+  assert.match(list.note, /^B, C closed no trades, so A was read\.$/)
+  const two = JSON.stringify({ strategy: { A: { trades: [trade] }, B: { trades: [trade] }, C: { trades: [] } } })
+  assert.throws(() => convertTradeList(two, {}, table), /holds 3 strategies \(A, B, C\), and A, B closed trades\. Choose one with --strategy/)
+})
+
+test('a freqtrade result where no strategy closed a trade says so', () => {
+  const json = JSON.stringify({ strategy: { A: { trades: [] }, B: { trades: [] } } })
+  assert.throws(() => convertTradeList(json, {}, table), /None of the 2 strategies in this freqtrade result \(A, B\) closed a trade\./)
+})
