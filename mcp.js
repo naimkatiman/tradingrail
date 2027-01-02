@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { pathToFileURL } from 'node:url'
 import { isZip, freqtradeFromZip } from './lib/zip.js'
 import { decode, FILE_LIMIT, readMarket, table } from './lib/files.js'
-import { ZIP_MESSAGE, convertTradeList } from './lib/trade-lists.js'
+import { ZIP_MESSAGE, convertTradeList, priceFileSymbol } from './lib/trade-lists.js'
 import { tradeSummary, tradeSharpeSentence } from './lib/trade-summary.js'
 import { randomHolds, holdsSentence, marketMove } from './lib/random-holds.js'
 import { clockCheck, costInExport } from './lib/clock-check.js'
@@ -265,7 +265,7 @@ async function loadDataset(args, requiredKinds) {
     return example(args.demo)
   }
   const files = {}
-  let fills = null
+  let fills = null, listMarket = null
   if (args?.pricesPath && args?.pricesText) throw Error('Supply pricesPath or pricesText, not both.')
   if (args?.signalsPath && args?.signalsText) throw Error('Supply signalsPath or signalsText, not both.')
   if (args?.tradesPath && args?.tradesText) throw Error('Supply tradesPath or tradesText, not both.')
@@ -277,13 +277,14 @@ async function loadDataset(args, requiredKinds) {
   else if (args?.tradesText) files.trades = String(args.tradesText)
   if (files.trades) {
     const list = convertTradeList(files.trades, { symbol: args?.symbol, filename: args?.tradesPath, strategy: args?.strategy }, table)
-    if (list) { files.trades = list.csv; fills = list.fills }
+    if (list) { files.trades = list.csv; fills = list.fills; listMarket = list.market }
   }
   for (const kind of requiredKinds) {
     if (!files[kind]) throw Error(`Missing required input: ${kind} (or pass demo: "XAUUSD").`)
   }
   const data = loadFiles(files, {
-    symbol: args?.symbol,
+    // A price file with no symbol column: the symbol given, the file's download name, or the trade list's market.
+    symbol: args?.symbol ?? (args?.pricesPath && priceFileSymbol(args.pricesPath)) ?? listMarket ?? undefined,
     offset: asFiniteNumber(args?.offset, 'offset') ?? 0,
     interval: (asFiniteNumber(args?.interval, 'interval') ?? 0) * 1000
   })

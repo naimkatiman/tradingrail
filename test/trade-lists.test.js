@@ -322,3 +322,27 @@ test('the CLI flags a trade list kept on another clock and refuses cost flags it
   assert.equal(cost.status, 1)
   assert.match(cost.stderr, /--spread models costs when replaying signals/)
 })
+
+test('a price file with no symbol column takes its market from its download name or from the trade list', async () => {
+  const { priceFileSymbol } = await import('../lib/trade-lists.js')
+  assert.deepEqual(['BINANCE_BTCUSDT, 60.csv', 'OANDA_XAUUSD, 1D (1).csv', 'XAUUSD_M1_202601020000_202601312359.csv', 'BTCUSDT-1h-2026-01.csv', 'prices.csv'].map(priceFileSymbol),
+    ['BTCUSDT', 'XAUUSD', 'XAUUSD', 'BTCUSDT', null])
+  const dir = await mkdtemp(join(tmpdir(), 'tr-pricename-'))
+  const HOUR = 36e5, start = Date.UTC(2026, 0, 5)
+  const bars = ['time,open,high,low,close']
+  for (let i = 0; i < 400; i++) bars.push(`${new Date(start + i * HOUR).toISOString()},${100 + i},${101 + i},${99 + i},${100.5 + i}`)
+  await writeFile(join(dir, 'BINANCE_BTCUSDT, 60.csv'), bars.join('\n') + '\n')
+  await writeFile(join(dir, 'candles.csv'), bars.join('\n') + '\n')
+  const iso = ms => new Date(ms).toISOString().slice(0, 16).replace('T', ' ')
+  const rows = ['Trade #,Type,Signal,Date/Time,Price USDT,Quantity,Net P&L USDT']
+  for (let k = 0; k < 12; k++) {
+    const a = 5 + k * 30
+    rows.push(`${k + 1},Exit long,x,${iso(start + (a + 4) * HOUR)},${104.5 + a},1,${k % 3 ? 3 : -2}`, `${k + 1},Entry long,x,${iso(start + a * HOUR)},${100.5 + a},1,${k % 3 ? 3 : -2}`)
+  }
+  await writeFile(join(dir, 'Dip_BINANCE_BTCUSDT_2026-03-01_ab12c.csv'), rows.join('\n') + '\n')
+  for (const prices of ['BINANCE_BTCUSDT, 60.csv', 'candles.csv']) {
+    const r = spawnSync(process.execPath, [cli, 'audit', '--trades', 'Dip_BINANCE_BTCUSDT_2026-03-01_ab12c.csv', '--prices', prices], { cwd: dir, encoding: 'utf8' })
+    assert.equal(r.status, 0, `${prices}: ${r.stderr}`)
+    assert.ok(JSON.parse(r.stdout).tradeSummary.market, prices)
+  }
+})
