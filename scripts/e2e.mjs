@@ -189,11 +189,11 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
       toast.textContent = ''
       const started = performance.now()
       form.requestSubmit()
-      for (let i = 0; i < 600 && !/loaded/.test(toast.textContent) && !document.getElementById('problem').textContent; i++) await new Promise(r => setTimeout(r, 100))
+      for (let i = 0; i < 600 && !/loaded/.test(toast.textContent) && !document.getElementById('problem')?.textContent; i++) await new Promise(r => setTimeout(r, 100))
       const seconds = ((performance.now() - started) / 1000).toFixed(1)
       const page = document.body.innerText
       const stack = (page.match(/[^\\n]*call stack[^\\n]*/g) ?? []).join(' | ')
-      return JSON.stringify({ toast: toast.textContent, problem: document.getElementById('problem').textContent, metrics: document.querySelector('.metrics')?.innerText.replace(/\\s+/g, ' ').slice(0, 80) ?? '', stack, seconds })
+      return JSON.stringify({ toast: toast.textContent, problem: document.getElementById('problem')?.textContent ?? '', metrics: document.querySelector('.metrics')?.innerText.replace(/\\s+/g, ' ').slice(0, 80) ?? '', stack, seconds })
     })()`, 90000)
     const long = JSON.parse(longList)
     check(`${tag}: a 50,000-trade list opens`, /loaded/.test(long.toast) && /50,000|50000/.test(long.metrics) && !long.problem, longList)
@@ -224,7 +224,7 @@ for (const [width, height, tag] of [[1440, 960, 'desk'], [390, 844, 'phone']]) {
       input.dispatchEvent(new Event('change', { bubbles: true }))
       form.querySelector('.telegram-help').open = true
       form.querySelector('[data-action="telegram-csv"]').click()
-      for (let i = 0; i < 30 && !document.getElementById('problem').textContent; i++) await new Promise(r => setTimeout(r, 100))
+      for (let i = 0; i < 30 && !document.getElementById('problem')?.textContent; i++) await new Promise(r => setTimeout(r, 100))
       const said = document.getElementById('problem').textContent
       document.querySelector('dialog[open] [data-action="dismiss"], dialog[open] .close')?.click()
       return said
